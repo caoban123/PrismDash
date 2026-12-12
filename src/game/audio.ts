@@ -216,6 +216,14 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'zoro_sword': {
+        const king = detail === 'zoro-king';
+        const cannon = detail === 'zoro-cannon';
+        this.playNoiseBurst(now, king ? 0.42 : 0.13, king ? 0.18 : 0.10, cannon ? 2250 : 3350, king ? 330 : 740);
+        this.playTone(cannon ? 1080 : 790, 'triangle', now + 0.013, 0.16, 0.086, cannon ? 430 : 250);
+        if (king || detail === 'zoro-haki') this.playTone(106, 'sine', now, king ? 0.38 : 0.17, 0.12, 45);
+        break;
+      }
       case 'naruto_chakra':
         if (detail === 'naruto-clone') {
           this.playNoiseBurst(now, 0.14, 0.09, 1270, 380);

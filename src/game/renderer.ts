@@ -19,6 +19,8 @@ import { drawTanjiroEmbers } from './tanjiroVfx';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
 import { drawNarutoCloak } from './narutoVfx';
+import { ZORO } from './zoro';
+import { drawZoroHaki } from './zoroVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -579,6 +581,9 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'zoro_sword':
+          if (ev.detail === 'zoro-king') this.spawnShockwave(ev.x, ev.y, 137, '#70ffad', 0.48);
+          break;
         case 'naruto_chakra':
           if (ev.detail?.endsWith('vortex')) {
             const powered = ev.detail === 'naruto-chakra-vortex';
@@ -2197,13 +2202,15 @@ export class PrismDashRenderer {
     const signatureUltimate = sim.signature?.cast?.slot === 'Q' ? sim.signature.cast : null;
     const legacyUltimate = sim.hollowPurple?.active ? sim.hollowPurple : null;
     const dawn = sim.signature?.effects.find((effect) => effect.material === 'tanjiro-dawn');
-    const dawnCutIn = dawn && {
-      elapsed: dawn.age,
-      chargeDuration: dawn.delay,
-      duration: dawn.delay + dawn.duration,
-      phase: dawn.stage === 'warning' ? 'charge' as const : 'beam' as const,
+    const king = sim.signature?.effects.find((effect) => effect.material === 'zoro-king');
+    const formStrike = dawn ?? king;
+    const formStrikeCutIn = formStrike && {
+      elapsed: formStrike.age,
+      chargeDuration: formStrike.delay,
+      duration: formStrike.delay + formStrike.duration,
+      phase: formStrike.stage === 'warning' ? 'charge' as const : 'beam' as const,
     };
-    const ultimateCutIn = dawnCutIn ?? signatureUltimate ?? legacyUltimate;
+    const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2403,6 +2410,8 @@ export class PrismDashRenderer {
           drawTanjiroEmbers(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'naruto') {
           drawNarutoCloak(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'zoro') {
+          drawZoroHaki(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2849,9 +2858,16 @@ export class PrismDashRenderer {
         const gearPunch = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
           effect.gear && (effect.material === 'haki' || effect.material === 'luffy-impact'));
         const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
-        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawnCutIn ? {
+        const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
+        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawn ? {
           chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
           sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
+        } : king ? {
+          chargeMain: 'ENMA · TỤ HAKI', chargeSub: 'RORONOA ZORO', main: 'DIÊM VƯƠNG · TAM THIÊN',
+          sub: `TAM KIẾM PHÁI · ${ZORO.king.reach}M`,
+        } : skin.id === 'zoro' ? {
+          chargeMain: asuraHaki ? 'A TU LA · PHỦ HAKI' : 'CỬU KIẾM PHÁI · A TU LA',
+          chargeSub: 'RORONOA ZORO', main: 'A TU LA · VONG GIẢ HÝ', sub: `BA ĐƯỜNG KIẾM · ${ZORO.asura.reach}M`,
         } : kuramaWind ? {
           chargeMain: 'KURAMA · TỤ CHAKRA', chargeSub: 'NARUTO UZUMAKI', main: 'RASENSHURIKEN CỬU VĨ',
           sub: `ĐIỂM NỔ ${NARUTO.wind.reach}M · XOÁY ${NARUTO.wind.chakraBlastRadius}M`,

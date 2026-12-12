@@ -16,6 +16,8 @@ import { TANJIRO } from './tanjiro';
 import { drawTanjiroEmbers, drawTanjiroSkill } from './tanjiroVfx';
 import { NARUTO } from './naruto';
 import { drawNarutoCloak, drawNarutoSkill } from './narutoVfx';
+import { ZORO } from './zoro';
+import { drawZoroHaki, drawZoroSkill } from './zoroVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -316,12 +318,75 @@ test('Shadow Ninja consumes its mark and the double absorbs a single front hit',
 });
 
 test('Zoro reaches a high third lane that early strikes miss', () => {
-  const high = target('high', 235, 104);
-  const zoro = fixture('zoro', high);
-  advance(zoro, 0.24, fire);
-  assert.ok(!high.destroyed);
-  advance(zoro, 0.14);
-  assert.equal(high.destroyed, true);
+  const low = target('low', 465);
+  const high = target('high', 462, 119);
+  const beyond = target('beyond', 44 + ZORO.cannon.reach * 24 + 4);
+  const zoro = fixture('zoro', low, high, beyond);
+  advance(zoro, 0.54, fire);
+  assert.ok(low.destroyed && !high.destroyed);
+  advance(zoro, 0.32);
+  assert.ok(high.destroyed && !beyond.destroyed);
+});
+
+test('Zoro uses energy for King of Hell and widens the next Asura cuts during Haki', () => {
+  const start = fixture('zoro').player.size / 2;
+  const edge = target('king-edge', start + ZORO.king.reach * 24 - 6, 25, 'sawblade');
+  const outside = target('beyond-king', start + ZORO.king.reach * 24 + 5, 25, 'sawblade');
+  const powered = fixture('zoro', edge, outside);
+  advance(powered, 0.38, form);
+  assert.ok(!edge.destroyed);
+  assert.equal(powered.energy, 0);
+  assert.equal(powered.ammo, 15);
+  advance(powered, 1.10);
+  assert.ok(edge.destroyed && !outside.destroyed);
+
+  const normal = fixture('zoro');
+  for (const [state, material, radius] of [
+    [normal, 'zoro-asura', ZORO.asura.radius],
+    [powered, 'zoro-haki', ZORO.asura.hakiRadius],
+  ] as const) {
+    advance(state, 0, ultimate);
+    assert.equal(state.signature?.effects.length, 3);
+    assert.ok(state.signature?.effects.every((effect) =>
+      effect.material === material && effect.shape.radius === radius &&
+      effect.shape.to.x + radius - effect.origin.x === ZORO.asura.reach * 24));
+    const converged = state.signature!.effects.map((effect) => effect.track(1, state)!.to.y);
+    assert.ok(Math.max(...converged) - Math.min(...converged) < 1e-8);
+  }
+  advance(powered, ZORO.king.duration);
+  advance(powered, 0, ultimate);
+  assert.equal(powered.signature?.effects.length, 3);
+  assert.ok(powered.signature.effects.every((effect) => effect.material === 'zoro-asura'));
+});
+
+test('Zoro sword paths, Asura spirits and Haki aura draw finite Canvas geometry', () => {
+  const state = fixture('zoro');
+  const skin = CUBE_SKINS.find(({ id }) => id === state.signature!.skinId)!;
+  const materials = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth += 1;
+        if (name === 'restore') depth -= 1;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, ultimate]) {
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 190; i += 1) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawZoroSkill(ctx, state, skin, effect, 25), true);
+        if (effect.stage === 'active' && effect.material) materials.add(effect.material);
+      }
+      if (state.invincibleTimer > 0) drawZoroHaki(ctx, state, 25);
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['zoro-asura', 'zoro-cannon', 'zoro-haki', 'zoro-king']);
 });
 
 test('Every playable ultimate draws its own atmosphere and impact at wide and compact sizes', () => {
@@ -437,7 +502,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -463,7 +528,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion', 'jade',
+  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion',
     'luffy-impact', 'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {

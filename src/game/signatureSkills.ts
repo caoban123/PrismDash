@@ -5,6 +5,7 @@ import { elasticJetProgress, LUFFY } from './luffy';
 import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
+import { ZORO } from './zoro';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -25,7 +26,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
     form: NARUTO.cloak.duration,
   },
   'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: `${ULTIMATE_SHOWCASE['shadow-ninja'].reach}m · quay về`, form: 7 },
-  zoro: { fire: '10m · ba cao độ', ultimate: `${ULTIMATE_SHOWCASE.zoro.reach}m · Tam Thiên`, form: 7 },
+  zoro: { fire: `${ZORO.cannon.reach}m · ba cao độ`, ultimate: `${ZORO.asura.reach}m · ba đường giao nhau`, form: ZORO.king.duration },
   ichigo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.ichigo.reach}m · vết chém`, form: 10 },
   sasuke: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sasuke.reach}m · mũi tên`, form: 10 },
   'gold-knight': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['gold-knight'].reach}m · cung quét`, form: 10 },
@@ -260,6 +261,9 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     }
     if (!wasActive && effect.material?.startsWith('naruto-')) {
       events.push({ type: 'naruto_chakra', ...next.from, detail: effect.material });
+    }
+    if (!wasActive && effect.material?.startsWith('zoro-')) {
+      events.push({ type: 'zoro_sword', ...next.from, detail: effect.material });
     }
     const previous = wasActive ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
@@ -603,12 +607,21 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         return 0.82;
       }
     case 'zoro': {
-      const distance = isF ? 10 : ULTIMATE_SHOWCASE.zoro.reach - 16 / 24;
-      const levels = [-20, 0, 95];
-      if (powered && isF) levels.push(112);
-      levels.forEach((dy, i) => band('slash', aim(distance, dy), delay + i * 0.15, 16,
-        point(origin.x, origin.y + Math.min(0, dy)), (o) => isF || i === 2 || o.kind !== 'block', isF ? undefined : 'jade'));
-      return levels.length * 0.15;
+      const spec = isF ? ZORO.cannon : ZORO.asura;
+      const radius = !isF && powered ? ZORO.asura.hakiRadius : spec.radius;
+      const low = Math.max(19, origin.y - 10);
+      const levels = isF ? [0, 53, 106] : [8, 131, 68];
+      levels.forEach((height, i) => {
+        const start = point(origin.x, isF ? low : low + height);
+        const end = point(aim(spec.reach - radius / PIXELS_PER_METER).x, low + (isF ? height : 40));
+        const charge = (isF ? spec.charge : delay) + i * spec.stagger;
+        addEffect(runtime, 'slash', shape(start, end, radius), charge, spec.travel, (t) => {
+          const p = mix(start, end, t);
+          const bend = isF ? [4, 26, 45][i] : [-13, 41, 15][i];
+          return circle(point(p.x, p.y + bend * Math.sin(t * Math.PI)), radius);
+        }, { material: isF ? 'zoro-cannon' : powered ? 'zoro-haki' : 'zoro-asura' });
+      });
+      return (isF ? spec.charge : 0) + (levels.length - 1) * spec.stagger + spec.travel;
     }
     default:
       return 0;
@@ -812,6 +825,16 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
         return circle(point(p.x, p.y + 36 * Math.sin(Math.PI * t)), radius);
       }, { material: 'naruto-fox' });
     }
+    if (skinId === 'zoro') {
+      const { reach, radius, charge, travel, linger } = ZORO.king;
+      const start = playerCenter(sim);
+      const end = point(start.x + meters(reach) - radius, start.y + 7);
+      addEffect(runtime, 'slash', shape(start, end, radius), charge, travel + linger, (t) => {
+        const flight = Math.min(1, t * (travel + linger) / travel);
+        const p = mix(start, end, flight);
+        return circle(point(p.x, p.y + 39 * Math.sin(flight * Math.PI)), radius);
+      }, { material: 'zoro-king' });
+    }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
@@ -845,12 +868,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }

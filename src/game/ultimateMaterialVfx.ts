@@ -41,6 +41,10 @@ const PALETTES = {
   'naruto-chakra-wind': ['#fff6c9', '#ffb239', '#b83916'],
   'naruto-chakra-vortex': ['#fff6c9', '#ffb239', '#b83916'],
   'naruto-fox': ['#fff6c9', '#ffb239', '#b83916'],
+  'zoro-cannon': ['#edfff3', '#35e591', '#082d24'],
+  'zoro-asura': ['#f6e8ff', '#9678f3', '#28164a'],
+  'zoro-haki': ['#fff0d5', '#f64c63', '#430d25'],
+  'zoro-king': ['#edfff3', '#35e591', '#082d24'],
 } as const;
 
 type Palette = readonly [string, string, string];

@@ -2,6 +2,7 @@ import { LUFFY } from './luffy';
 import { ZENITSU } from './zenitsu';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
+import { ZORO } from './zoro';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -15,7 +16,7 @@ export const ULTIMATE_SHOWCASE = {
   tanjiro: { reach: TANJIRO.sun.reach, charge: TANJIRO.sun.charge },
   naruto: { reach: NARUTO.wind.reach, charge: NARUTO.wind.charge },
   'shadow-ninja': { reach: 29, charge: 0.32 },
-  zoro: { reach: 21, charge: 0.32 },
+  zoro: { reach: ZORO.asura.reach, charge: ZORO.asura.charge },
   ichigo: { reach: 78, radius: 3, charge: 0.43 },
   sasuke: { reach: 78, radius: 1.8, charge: 0.46 },
   'gold-knight': { reach: 76, radius: 2, charge: 0.42 },
@@ -34,7 +35,8 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'indra' | 'gold' | 'cables' | 'genki' | 'pressure' | 'fuga' | 'rupture' | 'steam' | 'shadows' | 'prism'
   | 'rubber' | 'luffy-impact' | 'luffy-bounce'
   | 'tanjiro-water' | 'tanjiro-wheel' | 'tanjiro-rise' | 'tanjiro-dawn'
-  | 'naruto-clone' | 'naruto-wind' | 'naruto-vortex' | 'naruto-chakra-wind' | 'naruto-chakra-vortex' | 'naruto-fox';
+  | 'naruto-clone' | 'naruto-wind' | 'naruto-vortex' | 'naruto-chakra-wind' | 'naruto-chakra-vortex' | 'naruto-fox'
+  | 'zoro-cannon' | 'zoro-asura' | 'zoro-haki' | 'zoro-king';
 
 const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'saitama', 'sukuna', 'jinwoo', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);

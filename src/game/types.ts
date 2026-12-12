@@ -382,6 +382,7 @@ export interface PlayerState {
 export type GameEventType =
   | 'tanjiro_sword'
   | 'naruto_chakra'
+  | 'zoro_sword'
   | 'tanjiro_dawn_charge'
   | 'zenitsu_cut'
   | 'zenitsu_focus'
