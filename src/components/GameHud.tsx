@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { SIGNATURE_KITS } from '../game/signatureSkills';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from '../game/ultimateShowcase';
+import { LUFFY } from '../game/luffy';
 import {
   Camera,
   CameraOff,
@@ -354,6 +355,10 @@ export const GameHud = memo(function GameHud({
 
   const kit = equippedSkin.skills;
   const signature = SIGNATURE_KITS[equippedSkin.id];
+  const gearFive = equippedSkin.id === 'luffy' && invincibleActive;
+  const fireRange = equippedSkin.id === 'luffy'
+    ? `${gearFive ? LUFFY.jet.gearReach : LUFFY.jet.reach}m · tay cao su`
+    : signature?.fire ?? '20m';
   const titan = equippedSkin.id === 'eren' || equippedSkin.id === 'armin' ? ULTIMATE_SHOWCASE[equippedSkin.id] : null;
   const ultimateRange = signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
@@ -376,8 +381,8 @@ export const GameHud = memo(function GameHud({
       : isErenAttackNow
         ? 'Búa Chiến · Gai Đá'
         : kit?.beamName ?? 'Kamehameha';
-  const orbLabel = kit?.orbShort ?? 'HƯ THỨC: TỬ';
-  const orbFullName = kit?.orbName ?? 'Hư Thức: Tử';
+  const orbLabel = gearFive ? 'BÌNH MINH' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
+  const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : kit?.orbName ?? 'Hư Thức: Tử';
   const formLabel = kit?.formShort ?? 'BẤT TỬ';
 
   return (
@@ -573,7 +578,7 @@ export const GameHud = memo(function GameHud({
           }}
           title={
             invincibleActive
-              ? `Đang kích hoạt ${formName}`
+              ? gearFive ? `Gear 5 · Nhảy từ sàn tạo xung ${LUFFY.gear.bounceReach}m` : `Đang kích hoạt ${formName}`
               : energyReady
                 ? `Kích hoạt ${formName} (${formDuration}s) bằng phím B`
                 : `Nhặt năng lượng (${energyOrbs}/5) để kích hoạt ${formName}`
@@ -770,7 +775,7 @@ export const GameHud = memo(function GameHud({
                 e.stopPropagation();
                 e.currentTarget.blur();
               }}
-              title={`Bắn ${beamFullName} (tốn 3 đạn · ${signature?.fire ?? '20m'}) — Phím F / K / →`}
+              title={`Bắn ${beamFullName} (tốn 3 đạn · ${fireRange}) — Phím F / K / →`}
               aria-label={`Bắn ${beamFullName}`}
               className={`arcade-press arcade-cut-xs flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 kamehamehaActive
@@ -805,11 +810,11 @@ export const GameHud = memo(function GameHud({
                   {kamehamehaActive
                     ? isArminColossalNow
                       ? 'NỔ QUANH CHÂN!'
-                      : signature?.fire ?? '20M PHÁ HỦY'
+                      : fireRange
                     : ammo >= 3
                       ? isArminColossalNow
                         ? 'PHÍM F · NỔ CHÂN'
-                        : `PHÍM F · ${signature?.fire ?? '20M'}`
+                        : `PHÍM F · ${fireRange}`
                       : `CẦN ${3 - ammo} ĐẠN`}
                 </span>
               </div>

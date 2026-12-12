@@ -201,6 +201,25 @@ export class GameAudioEngine {
     const cat = sfxCategory ?? 'ki_cannon';
 
     switch (type) {
+      case 'rubber_release':
+        this.playTone(155 * jitter, 'triangle', now, 0.13, 0.15, 570);
+        this.playNoiseBurst(now, 0.12, 0.097, 490, 2300);
+        break;
+      case 'haki_impact':
+        this.playTone(110, 'sine', now, 0.26, 0.23, 38);
+        this.playNoiseBurst(now, 0.18, 0.19, 2100, 240, 0.95);
+        this.playTone(52, 'triangle', now + 0.055, 0.14, 0.12, 26);
+        break;
+      case 'gear_bounce':
+        this.playTone(149, 'sine', now, 0.17, 0.13, 440);
+        this.playTone(328, 'triangle', now + 0.055, 0.12, 0.068, 770);
+        break;
+      case 'gear_awaken':
+        [0, 0.14, 0.31].forEach((offset, index) => {
+          this.playTone(93 + index * 16, 'sine', now + offset, 0.15, 0.17, 43);
+          this.playNoiseBurst(now + offset, 0.08, 0.08, 920, 220);
+        });
+        break;
       case 'jump':
         this.playTone(320 * jitter, 'triangle', now, 0.11, 0.12, 620 * jitter);
         break;

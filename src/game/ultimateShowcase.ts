@@ -1,10 +1,12 @@
+import { LUFFY } from './luffy';
+
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
   'plumber-hero': { reach: 27, radius: 5, charge: 0.32 },
   'steve-miner': { reach: 18, radius: 7, charge: 0.32 },
   vegeta: { reach: 78, radius: 3, charge: 0.65 },
   'dan-brawler': { reach: 9, radius: 4, charge: 0.32 },
-  luffy: { reach: 24, wave: 16, charge: 0.32 },
+  luffy: { reach: 24, wave: 16, charge: LUFFY.haki.charge },
   'cyber-agent': { reach: 29, radius: 2, charge: 0.32 },
   zenitsu: { reach: 34, charge: 0.32 },
   tanjiro: { reach: 16, charge: 0.32 },
@@ -26,7 +28,8 @@ export const ULTIMATE_SHOWCASE = {
 
 export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' | 'flash'
   | 'heat' | 'haki' | 'ion' | 'thunder' | 'sun' | 'wind' | 'steel' | 'jade' | 'ink'
-  | 'indra' | 'gold' | 'cables' | 'genki' | 'pressure' | 'fuga' | 'rupture' | 'steam' | 'shadows' | 'prism';
+  | 'indra' | 'gold' | 'cables' | 'genki' | 'pressure' | 'fuga' | 'rupture' | 'steam' | 'shadows' | 'prism'
+  | 'rubber' | 'luffy-impact' | 'luffy-bounce';
 
 const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'saitama', 'sukuna', 'jinwoo', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);

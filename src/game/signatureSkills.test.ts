@@ -8,6 +8,8 @@ import type { Obstacle, SimulationState } from './types';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent, hasUltimateArt, ultimateEnvelope } from './ultimateEffects';
 import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
+import { LUFFY } from './luffy';
+import { drawLuffyGear, drawLuffySkill } from './luffyVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -410,7 +412,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion', 'jade',
-    'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'sun', 'void', 'wind']);
+    'luffy-impact', 'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'sun', 'void', 'wind']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;
@@ -461,4 +463,87 @@ test('Long-range cuts reach the new end and preserve a target beyond it', () => 
   advance(ichigo, 0.56, ultimate);
   assert.equal(inside.destroyed, true);
   assert.ok(!outside.destroyed && !above.destroyed);
+});
+
+test('Luffy snaps Jet Pistol once and the returning hand does not hit new targets', () => {
+  const luffy = fixture('luffy', target('forward', 292));
+  const events = stepSimulation(luffy, 1 / 120, fire);
+  for (let i = 0; i < 37; i += 1) events.push(...stepSimulation(luffy, 1 / 120, idle));
+  assert.equal(events.filter((event) => event.type === 'rubber_release').length, 1);
+  assert.equal(luffy.obstacles[0].destroyed, true);
+  const late = target('late', 258);
+  luffy.obstacles = [late];
+  advance(luffy, 0.22);
+  assert.ok(!late.destroyed);
+  const normal = fixture('luffy');
+  const gear = fixture('luffy');
+  advance(normal, 0, fire);
+  advance(gear, 0, form);
+  advance(gear, 0, fire);
+  const a = normal.signature!.effects[0].shape;
+  const b = gear.signature!.effects[0].shape;
+  assert.equal(a.to.x - a.from.x + a.radius, LUFFY.jet.reach * 24);
+  assert.equal(b.to.x - b.from.x + b.radius, LUFFY.jet.gearReach * 24);
+});
+
+test('Haki strikes diagonally and releases a separate low wave even on open ground', () => {
+  const low = target('wave', 682);
+  const high = target('above-wave', 682, 125, 'sawblade');
+  const distant = target('outside', 980);
+  const luffy = fixture('luffy', low, high, distant);
+  const effects = stepSimulation(luffy, 1 / 120, ultimate);
+  const warning = luffy.signature!.effects[0];
+  assert.ok(warning.shape.from.y > warning.shape.to.y + 110);
+  assert.equal(warning.shape.to.x + warning.shape.radius, 44 + ULTIMATE_SHOWCASE.luffy.reach * 24);
+  for (let i = 0; i < 159; i += 1) effects.push(...stepSimulation(luffy, 1 / 120, idle));
+  assert.equal(effects.filter((event) => event.type === 'haki_impact').length, 1);
+  assert.equal(low.destroyed, true);
+  assert.ok(!high.destroyed && !distant.destroyed);
+});
+
+test('Gear 5 emits one floor pulse per takeoff and never grants pit protection', () => {
+  const first = target('bounce', 124);
+  const luffy = fixture('luffy', first);
+  advance(luffy, 0, form);
+  const jump = { ...idle, jumpPressed: true };
+  const events = stepSimulation(luffy, 1 / 120, jump);
+  for (let i = 0; i < 47; i += 1) events.push(...stepSimulation(luffy, 1 / 120, jump));
+  assert.equal(events.filter((event) => event.type === 'gear_bounce').length, 1);
+  assert.equal(first.destroyed, true);
+  assert.ok(luffy.player.y > 0);
+  const pit = { ...target('pit', -100, -200, 'pit'), w: 400 };
+  const fall = fixture('luffy', pit);
+  advance(fall, 0.65, form);
+  assert.equal(fall.status, 'crashed');
+});
+
+test('Luffy effect animation renders a complete and bounded canvas pass', () => {
+  const seen = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth += 1;
+        if (name === 'restore') depth -= 1;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  const luffy = fixture('luffy');
+  advance(luffy, 0, form);
+  for (const command of [fire, ultimate, { ...idle, jumpPressed: true }]) {
+    stepSimulation(luffy, 1 / 120, command);
+    for (let i = 0; i < 155; i += 1) {
+      for (const effect of luffy.signature!.effects) {
+        if (!effect.material) continue;
+        assert.equal(drawLuffySkill(ctx, luffy, effect, 20), true);
+        seen.add(effect.material);
+      }
+      drawLuffyGear(ctx, luffy, 20);
+      assert.equal(depth, 0);
+      stepSimulation(luffy, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['haki', 'luffy-bounce', 'luffy-impact', 'rubber']);
 });

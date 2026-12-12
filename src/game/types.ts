@@ -118,6 +118,10 @@ export type BeamVfxStyle =
 
 export type UltVfxStyle =
   | 'hollow_purple'
+  | 'rubber_release'
+  | 'haki_impact'
+  | 'gear_bounce'
+  | 'gear_awaken'
   | 'mega_beam'
   | 'prism_mega_beam'
   | 'orbital_ion_strike'

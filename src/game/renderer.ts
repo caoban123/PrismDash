@@ -14,9 +14,10 @@ import {
 } from './erenVfx';
 import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
+import { drawLuffyGear } from './luffyVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
-import { usesLegacyFireAndForm } from './ultimateShowcase';
+import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
 import { HeroCutInEffect } from './heroCutIn';
 import { BIOMES, CUBE_SKINS, TILE } from './levels';
 import { drawPixelCharacter, type PixelAnimState } from './pixelCharacter';
@@ -573,6 +574,10 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'gear_awaken':
+          this.spawnCallout(ev.x, ev.y + 58, 'GEAR 5 · NIKA', '#fff8e6');
+          this.spawnShockwave(ev.x, ev.y, 104, '#e3ebff', 0.36);
+          break;
         case 'jump':
           for (let i = 0; i < 6; i++) {
             this.spawnParticle(
@@ -2317,9 +2322,9 @@ export class PrismDashRenderer {
         ctx.translate(sx, sy);
         if (t.rotation !== 0) ctx.rotate(t.rotation);
         ctx.globalAlpha = alpha;
-        const tint = isInvincible
-          ? rainbowTrail[(ti + Math.floor(this.ambientTime * 14)) % rainbowTrail.length]
-          : skin.primary;
+        const tint = isInvincible && skin.id === 'luffy'
+          ? '#fff3dc'
+          : isInvincible ? rainbowTrail[(ti + Math.floor(this.ambientTime * 14)) % rainbowTrail.length] : skin.primary;
         drawPixelCharacter(ctx, skin, pState.size, {
           anim: playerAnim,
           time: this.ambientTime - (t.maxLife - t.life),
@@ -2366,7 +2371,9 @@ export class PrismDashRenderer {
         const syCenter = -(p.y + p.height * 0.5);
 
         // Star-Power / Bespoke Character [B] 10-second transformation entity overlay (giant Titan forms draw their own epic aura)
-        if (isInvincible && !isTitanGiant) {
+        if (isInvincible && skin.id === 'luffy') {
+          drawLuffyGear(ctx, sim, cameraX);
+        } else if (isInvincible && !isTitanGiant) {
           drawCharacterFormOverlay(
             ctx,
             skin,
@@ -2809,7 +2816,12 @@ export class PrismDashRenderer {
       if (skin.skills.showGojoCutIn) {
         this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);
       } else {
-        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime);
+        const gearPunch = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
+          effect.gear && (effect.material === 'haki' || effect.material === 'luffy-impact'));
+        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, gearPunch ? {
+          chargeMain: 'GEAR 5 · TỤ LỰC', chargeSub: 'LUFFY MŨ RƠM', main: 'ĐẠI QUYỀN BÌNH MINH',
+          sub: `GEAR 5 · ${ULTIMATE_SHOWCASE.luffy.reach}M + SÓNG ${ULTIMATE_SHOWCASE.luffy.wave}M`,
+        } : undefined);
       }
     }
 

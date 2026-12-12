@@ -28,6 +28,9 @@ const PALETTES = {
   steam: ['#fffbf1', '#ffc4a1', '#6e4b48'],
   shadows: ['#e5d3ff', '#a373ef', '#24163c'],
   prism: ['#f8ffff', '#b5b5ff', '#403c85'],
+  rubber: ['#ffe6c5', '#f4824b', '#8e392c'],
+  'luffy-impact': ['#fff1e5', '#fd4e65', '#561322'],
+  'luffy-bounce': ['#fffef6', '#dde7ff', '#6c7ba6'],
 } as const;
 
 type Palette = readonly [string, string, string];
@@ -159,7 +162,7 @@ function drawWarning(ctx: CanvasRenderingContext2D, shape: SkillShape, material:
   }
 }
 
-function dust(ctx: CanvasRenderingContext2D, fromX: number, y: number, span: number, size: number, time: number, opacity: number): void {
+export function drawMaterialDust(ctx: CanvasRenderingContext2D, fromX: number, y: number, span: number, size: number, time: number, opacity: number): void {
   const texture = getDustTexture();
   if (!texture) return;
   const count = Math.min(18, Math.max(4, Math.ceil(span / 80)));
@@ -183,7 +186,7 @@ function drawMaterialCore(ctx: CanvasRenderingContext2D, material: ShowcaseMater
   const length = Math.hypot(dx, dy);
   const fade = 1 - 0.55 * t;
   if (length > 2) ctx.rotate(Math.atan2(dy, dx));
-  dust(ctx, length > 2 ? 0 : -r, r * 0.65, Math.max(r * 2, length), r * 0.71, age, fade * 0.55);
+  drawMaterialDust(ctx, length > 2 ? 0 : -r, r * 0.65, Math.max(r * 2, length), r * 0.71, age, fade * 0.55);
   ctx.globalAlpha = fade;
   if (length > 2) {
     const gradient = ctx.createLinearGradient(0, -r, 0, r);

@@ -7,7 +7,8 @@ import {
   TRAINING_LEVEL,
 } from './levels';
 import type { InputCommand } from './gestureController';
-import { absorbSignatureHit, advanceSignatureMovement, signatureLanded, stepSignatureSkills } from './signatureSkills';
+import { absorbSignatureHit, advanceSignatureMovement, signatureLanded, stepSignatureSkills, takeLuffyBounce } from './signatureSkills';
+import { LUFFY } from './luffy';
 import { usesLegacyFireAndForm } from './ultimateShowcase';
 import type {
   GameEvent,
@@ -808,8 +809,6 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     }
   }
 
-  const groundJumpVelocity = signature?.skinId === 'luffy' && state.invincibleTimer > 0
-    ? JUMP_VELOCITY * 1.28 : JUMP_VELOCITY;
   // Execute jumps if orb was not just triggered
   if (!orbActivated) {
     const canGroundJump = p.grounded || p.coyoteTimer > 0;
@@ -818,7 +817,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       if (canGroundJump) {
         // Direct Nắm tay -> Xòe tay from ground performs a TRUE 2-Stage Double Jump!
         // Stage 1 launches off ground; Stage 2 fires automatically near first apex.
-        p.vy = groundJumpVelocity;
+        p.vy = JUMP_VELOCITY * (takeLuffyBounce(state, events) ? LUFFY.gear.jumpMultiplier : 1);
         p.grounded = false;
         p.coyoteTimer = 0;
         p.airTime = 0;
@@ -860,7 +859,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       }
     } else if (p.jumpBufferTimer > 0 || (input.jumpHeld && p.grounded)) {
       if (canGroundJump) {
-        p.vy = groundJumpVelocity;
+        p.vy = JUMP_VELOCITY * (takeLuffyBounce(state, events) ? LUFFY.gear.jumpMultiplier : 1);
         p.grounded = false;
         p.coyoteTimer = 0;
         p.airTime = 0;

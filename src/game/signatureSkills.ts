@@ -1,6 +1,7 @@
 ﻿import type { InputCommand } from './gestureController';
 import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER } from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
+import { elasticJetProgress, LUFFY } from './luffy';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -11,7 +12,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   goku: { fire: '20m · tia xuyên', ultimate: `${ULTIMATE_SHOWCASE.goku.reach}m · điểm rơi`, form: 7 },
   vegeta: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.vegeta.reach}m · tia xuyên`, form: 10 },
   'dan-brawler': { fire: '4m · ba cú đấm', ultimate: `${ULTIMATE_SHOWCASE['dan-brawler'].reach}m · thăng quyền`, form: 7 },
-  luffy: { fire: '16m · tay cao su', ultimate: `${ULTIMATE_SHOWCASE.luffy.reach}m · sóng nén`, form: 7 },
+  luffy: { fire: `${LUFFY.jet.reach}m · Gear 5 ${LUFFY.jet.gearReach}m`, ultimate: `${ULTIMATE_SHOWCASE.luffy.reach}m + ${ULTIMATE_SHOWCASE.luffy.wave}m sóng`, form: LUFFY.gear.duration },
   'cyber-agent': { fire: '18m · đánh dấu', ultimate: `${ULTIMATE_SHOWCASE['cyber-agent'].reach}m · pháo từ trên`, form: 8 },
   zenitsu: { fire: '10m · lướt ngang', ultimate: `${ULTIMATE_SHOWCASE.zenitsu.reach}m · ba nhịp lướt`, form: 6 },
   tanjiro: { fire: '9m · kiếm thấp', ultimate: `${ULTIMATE_SHOWCASE.tanjiro.reach}m · hai vòng`, form: 7 },
@@ -40,6 +41,7 @@ type EffectStyle = 'arc' | 'bolt' | 'crystal' | 'fire' | 'impact' | 'sphere' | '
 export interface SkillEffect {
   style: EffectStyle;
   shape: SkillShape;
+  origin: Point;
   stage: 'warning' | 'active';
   remaining: number;
   delay: number;
@@ -47,13 +49,15 @@ export interface SkillEffect {
   age: number;
   track: (t: number, sim: SimulationState) => SkillShape | null;
   onHit?: (target: Obstacle, sim: SimulationState, hit: Point, events: GameEvent[]) => void;
-  onEnd?: (hit: Point) => void;
+  onEnd?: (hit: Point, sim: SimulationState, events: GameEvent[]) => void;
   pierces: boolean;
   seen: Set<string>;
   pitSweep?: boolean;
   targetable?: (obstacle: Obstacle) => boolean;
   material?: ShowcaseMaterial;
   travelAngle?: number;
+  strikeEnd?: number;
+  gear?: boolean;
 }
 
 interface Movement {
@@ -89,6 +93,8 @@ export interface SignatureRuntime {
   dodgeReady: boolean;
   duckWasHeld: boolean;
   landingImpact?: boolean;
+  luffyBounceReady?: boolean;
+  luffyBounceAt?: number;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -125,10 +131,10 @@ function addEffect(
   delay: number,
   duration: number,
   track = (_t: number, _sim: SimulationState): SkillShape | null => preview,
-  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material'>> = {},
+  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
 ): void {
   runtime.effects.push({
-    style, shape: preview, delay, duration, track, age: 0, remaining: delay + duration,
+    style, shape: preview, origin: preview.from, delay, duration, track, age: 0, remaining: delay + duration,
     stage: delay > 0 ? 'warning' : 'active', pierces: true, seen: new Set(), ...options,
   });
 }
@@ -248,6 +254,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (effect.pitSweep) fillTouchedPits(sim, sweep, events);
     const contacts: { obstacle: Obstacle; at: number }[] = [];
     for (const obstacle of sim.obstacles) {
+      if (effect.strikeEnd !== undefined && effect.age - effect.delay > effect.duration * effect.strikeEnd) break;
       if (!safeTarget(sim, obstacle) || effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
       const at = contactAt(sweep, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h);
       if (Number.isFinite(at)) contacts.push({ obstacle, at });
@@ -267,7 +274,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (contacts.length && (effect.style === 'impact' || effect.style === 'crystal')) {
       sim.hitstopTimer = Math.max(sim.hitstopTimer, 0.025);
     }
-    if (effect.remaining <= 0) effect.onEnd?.(effect.shape.to);
+    if (effect.remaining <= 0) effect.onEnd?.(effect.shape.to, sim, events);
   }
   runtime.effects = runtime.effects.filter((effect) => effect.remaining > 0);
 }
@@ -362,10 +369,27 @@ export function signatureLanded(sim: SimulationState): void {
   const runtime = sim.signature;
   if (!runtime) return;
   if (runtime.skinId === 'zenitsu' && sim.invincibleTimer > 0) runtime.dodgeReady = true;
+  if (runtime.skinId === 'luffy' && sim.invincibleTimer > 0) runtime.luffyBounceReady = true;
   if (!runtime.landingImpact) return;
   runtime.landingImpact = false;
   const center = point(playerCenter(sim).x, sim.player.y);
   addEffect(runtime, 'impact', circle(center, meters(ULTIMATE_SHOWCASE['dan-brawler'].radius)), 0, 0.22, undefined, { material: 'heat' });
+}
+
+export function takeLuffyBounce(sim: SimulationState, events: GameEvent[]): boolean {
+  const runtime = sim.signature;
+  if (runtime?.skinId !== 'luffy' || !runtime.luffyBounceReady || sim.invincibleTimer <= 0 || !sim.player.grounded) return false;
+  runtime.luffyBounceReady = false;
+  runtime.luffyBounceAt = sim.time;
+  const origin = point(playerCenter(sim).x, sim.player.y + 11);
+  const radius = 24;
+  const end = point(origin.x + meters(LUFFY.gear.bounceReach) - radius, origin.y);
+  addEffect(runtime, 'impact', circle(origin, radius), 0, LUFFY.gear.pulseDuration, (t, state) => {
+    const center = mix(origin, end, t);
+    return terrainAt(center, state) ? null : circle(center, radius);
+  }, { material: 'luffy-bounce', gear: true });
+  events.push({ type: 'gear_bounce', ...origin });
+  return true;
 }
 
 function shot(
@@ -407,20 +431,40 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
       return 0.58;
     case 'luffy':
       if (isF) {
-        const end = aim(16);
-        addEffect(runtime, 'fist', circle(origin, 22), 0, 0.46,
-          (t) => circle(mix(origin, end, t < 0.5 ? 2 * t : 2 * (1 - t)), 22));
-        return 0.46;
+        const radius = powered ? 27 : 22;
+        const end = aim((powered ? LUFFY.jet.gearReach : LUFFY.jet.reach) - radius / 24);
+        addEffect(runtime, 'fist', shape(origin, end, radius), LUFFY.jet.charge, LUFFY.jet.duration, (t, state) => {
+          const reach = elasticJetProgress(t);
+          const shoulder = point(state.player.x + state.player.size * 0.78, state.player.y + state.player.height * 0.63);
+          const base = t < LUFFY.jet.strikeEnd ? mix(origin, end, reach) : mix(shoulder, end, reach);
+          return circle(point(base.x, base.y + Math.sin(reach * Math.PI) * (powered ? 28 : 12)), radius);
+        }, { material: 'rubber', strikeEnd: LUFFY.jet.strikeEnd, gear: powered });
+        return LUFFY.jet.charge + LUFFY.jet.duration;
       }
-      shot(runtime, 'fist', origin, aim(ULTIMATE_SHOWCASE.luffy.reach - 40 / 24), 40, delay, 0.36, {
-        material: 'haki',
-        onHit: (target, state, at, events) => {
-          breakObstacle(state, target, events);
-          const ground = point(at.x, 14);
-          shot(runtime, 'impact', ground, point(at.x + meters(ULTIMATE_SHOWCASE.luffy.wave) - 27, 14), 27, 0, 0.34, { pierces: true, material: 'pressure' });
-        },
-      });
-      return 0.72;
+      {
+        const radius = LUFFY.haki.fistRadius;
+        const start = point(origin.x - 36, origin.y + 142);
+        const end = aim(ULTIMATE_SHOWCASE.luffy.reach - radius / 24, 29 - origin.y);
+        addEffect(runtime, 'fist', shape(start, end, radius), delay, LUFFY.haki.drop,
+          (t) => circle(mix(start, end, t * t * (1.25 - 0.25 * t)), radius), {
+            material: 'haki', pierces: false, gear: powered,
+            onEnd: (at, state, events) => {
+              const waveRadius = LUFFY.haki.waveRadius;
+              const impact = point(at.x, Math.max(0, at.y - radius));
+              if (impact.y <= 8 && terrainAt(impact, state)) return;
+              state.hitstopTimer = Math.max(state.hitstopTimer, 0.045);
+              state.shakeTrauma = Math.max(state.shakeTrauma, 0.52);
+              events.push({ type: 'haki_impact', ...impact });
+              const waveEnd = point(impact.x + meters(ULTIMATE_SHOWCASE.luffy.wave) - waveRadius, impact.y + 10);
+              addEffect(runtime, 'impact', circle(point(impact.x, impact.y + 10), waveRadius), 0, LUFFY.haki.waveDuration,
+                (t, state) => {
+                  const position = mix(point(impact.x, impact.y + 10), waveEnd, t);
+                  return impact.y <= 8 && terrainAt(position, state) ? null : circle(position, waveRadius);
+                }, { material: 'luffy-impact', gear: powered });
+            },
+          });
+        return LUFFY.haki.drop + LUFFY.haki.waveDuration;
+      }
     case 'cyber-agent':
       if (isF) {
         const closest = sim.obstacles.filter((o) => safeTarget(sim, o) && o.x >= origin.x && o.x - origin.x <= meters(18))
@@ -654,6 +698,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     if (sim.invincibleTimer === 0) {
       runtime.charges = 0;
       runtime.dodgeReady = false;
+      runtime.luffyBounceReady = false;
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
@@ -665,7 +710,9 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.charges = skinId === 'steve-miner' || skinId === 'goku' ? 2
       : skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
-    events.push({ type: 'invincible_start', ...playerCenter(sim) });
+    runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
+    if (skinId === 'luffy') runtime.luffyBounceAt = sim.time;
+    events.push({ type: skinId === 'luffy' ? 'gear_awaken' : 'invincible_start', ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
       !runtime.duckWasHeld && !runtime.cast && !runtime.movement) {
@@ -697,12 +744,18 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
+      if (slot === 'Q' || skinId !== 'luffy') {
+        events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
+      }
     }
   }
   if (runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
+  }
+  if (skinId === 'luffy' && runtime.cast?.slot === 'F' && runtime.cast.elapsed >= LUFFY.jet.charge &&
+      runtime.cast.elapsed - dt < LUFFY.jet.charge) {
+    events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
 }
