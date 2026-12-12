@@ -14,7 +14,15 @@ export type VectorBustId =
   | 'cyber-agent'
   | 'dan-brawler'
   | 'steve-miner'
-  | 'plumber-hero';
+  | 'plumber-hero'
+  | 'zenitsu'
+  | 'tanjiro'
+  | 'zoro'
+  | 'sasuke'
+  | 'levi'
+  | 'saitama'
+  | 'sukuna'
+  | 'jinwoo';
 
 export function isVectorBustSkin(skinId: string): skinId is VectorBustId {
   return (
@@ -23,7 +31,15 @@ export function isVectorBustSkin(skinId: string): skinId is VectorBustId {
     skinId === 'cyber-agent' ||
     skinId === 'dan-brawler' ||
     skinId === 'steve-miner' ||
-    skinId === 'plumber-hero'
+    skinId === 'plumber-hero' ||
+    skinId === 'zenitsu' ||
+    skinId === 'tanjiro' ||
+    skinId === 'zoro' ||
+    skinId === 'sasuke' ||
+    skinId === 'levi' ||
+    skinId === 'saitama' ||
+    skinId === 'sukuna' ||
+    skinId === 'jinwoo'
   );
 }
 
@@ -261,6 +277,16 @@ export function paintStylizedHeroBust(
       break;
     case 'plumber-hero':
       drawPlumberHeroBust(ctx);
+      break;
+    case 'zenitsu':
+    case 'tanjiro':
+    case 'zoro':
+    case 'sasuke':
+    case 'levi':
+    case 'saitama':
+    case 'sukuna':
+    case 'jinwoo':
+      drawAnimeExpansionBust(ctx, skinId);
       break;
     default:
       drawFallbackHeroBust(ctx, primaryColor, rimColor);
@@ -985,6 +1011,168 @@ function drawPlumberHeroBust(ctx: CanvasRenderingContext2D): void {
   ctx.lineTo(502, 226);
   ctx.closePath();
   strokeAndFill(ctx, '#f8fafc', '#0b0505', 4.2, '#fde047', 2.8, -1.8);
+}
+
+function drawAnimeExpansionBust(
+  ctx: CanvasRenderingContext2D,
+  heroId: 'zenitsu' | 'tanjiro' | 'zoro' | 'sasuke' | 'levi' | 'saitama' | 'sukuna' | 'jinwoo'
+): void {
+  const cfg = {
+    zenitsu: { coat: '#facc15', coatDark: '#ca8a04', trim: '#ffffff', hair: '#facc15', hairTip: '#ea580c', eye: '#f59e0b', rim: '#fef08a', weapon: 'katana', blade: '#fef08a', bald: false },
+    tanjiro: { coat: '#10b981', coatDark: '#09090b', trim: '#ef4444', hair: '#450a0a', hairTip: '#7f1d1d', eye: '#dc2626', rim: '#fb923c', weapon: 'katana', blade: '#f97316', bald: false },
+    zoro: { coat: '#14532d', coatDark: '#052e16', trim: '#dc2626', hair: '#22c55e', hairTip: '#15803d', eye: '#4ade80', rim: '#4ade80', weapon: 'triple', blade: '#22c55e', bald: false },
+    sasuke: { coat: '#312e81', coatDark: '#1e1b4b', trim: '#a855f7', hair: '#0f172a', hairTip: '#1e1b4b', eye: '#ef4444', rim: '#c084fc', weapon: 'lightning', blade: '#38bdf8', bald: false },
+    levi: { coat: '#15803d', coatDark: '#14532d', trim: '#ffffff', hair: '#0f172a', hairTip: '#020617', eye: '#34d399', rim: '#6ee7b7', weapon: 'odm', blade: '#e2e8f0', bald: false },
+    saitama: { coat: '#facc15', coatDark: '#ca8a04', trim: '#f8fafc', hair: '#fbd8bc', hairTip: '#fbd8bc', eye: '#09090b', rim: '#ef4444', weapon: 'fist', blade: '#ef4444', bald: true },
+    sukuna: { coat: '#f8fafc', coatDark: '#cbd5e1', trim: '#09090b', hair: '#fb7185', hairTip: '#be123c', eye: '#ff1e56', rim: '#ff1e56', weapon: 'flame', blade: '#f97316', bald: false },
+    jinwoo: { coat: '#0f172a', coatDark: '#020617', trim: '#7c3aed', hair: '#0f172a', hairTip: '#1e1b4b', eye: '#38bdf8', rim: '#38bdf8', weapon: 'dagger', blade: '#38bdf8', bald: false },
+  }[heroId];
+
+  // Dynamic cape / coat billowing left
+  ctx.beginPath();
+  ctx.moveTo(156, 206);
+  ctx.bezierCurveTo(96, 224, 34, 260, 12, 394);
+  ctx.lineTo(298, 394);
+  ctx.lineTo(286, 232);
+  ctx.closePath();
+  const coatG = ctx.createLinearGradient(20, 210, 285, 390);
+  coatG.addColorStop(0, cfg.coatDark);
+  coatG.addColorStop(0.55, cfg.coat);
+  coatG.addColorStop(1, cfg.coatDark);
+  strokeAndFill(ctx, coatG, '#07040e', 4.6, cfg.rim, 2.5, -2);
+
+  // Signature collar / scarf / haori accent
+  if (heroId === 'saitama') {
+    // Flowing white hero cape over yellow shoulders
+    ctx.beginPath();
+    ctx.moveTo(148, 205);
+    ctx.bezierCurveTo(70, 212, 16, 260, 8, 392);
+    ctx.lineTo(132, 392);
+    ctx.lineTo(188, 236);
+    ctx.closePath();
+    strokeAndFill(ctx, '#f8fafc', '#07040e', 4.4, '#fef08a', 2, -2);
+  } else if (heroId === 'levi') {
+    // Iconic white cravat at throat
+    ctx.beginPath();
+    ctx.moveTo(186, 212);
+    ctx.lineTo(246, 218);
+    ctx.lineTo(234, 272);
+    ctx.lineTo(192, 262);
+    ctx.closePath();
+    strokeAndFill(ctx, '#ffffff', '#07040e', 3.6);
+  } else if (heroId === 'tanjiro') {
+    // Bold checkered emerald-black squares on Haori
+    ctx.fillStyle = '#09090b';
+    ctx.fillRect(92, 264, 36, 36);
+    ctx.fillRect(164, 264, 36, 36);
+    ctx.fillRect(128, 300, 36, 36);
+    ctx.fillRect(200, 300, 36, 36);
+  }
+
+  // Side-profile anime face
+  drawAnimeSideFace(ctx, '#f8d7be', '#cf9c79', cfg.eye, cfg.rim, {
+    browColor: cfg.bald ? '#09090b' : cfg.hairTip,
+    smirk: heroId === 'sukuna' || heroId === 'zoro' || heroId === 'jinwoo',
+  });
+
+  // Hero facial signature marks (Sukuna tattoos, Tanjiro scar, Zoro eye scar)
+  if (heroId === 'sukuna') {
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(214, 150);
+    ctx.quadraticCurveTo(228, 156, 236, 148);
+    ctx.moveTo(212, 108);
+    ctx.lineTo(234, 114);
+    ctx.stroke();
+  } else if (heroId === 'tanjiro') {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.moveTo(216, 104);
+    ctx.lineTo(234, 112);
+    ctx.lineTo(222, 122);
+    ctx.lineTo(210, 116);
+    ctx.closePath();
+    ctx.fill();
+  } else if (heroId === 'zoro') {
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(229, 122);
+    ctx.lineTo(227, 152);
+    ctx.stroke();
+  }
+
+  // Hair or Saitama gleaming bald dome!
+  if (cfg.bald) {
+    ctx.beginPath();
+    ctx.arc(204, 126, 44, Math.PI * 0.92, Math.PI * 2.02);
+    ctx.closePath();
+    strokeAndFill(ctx, '#fbd8bc', '#07040e', 4.4, '#ffffff', 2, -2);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(222, 102, 14, 7, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(154, 152);
+    ctx.lineTo(108, 126);
+    ctx.lineTo(134, 96);
+    ctx.lineTo(116, 62);
+    ctx.lineTo(166, 72);
+    ctx.lineTo(192, 38);
+    ctx.lineTo(224, 68);
+    ctx.lineTo(258, 66);
+    ctx.lineTo(250, 116);
+    ctx.lineTo(232, 126);
+    ctx.lineTo(180, 118);
+    ctx.closePath();
+    const hairG = ctx.createLinearGradient(120, 44, 255, 148);
+    hairG.addColorStop(0, cfg.hairTip);
+    hairG.addColorStop(0.55, cfg.hair);
+    hairG.addColorStop(1, cfg.hairTip);
+    strokeAndFill(ctx, hairG, '#07040e', 4.4, cfg.rim, 2.4, -2);
+  }
+
+  // Forward extended weapon / fist arm reaching toward the focal point (~650, 165)
+  ctx.beginPath();
+  ctx.moveTo(240, 228);
+  ctx.lineTo(520, 174);
+  ctx.lineTo(532, 214);
+  ctx.lineTo(258, 280);
+  ctx.closePath();
+  strokeAndFill(ctx, coatG, '#07040e', 4.4, cfg.rim, 2, -2);
+
+  if (cfg.weapon === 'fist') {
+    // Saitama giant red hero glove punch!
+    ctx.beginPath();
+    ctx.arc(578, 184, 52, 0, Math.PI * 2);
+    strokeAndFill(ctx, '#ef4444', '#07040e', 4.6, '#fef08a', 3, -2);
+  } else if (cfg.weapon === 'katana' || cfg.weapon === 'triple' || cfg.weapon === 'odm' || cfg.weapon === 'dagger') {
+    // Gleaming drawn katana / twin blade slashing forward to ~685, 145
+    ctx.beginPath();
+    ctx.moveTo(516, 186);
+    ctx.lineTo(686, 134);
+    ctx.lineTo(662, 162);
+    ctx.lineTo(524, 206);
+    ctx.closePath();
+    strokeAndFill(ctx, cfg.blade, '#07040e', 3.8, '#ffffff', 2.4, -1.6);
+    if (cfg.weapon === 'triple') {
+      // Zoro's iconic second & third green Haki blades!
+      ctx.beginPath();
+      ctx.moveTo(510, 206);
+      ctx.lineTo(670, 176);
+      ctx.lineTo(648, 198);
+      ctx.lineTo(520, 222);
+      ctx.closePath();
+      strokeAndFill(ctx, '#4ade80', '#07040e', 3.4, '#dcfce7', 2, -1);
+    }
+  } else {
+    // Open energy hand crackling with Indra lightning or Sukuna Fuga fire!
+    ctx.beginPath();
+    ctx.arc(576, 182, 34, 0, Math.PI * 2);
+    strokeAndFill(ctx, cfg.blade, '#07040e', 3.8, '#ffffff', 2.4, -1.6);
+  }
 }
 
 function drawFallbackHeroBust(

@@ -78,7 +78,15 @@ export type CharacterSkinVariant =
   | 'vegeta'
   | 'eren'
   | 'armin'
-  | 'prism_king';
+  | 'prism_king'
+  | 'zenitsu'
+  | 'tanjiro'
+  | 'zoro'
+  | 'sasuke'
+  | 'levi'
+  | 'saitama'
+  | 'sukuna'
+  | 'jinwoo';
 
 export type SkinRarity = 'Mặc định' | 'Phổ thông' | 'Hiếm' | 'Sử thi' | 'Huyền thoại';
 
@@ -95,7 +103,15 @@ export type BeamVfxStyle =
   | 'pickaxe_spin'
   | 'shuriken_volley'
   | 'red_reversal'
-  | 'odm_slash';
+  | 'odm_slash'
+  | 'thunder_flash'
+  | 'water_dragon'
+  | 'three_sword_slash'
+  | 'chidori_stream'
+  | 'levi_spin_slash'
+  | 'normal_punches'
+  | 'cleave_dismantle'
+  | 'shadow_daggers';
 
 export type UltVfxStyle =
   | 'hollow_purple'
@@ -109,7 +125,15 @@ export type UltVfxStyle =
   | 'mugetsu_slash'
   | 'fire_star_orb'
   | 'diamond_quake'
-  | 'titan_explosion';
+  | 'titan_explosion'
+  | 'thunder_dragon'
+  | 'sun_halo'
+  | 'king_of_hell'
+  | 'indra_arrow'
+  | 'levi_blade_storm'
+  | 'serious_punch'
+  | 'fuga_arrow'
+  | 'shadow_arise';
 
 export interface SkinSkillKit {
   /** [F] 3-bullet 20m skill name & procedural visual style */

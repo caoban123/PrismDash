@@ -896,7 +896,7 @@ export const GameHud = memo(function GameHud({
                   e.stopPropagation();
                   e.currentTarget.blur();
                 }}
-                title="Mở/ẩn thanh đổi nhanh 17 nhân vật để test skill"
+                title={`Mở/ẩn thanh đổi nhanh ${CUBE_SKINS.length} nhân vật để test skill`}
                 className={`arcade-press arcade-cut-xs flex items-center gap-1.5 px-3 py-1.5 border-2 font-mono-num text-[11px] font-black cursor-pointer whitespace-nowrap ${
                   skinBarOpen
                     ? 'bg-[#082922] border-[#2ceaa3] text-[#2ceaa3]'

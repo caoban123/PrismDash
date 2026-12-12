@@ -873,9 +873,9 @@ test('energy orbs charge right-side bar to 100%, [B] activates 10s invincibility
   assert.equal(sim.status, 'crashed', 'Spikes must become lethal again after invincibility expires');
 });
 
-test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 17 template & anime skins with custom skill kits, and all levels spawn both coin and energy orbs', () => {
+test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 25 template & anime skins with custom skill kits, and all levels spawn both coin and energy orbs', () => {
   assert.deepEqual(DEFAULT_UNLOCKED_SKIN_IDS, ['adam', 'eva']);
-  assert.equal(CUBE_SKINS.length, 17, 'Should include 2 default skins plus 15 unlockable template & anime skins');
+  assert.equal(CUBE_SKINS.length, 25, 'Should include 2 default skins plus 23 unlockable template & anime skins');
 
   const unlockedDefaults = CUBE_SKINS.filter((s) => s.defaultUnlocked);
   assert.deepEqual(
@@ -888,7 +888,7 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 17
   }
 
   const lockedSkins = CUBE_SKINS.filter((s) => !s.defaultUnlocked);
-  assert.equal(lockedSkins.length, 15);
+  assert.equal(lockedSkins.length, 23);
   for (const s of lockedSkins) {
     assert.ok(s.price > 0, `Locked skin ${s.id} must have price > 0`);
     assert.ok(
@@ -897,7 +897,7 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 17
     );
   }
   for (const d of unlockedDefaults) {
-    assert.equal(d.skills, undefined, `Default skin ${d.id} keeps classic Kamehameha + Hư Thức: Tử`);
+    assert.equal(d.skills, undefined, `Default skin ${d.id} has no skill kit`);
   }
 
   const expectedAnimeStyles: Record<string, { beamStyle: string; ultStyle: string }> = {
@@ -909,6 +909,14 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 17
     gojo: { beamStyle: 'red_reversal', ultStyle: 'hollow_purple' },
     eren: { beamStyle: 'odm_slash', ultStyle: 'titan_explosion' },
     armin: { beamStyle: 'odm_slash', ultStyle: 'titan_explosion' },
+    zenitsu: { beamStyle: 'thunder_flash', ultStyle: 'thunder_dragon' },
+    tanjiro: { beamStyle: 'water_dragon', ultStyle: 'sun_halo' },
+    zoro: { beamStyle: 'three_sword_slash', ultStyle: 'king_of_hell' },
+    sasuke: { beamStyle: 'chidori_stream', ultStyle: 'indra_arrow' },
+    levi: { beamStyle: 'levi_spin_slash', ultStyle: 'levi_blade_storm' },
+    saitama: { beamStyle: 'normal_punches', ultStyle: 'serious_punch' },
+    sukuna: { beamStyle: 'cleave_dismantle', ultStyle: 'fuga_arrow' },
+    jinwoo: { beamStyle: 'shadow_daggers', ultStyle: 'shadow_arise' },
   };
   for (const [animeId, expected] of Object.entries(expectedAnimeStyles)) {
     const hero = CUBE_SKINS.find((s) => s.id === animeId);

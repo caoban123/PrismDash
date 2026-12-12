@@ -2187,7 +2187,10 @@ export class PrismDashRenderer {
       const isErenAttackTitan = isEren && !isErenFounding && (sim.titanFormTimer ?? 0) > 0;
       const isArminColossal = isArmin && (sim.invincibleTimer > 0 || (sim.titanFormTimer ?? 0) > 0);
       const isTitanGiant = isErenFounding || isErenAttackTitan || isArminColossal;
-      const isOdmDashing = (isEren || isArmin) && !isTitanGiant && Boolean(sim.kamehameha && sim.kamehameha.active);
+      const isOdmDashing =
+        (isEren || isArmin || skin.variant === 'levi') &&
+        !isTitanGiant &&
+        Boolean(sim.kamehameha && sim.kamehameha.active);
       const isInvincible = sim.invincibleTimer > 0 || isErenAttackTitan || isArminColossal;
       const isCasting = Boolean(sim.kamehameha || sim.hollowPurple);
       const castStyle: 'kamehameha' | 'purple' = sim.hollowPurple ? 'purple' : 'kamehameha';

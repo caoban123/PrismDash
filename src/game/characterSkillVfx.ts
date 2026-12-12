@@ -5,6 +5,24 @@ import {
   drawErenWarHammerSpikes,
   drawFoundingPureTitanStampede,
 } from './erenVfx';
+import {
+  drawJinwooShadowArise,
+  drawJinwooShadowDaggers,
+  drawLeviBladeStorm,
+  drawLeviSpinSlash,
+  drawSaitamaNormalPunches,
+  drawSaitamaSeriousPunch,
+  drawSasukeChidoriStream,
+  drawSasukeIndraArrow,
+  drawSukunaCleaveDismantle,
+  drawSukunaFugaArrow,
+  drawTanjiroSunHalo,
+  drawTanjiroWaterDragon,
+  drawZenitsuThunderDragon,
+  drawZenitsuThunderFlash,
+  drawZoroKingOfHell,
+  drawZoroThreeSwordSlash,
+} from './newHeroesSkillVfx';
 import { getHollowPurpleSphere, getKamehamehaCapsule } from './physics';
 import type {
   CubeSkin,
@@ -116,6 +134,30 @@ export function drawCustomBeamSkill(
       } else {
         drawErenOdmSlash(ctx, beam, startX, endX, originY, centerY, halfH, time, fadeScale, skin, isGiantTitanActive);
       }
+      break;
+    case 'thunder_flash':
+      drawZenitsuThunderFlash(ctx, startX, endX, originY, centerY, halfH, len, time, fadeScale);
+      break;
+    case 'water_dragon':
+      drawTanjiroWaterDragon(ctx, startX, endX, centerY, halfH, midArcX, len, time, fadeScale);
+      break;
+    case 'three_sword_slash':
+      drawZoroThreeSwordSlash(ctx, startX, endX, centerY, halfH, len, time, fadeScale);
+      break;
+    case 'chidori_stream':
+      drawSasukeChidoriStream(ctx, startX, endX, originY, centerY, halfH, len, time, fadeScale);
+      break;
+    case 'levi_spin_slash':
+      drawLeviSpinSlash(ctx, beam, startX, endX, originY, centerY, halfH, time, fadeScale, skin);
+      break;
+    case 'normal_punches':
+      drawSaitamaNormalPunches(ctx, startX, endX, centerY, halfH, len, time, fadeScale);
+      break;
+    case 'cleave_dismantle':
+      drawSukunaCleaveDismantle(ctx, startX, endX, centerY, halfH, len, time, fadeScale);
+      break;
+    case 'shadow_daggers':
+      drawJinwooShadowDaggers(ctx, startX, endX, centerY, halfH, len, time, fadeScale);
       break;
     default:
       ctx.restore();
@@ -1734,6 +1776,30 @@ export function drawCustomUltimateSkill(
       break;
     case 'titan_explosion':
       drawErenTitanExplosion(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time, skin.variant === 'armin');
+      break;
+    case 'thunder_dragon':
+      drawZenitsuThunderDragon(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'sun_halo':
+      drawTanjiroSunHalo(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'king_of_hell':
+      drawZoroKingOfHell(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'indra_arrow':
+      drawSasukeIndraArrow(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'levi_blade_storm':
+      drawLeviBladeStorm(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'serious_punch':
+      drawSaitamaSeriousPunch(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'fuga_arrow':
+      drawSukunaFugaArrow(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'shadow_arise':
+      drawJinwooShadowArise(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
       break;
     default:
       ctx.restore();

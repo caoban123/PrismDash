@@ -187,6 +187,61 @@ function resolvePalette(skin: CubeSkin, transformed: boolean): EffectivePalette 
       p.eye = '#fef08a';
       p.accent = '#fb923c';
       break;
+    case 'zenitsu':
+      // Thần Tốc Lôi Quang: blinding electric yellow-white hair & lightning eyes
+      p.hair = '#fef08a';
+      p.hairShade = '#facc15';
+      p.eye = '#ffffff';
+      p.accent = '#38bdf8';
+      break;
+    case 'tanjiro':
+      // Ấn Diệt Quỷ: blazing crimson demon slayer mark & solar fire accents
+      p.eye = '#ef4444';
+      p.accent = '#ef4444';
+      p.prop = '#f97316';
+      p.prop2 = '#fef08a';
+      break;
+    case 'zoro':
+      // Haki Diêm Vương: emerald-black Conqueror's Haki & dark bandana
+      p.top = '#052e16';
+      p.topShade = '#020617';
+      p.eye = '#4ade80';
+      p.prop = '#22c55e';
+      p.prop2 = '#c084fc';
+      break;
+    case 'sasuke':
+      // Susanoo Hộ Thể: Sharingan + Rinnegan glow & violet chakra mantle
+      p.eye = '#ef4444';
+      p.accent = '#c084fc';
+      p.prop = '#a855f7';
+      break;
+    case 'levi':
+      // Thức Tỉnh Ackerman: blazing silver-emerald predator focus
+      p.eye = '#34d399';
+      p.accent = '#ffffff';
+      p.prop2 = '#34d399';
+      break;
+    case 'saitama':
+      // Chế Độ Nghiêm Túc: high-contrast manga shadow & intense eyes
+      p.top = '#fde047';
+      p.eye = '#09090b';
+      p.accent = '#ef4444';
+      break;
+    case 'sukuna':
+      // Nguyền Vương: crimson-black cursed flames & glowing red eyes
+      p.eye = '#ff1e56';
+      p.accent = '#ff1e56';
+      p.prop = '#ff1e56';
+      break;
+    case 'jinwoo':
+      // Hoàng Đế Bóng Tối: blazing cyan-violet Shadow Monarch aura
+      p.top = '#090517';
+      p.topShade = '#020208';
+      p.eye = '#38bdf8';
+      p.accent = '#a855f7';
+      p.prop = '#38bdf8';
+      p.prop2 = '#a855f7';
+      break;
     default:
       break;
   }
@@ -579,6 +634,22 @@ function getTransformedOutline(skin: CubeSkin): string {
       return '#14532d';
     case 'armin':
       return '#7f1d1d';
+    case 'zenitsu':
+      return '#713f12';
+    case 'tanjiro':
+      return '#7f1d1d';
+    case 'zoro':
+      return '#052e16';
+    case 'sasuke':
+      return '#3b0764';
+    case 'levi':
+      return '#064e3b';
+    case 'saitama':
+      return '#7f1d1d';
+    case 'sukuna':
+      return '#4c0519';
+    case 'jinwoo':
+      return '#2e1065';
     default:
       return OUTLINE_COLOR;
   }
@@ -602,6 +673,22 @@ function getInvincibleSparkColors(skin: CubeSkin): string[] {
       return ['#4ade80', '#facc15', '#fef9c3', '#10b981'];
     case 'armin':
       return ['#ef4444', '#fb923c', '#fde047', '#ffffff'];
+    case 'zenitsu':
+      return ['#fef08a', '#facc15', '#ffffff', '#38bdf8'];
+    case 'tanjiro':
+      return ['#ef4444', '#f97316', '#fef08a', '#38bdf8'];
+    case 'zoro':
+      return ['#22c55e', '#4ade80', '#a855f7', '#09090b'];
+    case 'sasuke':
+      return ['#a855f7', '#c084fc', '#38bdf8', '#ffffff'];
+    case 'levi':
+      return ['#34d399', '#e2e8f0', '#ffffff', '#10b981'];
+    case 'saitama':
+      return ['#ef4444', '#fef08a', '#ffffff', '#09090b'];
+    case 'sukuna':
+      return ['#ff1e56', '#f97316', '#09090b', '#fecdd3'];
+    case 'jinwoo':
+      return ['#7c3aed', '#38bdf8', '#c084fc', '#090517'];
     default:
       return ['#fef08a', '#facc15', '#34d399', '#38bdf8', '#ffffff'];
   }
@@ -785,7 +872,7 @@ function getSleeveColor(variant: CubeSkin['variant'], p: EffectivePalette, back:
 
 function getHandColor(variant: CubeSkin['variant'], p: EffectivePalette, back: boolean): string {
   if (variant === 'vegeta' || variant === 'plumber') return back ? '#cbd5e1' : '#f8fafc';
-  if (variant === 'brawler') return back ? '#b91c1c' : '#ef4444';
+  if (variant === 'brawler' || variant === 'saitama') return back ? '#b91c1c' : '#ef4444';
   if (variant === 'gold_knight') return back ? '#a16207' : '#facc15';
   if (variant === 'ninja') return back ? '#1e1b4b' : '#312e81';
   if (variant === 'cyber_agent') return back ? '#0f172a' : '#38bdf8';
@@ -895,7 +982,7 @@ function drawBackAccessories(
     // White Gear 5 flowing sash tails
     rect(6, ty + 3, 3, 2, '#f8fafc');
     px(5, ty + 4 + (wave > 0 ? 1 : 0), '#e2e8f0');
-  } else if (variant === 'eren' || variant === 'armin') {
+  } else if (variant === 'eren' || variant === 'armin' || variant === 'levi') {
     // Iconic dark emerald-green Survey Corps cloak fluttering left with Wings of Freedom crest!
     rect(6, ty, 3, 5, '#14532d');
     rect(3, ty + 1 + Math.min(1, cOff), 4, 4, '#15803d');
@@ -909,6 +996,79 @@ function drawBackAccessories(
     px(5, ty + 6, '#e2e8f0');
     px(4, ty + 7, '#f8fafc');
     px(3, ty + 8, '#cbd5e1');
+  } else if (variant === 'zenitsu') {
+    // Flowing yellow Haori hem + lightning Nichirin katana scabbard at hip
+    rect(6, ty + 1, 3, 5, '#eab308');
+    rect(4, ty + 2 + Math.min(1, cOff), 3, 4, '#facc15');
+    px(5, ty + 3 + Math.min(1, cOff), '#ffffff');
+    // White-gold katana scabbard
+    px(4, ty + 5, '#f8fafc');
+    px(3, ty + 6, '#facc15');
+    px(2, ty + 7, '#f8fafc');
+  } else if (variant === 'tanjiro') {
+    // Checkered green-black Haori tail + black Nichirin katana strapped at hip
+    rect(6, ty + 1, 3, 5, '#10b981');
+    px(6, ty + 2, '#09090b');
+    px(8, ty + 4, '#09090b');
+    rect(4, ty + 2 + Math.min(1, cOff), 3, 4, '#09090b');
+    px(5, ty + 3 + Math.min(1, cOff), '#10b981');
+    px(4, ty + 5, isTransformed ? '#f97316' : '#1e293b');
+    px(3, ty + 6, isTransformed ? '#fef08a' : '#64748b');
+    px(2, ty + 7, '#09090b');
+  } else if (variant === 'zoro') {
+    // Iconic 3 katana hilts (Wado Ichimonji white, Sandai Kitetsu red, Enma violet) at waist!
+    rect(4, ty + 2, 5, 1, '#f8fafc'); // Wado Ichimonji
+    px(3, ty + 1, isTransformed ? '#4ade80' : '#e2e8f0');
+    rect(4, ty + 4, 5, 1, '#dc2626'); // Sandai Kitetsu
+    px(3, ty + 4, '#facc15');
+    rect(4, ty + 6, 5, 1, '#a855f7'); // Enma
+    px(3, ty + 7, isTransformed ? '#22c55e' : '#c084fc');
+    if (isTransformed) {
+      fxPx(2, ty + 2 + (wave > 0 ? 1 : 0), '#4ade80');
+      fxPx(2, ty + 5, '#22c55e');
+    }
+  } else if (variant === 'sasuke') {
+    // Flowing dark Uchiha cloak + violet Susanoo ribcage aura in [B]!
+    rect(6, ty + 1, 3, 5, '#1e1b4b');
+    rect(4, ty + 2 + Math.min(1, cOff), 3, 4, '#312e81');
+    // Kusanagi sword hilt behind waist
+    px(5, ty + 5, '#09090b');
+    px(4, ty + 6, '#e2e8f0');
+    px(3, ty + 7, '#94a3b8');
+    if (isTransformed) {
+      fxPx(4, ty, '#a855f7');
+      fxPx(3, ty + 2, '#c084fc');
+      fxPx(4, ty + 4, '#a855f7');
+    }
+  } else if (variant === 'saitama') {
+    // Iconic billowing pure-white hero cape!
+    rect(6, ty, 3, 7, '#cbd5e1');
+    rect(3, ty + 1 + Math.min(1, cOff), 4, 6, '#f8fafc');
+    rect(1, ty + 2 + Math.min(1, cOff), 3, 4, '#ffffff');
+    px(2, ty + 5 + Math.min(1, cOff), '#e2e8f0');
+  } else if (variant === 'sukuna') {
+    // Billowing white-black kimono sleeve & cursed crimson aura wisps
+    rect(5, ty + 1, 4, 5, '#cbd5e1');
+    rect(3, ty + 2 + Math.min(1, cOff), 3, 4, '#f8fafc');
+    px(4, ty + 4 + Math.min(1, cOff), '#09090b');
+    if (isTransformed) {
+      fxPx(2, ty + 1 + (wave > 0 ? 1 : 0), '#ff1e56');
+      fxPx(3, ty + 5, '#f97316');
+    }
+  } else if (variant === 'jinwoo') {
+    // Sleek billowing long dark Monarch trench coat + glowing cyan & violet twin shadow daggers!
+    rect(6, ty + 1, 3, 7, '#09090b');
+    rect(3, ty + 2 + Math.min(1, cOff), 4, 6, '#1e1b4b');
+    rect(1, ty + 3 + Math.min(1, cOff), 3, 4, '#312e81');
+    px(2, ty + 5 + Math.min(1, cOff), '#7c3aed');
+    // Glowing twin daggers
+    px(4, ty + 3, '#38bdf8');
+    px(3, ty + 4, '#e0f2fe');
+    px(5, ty + 6, '#a855f7');
+    if (isTransformed) {
+      fxPx(2, ty + 1, '#38bdf8');
+      fxPx(1, ty + 4 + (wave > 0 ? 1 : 0), '#a855f7');
+    }
   }
 }
 
@@ -966,8 +1126,8 @@ function drawLeg(
     return;
   }
 
-  if (variant === 'eren' || variant === 'armin') {
-    // Crisp white Survey Corps trousers with brown ODM thigh strap -> tall brown riding boots!
+  if (variant === 'eren' || variant === 'armin' || variant === 'levi') {
+    // Crisp white Survey Corps trousers with brown ODM thigh strap -> tall riding boots!
     rect(x, y, 2, 2, pant);
     px(x + 1, y + 1, '#78350f'); // leather ODM thigh harness strap
     rect(x, y + 2, 2, 2, boot);
@@ -1185,6 +1345,96 @@ function drawTorso(
       px(x + 3, y + 4, '#00f0ff');
       break;
     }
+    case 'zenitsu': {
+      // Yellow-orange Demon Slayer Haori with crisp white triangle motif over black uniform!
+      rect(x + 2, y, 2, 4, '#18181b'); // black corps tunic
+      px(x + 3, y + 1, '#facc15'); // brass button
+      px(x + 1, y + 1, '#ffffff'); // white haori triangle dot
+      px(x + 5, y + 2, '#ffffff');
+      px(x + 1, y + 3, '#ffffff');
+      rect(x, y + 4, 6, 1, '#f8fafc'); // white corps belt
+      break;
+    }
+    case 'tanjiro': {
+      // Iconic emerald-green & jet-black checkered Demon Slayer Haori!
+      rect(x, y, 6, 5, '#10b981');
+      px(x, y, '#09090b');
+      px(x + 2, y, '#09090b');
+      px(x + 4, y, '#09090b');
+      px(x + 1, y + 1, '#09090b');
+      px(x + 3, y + 1, '#09090b');
+      px(x + 5, y + 1, '#09090b');
+      px(x, y + 2, '#09090b');
+      px(x + 2, y + 2, '#09090b');
+      px(x + 4, y + 2, '#09090b');
+      px(x + 1, y + 3, '#09090b');
+      px(x + 3, y + 3, '#09090b');
+      px(x + 5, y + 3, '#09090b');
+      rect(x, y + 4, 6, 1, '#f8fafc'); // white belt
+      break;
+    }
+    case 'zoro': {
+      // Dark green samurai kimono coat + iconic bright-red haramaki waist wrap!
+      px(x + 2, y, p.skin);
+      px(x + 3, y + 1, p.skin); // diagonal chest opening
+      px(x + 4, y, '#15803d');
+      rect(x, y + 3, 6, 2, '#dc2626'); // iconic red haramaki sash
+      rect(x, y + 3, 2, 2, '#991b1b');
+      rect(x, y + 5, 6, 1, '#14532d');
+      break;
+    }
+    case 'sasuke': {
+      // Dark indigo Uchiha high-collar tunic + thick royal violet rope obi belt!
+      rect(x, y, 6, 1, '#1e1b4b');
+      px(x + 3, y, p.skin);
+      rect(x + 2, y + 1, 2, 2, '#e2e8f0'); // open inner shirt V
+      rect(x, y + 3, 6, 2, '#7c3aed'); // iconic violet rope belt
+      px(x + 2, y + 3, '#c084fc');
+      px(x + 4, y + 4, '#c084fc');
+      break;
+    }
+    case 'levi': {
+      // Survey Corps cropped brown jacket + iconic crisp white cravat scarf at throat!
+      rect(x, y, 6, 1, '#15803d'); // emerald cloak shoulders
+      rect(x + 2, y, 2, 3, '#ffffff'); // signature white cravat tie!
+      px(x + 1, y + 2, '#451a03'); // ODM harness
+      px(x + 4, y + 2, '#451a03');
+      rect(x, y + 4, 6, 1, '#451a03');
+      px(x + 3, y + 4, '#e2e8f0');
+      rect(x, y + 5, 6, 1, '#5c3317');
+      break;
+    }
+    case 'saitama': {
+      // Iconic bright-yellow hero jumpsuit + white cape clasp + black collar + red-buckle belt!
+      rect(x + 1, y, 4, 1, '#09090b'); // black cape collar
+      px(x + 2, y, '#f8fafc');
+      px(x + 4, y, '#f8fafc');
+      rect(x + 3, y + 1, 1, 3, '#eab308'); // zipper line
+      rect(x, y + 4, 6, 1, '#09090b'); // black belt
+      rect(x + 2, y + 4, 2, 1, '#facc15'); // gold buckle
+      break;
+    }
+    case 'sukuna': {
+      // Crisp white Jujutsu kimono with black lapels, black obi & crimson cursed seal!
+      rect(x, y, 6, 4, '#f8fafc');
+      rect(x, y, 2, 4, '#cbd5e1');
+      px(x + 2, y, '#09090b');
+      px(x + 3, y + 1, '#09090b');
+      px(x + 4, y, '#09090b');
+      rect(x, y + 4, 6, 2, '#09090b'); // black obi
+      px(x + 3, y + 4, isTransformed ? '#ff1e56' : '#dc2626');
+      break;
+    }
+    case 'jinwoo': {
+      // Sleek jet-black S-Rank Hunter high-collar trench coat with glowing violet-cyan Monarch inner line!
+      rect(x, y, 6, 1, '#1e1b4b'); // high collar
+      px(x + 3, y, p.skin);
+      rect(x + 3, y + 1, 1, 4, isTransformed ? '#38bdf8' : '#7c3aed');
+      px(x + 2, y + 2, '#312e81');
+      rect(x, y + 4, 6, 1, '#1e293b');
+      px(x + 3, y + 4, '#38bdf8');
+      break;
+    }
   }
 }
 
@@ -1307,6 +1557,50 @@ function drawHead(
       if (isTransformed) {
         px(x + 2, eyeY, '#bae6fd');
         px(x + 5, eyeY, '#bae6fd');
+      }
+    } else if (variant === 'tanjiro') {
+      // Iconic forehead Demon Slayer scar + Hanafuda earring pixel!
+      px(x + 2, y + 2, isTransformed ? '#ef4444' : '#991b1b');
+      px(x + 3, y + 2, isTransformed ? '#f97316' : '#7f1d1d');
+      px(x, y + 5, '#f8fafc'); // Hanafuda card earring
+      px(x, y + 6, '#ef4444');
+    } else if (variant === 'zoro') {
+      // Iconic vertical scar across left eye + green-black brow
+      px(x + 3, eyeY - 1, '#15803d');
+      px(x + 3, eyeY + 2, '#7f1d1d');
+    } else if (variant === 'sasuke') {
+      // Crimson Sharingan right eye + violet Rinnegan left eye when transformed!
+      px(x + 6, eyeY, '#ef4444');
+      px(x + 6, eyeY + 1, '#991b1b');
+      if (isTransformed) {
+        px(x + 3, eyeY, '#c084fc');
+        px(x + 3, eyeY + 1, '#7c3aed');
+      }
+    } else if (variant === 'saitama') {
+      // Deadpan minimalist oval eyes normally; heavy manga shadow brow in Serious Mode!
+      if (isTransformed) {
+        rect(x + 2, eyeY - 1, 6, 1, '#09090b');
+        px(x + 2, eyeY, '#334155');
+        px(x + 5, eyeY, '#334155');
+      }
+    } else if (variant === 'sukuna') {
+      // Iconic black curved Sukuna curse tattoo lines under eyes & across nose bridge!
+      px(x + 2, eyeY + 2, '#09090b');
+      px(x + 5, eyeY + 2, '#09090b');
+      px(x + 4, eyeY, '#09090b');
+      if (isTransformed) {
+        // Extra pair of glowing crimson eyes!
+        px(x + 3, eyeY + 2, '#ff1e56');
+        px(x + 6, eyeY + 2, '#ff1e56');
+      }
+    } else if (variant === 'jinwoo') {
+      // Piercing glowing Monarch cyan eyes + trailing light streak when transformed!
+      px(x + 3, eyeY, '#38bdf8');
+      px(x + 6, eyeY, '#38bdf8');
+      if (isTransformed) {
+        px(x + 2, eyeY, '#e0f2fe');
+        px(x + 5, eyeY, '#e0f2fe');
+        fxPx(x + 7, eyeY, '#38bdf8');
       }
     } else if (anim === 'cast') {
       // Battle shout mouth while unleashing skill
@@ -1521,6 +1815,100 @@ function drawHead(
       px(x + 1, y - 1, '#eab308');
       break;
     }
+    case 'zenitsu': {
+      // Chunky yellow-to-orange blunt-cut Zenitsu hair!
+      rect(x - 1, y - 1, 9, 3, p.hair);
+      rect(x - 1, y + 1, 2, 3, p.hairShade);
+      rect(x, y - 2, 8, 1, p.hair);
+      px(x + 2, y + 2, '#ea580c'); // signature orange-tipped bangs
+      px(x + 5, y + 2, '#ea580c');
+      px(x + 7, y + 2, '#ea580c');
+      px(x + 4, y - 2, '#fef9c3');
+      break;
+    }
+    case 'tanjiro': {
+      // Spiky dark burgundy-red Tanjiro hair swept back with burgundy highlights!
+      rect(x - 1, y - 1, 9, 3, p.hair);
+      rect(x - 1, y + 1, 2, 3, p.hairShade);
+      px(x, y - 2, p.hairShade);
+      px(x + 2, y - 3, '#7f1d1d');
+      px(x + 4, y - 2, '#991b1b');
+      px(x + 6, y - 3, p.hair);
+      px(x + 1, y + 2, p.hair);
+      px(x + 6, y + 2, '#7f1d1d');
+      break;
+    }
+    case 'zoro': {
+      // Spiky moss-green Zoro hair — wraps iconic dark-black bandana when in [B] King of Hell!
+      if (isTransformed) {
+        rect(x, y - 1, 8, 3, '#09090b');
+        rect(x + 1, y - 1, 5, 1, '#1e293b');
+        px(x - 1, y + 1, '#09090b'); // tied bandana knot behind head
+        px(x - 2, y + 2 + (wave > 0 ? 1 : 0), '#09090b');
+      } else {
+        rect(x - 1, y - 1, 9, 3, p.hair);
+        rect(x - 1, y + 1, 2, 2, p.hairShade);
+        px(x + 1, y - 2, p.hair);
+        px(x + 3, y - 2, '#4ade80');
+        px(x + 5, y - 2, p.hair);
+        px(x + 7, y - 1, p.hair);
+      }
+      break;
+    }
+    case 'sasuke': {
+      // Iconic jet-black Sasuke duckbutt spikes flaring back + long cheek-framing bangs!
+      rect(x - 1, y - 1, 9, 3, p.hair);
+      rect(x - 2, y - 2, 3, 2, p.hair); // duckbutt back spikes
+      px(x - 3, y - 1, p.hairShade);
+      px(x - 2, y + 1, p.hairShade);
+      px(x + 2, y - 2, '#334155');
+      px(x + 5, y - 2, p.hair);
+      px(x + 2, y + 2, p.hair);
+      px(x + 4, y + 2, p.hair);
+      rect(x + 7, y + 1, 1, 4, p.hairShade); // long side bang
+      break;
+    }
+    case 'levi': {
+      // Razor-clean jet-black Levi undercut with parted bangs!
+      rect(x, y - 1, 8, 3, p.hair);
+      rect(x, y + 1, 2, 2, p.hairShade); // crisp shaved undercut nape
+      rect(x + 1, y - 2, 6, 1, p.hair);
+      px(x + 3, y - 1, '#334155'); // glossy dark hair sheen
+      px(x + 2, y + 2, p.hair);
+      px(x + 5, y + 2, p.hair);
+      px(x + 7, y + 2, p.hairShade);
+      break;
+    }
+    case 'saitama': {
+      // Iconic gleaming smooth bald dome with bright white specular shine!
+      rect(x + 1, y, 6, 1, p.skin);
+      px(x + 1, y, p.skinShade);
+      px(x + 5, y + 1, '#ffffff'); // unmistakable cartoon bald gleam!
+      px(x + 6, y + 1, '#fff7ed');
+      break;
+    }
+    case 'sukuna': {
+      // Swept-back rose-pink spiky Sukuna hair + dark undercut nape!
+      rect(x - 1, y - 1, 9, 3, p.hair);
+      rect(x - 1, y + 1, 2, 2, '#18181b'); // dark undercut
+      px(x, y - 2, p.hairShade);
+      px(x + 2, y - 3, '#fda4af');
+      px(x + 4, y - 3, p.hair);
+      px(x + 6, y - 2, p.hair);
+      px(x + 4, y + 1, '#09090b'); // forehead curse mark
+      break;
+    }
+    case 'jinwoo': {
+      // Sleek dark-black Shadow Monarch hair with sharp bangs framing glowing cyan eyes!
+      rect(x - 1, y - 1, 9, 3, p.hair);
+      rect(x - 1, y + 1, 2, 3, p.hairShade);
+      rect(x, y - 2, 7, 1, p.hair);
+      px(x + 3, y - 2, '#312e81'); // cool midnight blue sheen
+      px(x + 2, y + 2, p.hair);
+      px(x + 4, y + 2, p.hair);
+      px(x + 7, y + 2, p.hairShade);
+      break;
+    }
   }
 }
 
@@ -1560,6 +1948,20 @@ function buildDuckSprite(
     px(4, ty + 2, '#09090b');
     rect(3, hy + 3, 3, 2, '#f8fafc');
     px(3, hy + 3, '#b91c1c');
+  } else if (variant === 'saitama') {
+    rect(1, ty + (wave > 0 ? 0 : 1), 6, 3, '#f8fafc');
+  } else if (variant === 'jinwoo') {
+    rect(1, ty + (wave > 0 ? 0 : 1), 6, 3, '#1e1b4b');
+    px(2, ty + 2, '#7c3aed');
+  } else if (variant === 'levi') {
+    rect(1, ty + (wave > 0 ? 0 : 1), 6, 3, '#15803d');
+  } else if (variant === 'zenitsu') {
+    rect(1, ty + (wave > 0 ? 0 : 1), 6, 3, '#facc15');
+    px(3, ty + 1, '#ffffff');
+  } else if (variant === 'tanjiro') {
+    rect(1, ty + (wave > 0 ? 0 : 1), 6, 3, '#10b981');
+    px(2, ty + 1, '#09090b');
+    px(4, ty + 2, '#09090b');
   }
 
   // Sliding extended torso & bent legs flush along FLOOR_ROW (21)
