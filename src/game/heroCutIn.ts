@@ -270,6 +270,26 @@ const IMAGE_HERO_CONFIGS: Record<string, ImageHeroConfig> = {
     bottomSeedMinX: 0.44,
     handZoneX: 0.68,
   },
+  'steve-miner': {
+    src: `${CUTIN_BASE}steve_miner_diamond_quake_cutin.jpg`,
+    crop: [0, 0, 0.94, 0.94],
+    snapSrc: [0.69, 0.42],
+    tipSrc: [0.71, 0.38],
+    lowerSlash: [0.96, 0.74],
+    upperSlash: [0.022, 0.01],
+    bottomSeedMinX: 0.44,
+    adaptiveCharcoalBg: true,
+  },
+  'plumber-hero': {
+    src: `${CUTIN_BASE}plumber_hero_fire_star_cutin.jpg`,
+    crop: [0, 0, 0.94, 0.94],
+    snapSrc: [0.69, 0.43],
+    tipSrc: [0.70, 0.39],
+    lowerSlash: [0.96, 0.74],
+    upperSlash: [0.022, 0.01],
+    bottomSeedMinX: 0.44,
+    adaptiveCharcoalBg: true,
+  },
 };
 
 const HERO_PALETTES: Record<string, HeroPalette> = {
