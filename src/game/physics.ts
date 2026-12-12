@@ -676,6 +676,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   const isTraining = Boolean(state.isTraining);
   const signature = state.signature;
+  const legacyFireAndForm = !signature || signature.skinId === 'vegeta';
 
   // Training room guarantees always-infinite ammo & instant energy refill between [B] transformations
   if (isTraining) {
@@ -687,7 +688,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   // Activate 10-second invincibility (key B or click right-side Energy Bar) when bar is full
   if (
-    !signature && input.invinciblePressed &&
+    legacyFireAndForm && input.invinciblePressed &&
     state.energy >= state.maxEnergy &&
     state.invincibleTimer <= 0
   ) {
@@ -703,7 +704,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       color: '#facc15',
       detail: `${INVINCIBLE_DURATION}s`,
     });
-  } else if (!signature && state.invincibleTimer > 0) {
+  } else if (legacyFireAndForm && state.invincibleTimer > 0) {
     state.invincibleTimer -= dt;
     if (state.invincibleTimer <= 0) {
       state.invincibleTimer = 0;
@@ -729,7 +730,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     state.isArminSkin && (state.invincibleTimer > 0 || (state.titanFormTimer ?? 0) > 0)
   );
 
-  const isInvincible = !signature && (state.invincibleTimer > 0 || isErenAttackTitan || isArminColossalTitan);
+  const isInvincible = legacyFireAndForm && (state.invincibleTimer > 0 || isErenAttackTitan || isArminColossalTitan);
   // In Training Room, player is completely immortal even without activating the 10s [B] form
   const isGodMode = isInvincible || isTraining;
   const smashColor = isErenFoundingTitan
@@ -1036,7 +1037,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   // Advance or ignite Kamehameha / Beam skill BEFORE obstacle collision checks so point-blank blasts save the player!
   if (
-    !signature && input.firePressed &&
+    legacyFireAndForm && !signature?.cast && input.firePressed &&
     (isTraining || state.ammo >= KAMEHAMEHA_COST) &&
     !state.kamehameha &&
     !state.hollowPurple

@@ -1,13 +1,15 @@
 ﻿import type { InputCommand } from './gestureController';
 import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER } from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
+import { isUltimateShowcase, ULTIMATE_SHOWCASE, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
-  'steve-miner': { fire: '12m · quay về', ultimate: '14m · điểm rơi', form: 8 },
-  'plumber-hero': { fire: '16m · nảy sàn', ultimate: '20m · vùng lửa', form: 6 },
+  'steve-miner': { fire: '12m · quay về', ultimate: `${ULTIMATE_SHOWCASE['steve-miner'].reach}m · điểm rơi`, form: 8 },
+  'plumber-hero': { fire: '16m · nảy sàn', ultimate: `${ULTIMATE_SHOWCASE['plumber-hero'].reach}m · vùng lửa`, form: 6 },
   levi: { fire: '12m · cần điểm móc', ultimate: '24m · tối đa 3 móc', form: 7 },
-  gojo: { fire: '8m · đẩy lùi', ultimate: '60m · tạo đất', form: 5 },
+  gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
   goku: { fire: '20m · tia xuyên', ultimate: '24m · điểm rơi', form: 7 },
+  vegeta: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.vegeta.reach}m · tia xuyên`, form: 10 },
   'dan-brawler': { fire: '4m · ba cú đấm', ultimate: '7m · thăng quyền', form: 7 },
   luffy: { fire: '16m · tay cao su', ultimate: '18m · sóng nén', form: 7 },
   'cyber-agent': { fire: '18m · đánh dấu', ultimate: '22m · pháo từ trên', form: 8 },
@@ -43,6 +45,7 @@ export interface SkillEffect {
   seen: Set<string>;
   pitSweep?: boolean;
   targetable?: (obstacle: Obstacle) => boolean;
+  material?: ShowcaseMaterial;
 }
 
 interface Movement {
@@ -113,7 +116,7 @@ function addEffect(
   delay: number,
   duration: number,
   track = (_t: number, _sim: SimulationState): SkillShape | null => preview,
-  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable'>> = {},
+  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material'>> = {},
 ): void {
   runtime.effects.push({
     style, shape: preview, delay, duration, track, age: 0, remaining: delay + duration,
@@ -478,7 +481,7 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
 function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot): boolean {
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
-  const delay = slot === 'Q' ? (skinId === 'goku' ? 0.6 : 0.32) : 0;
+  const delay = slot !== 'Q' ? 0 : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
   let duration = 0.45;
   const horizontal = (distance: number, elevation = 0) => point(origin.x + meters(distance), origin.y + elevation);
   if (skinId === 'levi') {
@@ -496,15 +499,16 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
       return circle(point(p.x, p.y + Math.sin(leg * Math.PI) * (outbound ? 16 : 76)), 19);
     });
   } else if ((skinId === 'steve-miner' || skinId === 'goku') && slot === 'Q') {
-    const landing = point(horizontal(skinId === 'goku' ? 24 : 14).x, 0);
-    const radius = meters(skinId === 'goku' ? 7 : 5);
+    const isMiner = skinId === 'steve-miner';
+    const landing = point(horizontal(isMiner ? ULTIMATE_SHOWCASE['steve-miner'].reach : 24).x, 0);
+    const radius = meters(isMiner ? ULTIMATE_SHOWCASE['steve-miner'].radius : 7);
     const style = skinId === 'goku' ? 'sphere' : 'crystal';
     const fallTime = 0.28;
     duration = fallTime + 0.35;
     addEffect(runtime, style, circle(landing, radius), delay, fallTime,
-      (t) => circle(point(landing.x, 310 * (1 - t * t)), 22), { onHit: () => {} });
+      (t) => circle(point(landing.x, 310 * (1 - t * t)), 22), { onHit: () => {}, material: isMiner ? 'meteor' : undefined });
     addEffect(runtime, 'impact', circle(landing, radius), delay + fallTime, 0.35,
-      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)));
+      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)), { material: isMiner ? 'shards' : undefined });
   } else if (skinId === 'plumber-hero' && slot === 'F') {
     duration = 0.82;
     for (let n = 0; n < 3; n += 1) {
@@ -515,10 +519,13 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     }
   } else if (skinId === 'plumber-hero') {
     duration = 1.72;
-    addEffect(runtime, 'fire', shape(origin, horizontal(20), 32), delay, 0.52,
-      (t) => circle(mix(origin, horizontal(20), t), 32), {
+    const { reach, radius } = ULTIMATE_SHOWCASE['plumber-hero'];
+    const destination = horizontal(reach);
+    addEffect(runtime, 'fire', shape(origin, destination, 32), delay, 0.52,
+      (t) => circle(mix(origin, destination, t), 32), {
         pierces: false,
-        onEnd: (hit) => addEffect(runtime, 'fire', circle(hit, meters(4)), 0, 1.2),
+        material: 'star',
+        onEnd: (hit) => addEffect(runtime, 'fire', circle(hit, meters(radius)), 0, 1.2, undefined, { material: 'embers' }),
       });
   } else if (skinId === 'gojo' && slot === 'F') {
     addEffect(runtime, 'impact', shape(origin, horizontal(8), 25), 0, 0.26, undefined, {
@@ -531,11 +538,19 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     });
   } else if (skinId === 'gojo') {
     duration = 1.35;
+    const { reach, initialRadius, radius } = ULTIMATE_SHOWCASE.gojo;
     const ultimateY = Math.max(44, origin.y);
     const start = point(origin.x, ultimateY);
-    const end = point(origin.x + meters(60) - 204, ultimateY);
-    addEffect(runtime, 'sphere', shape(start, end, 45), delay, 1.35,
-      (t) => circle(mix(start, end, t), 56 + 148 * t), { pitSweep: true });
+    const end = point(origin.x + meters(reach - radius), ultimateY);
+    addEffect(runtime, 'sphere', shape(start, end, meters(initialRadius)), delay, duration,
+      (t) => circle(mix(start, end, t), meters(initialRadius + (radius - initialRadius) * t)),
+      { pitSweep: true, material: 'void' });
+  } else if (skinId === 'vegeta') {
+    if (slot !== 'Q') return false;
+    const { reach, radius } = ULTIMATE_SHOWCASE.vegeta;
+    const corridor = shape(origin, horizontal(reach - radius), meters(radius));
+    duration = 0.52;
+    addEffect(runtime, 'beam', corridor, delay, duration, undefined, { material: 'flash' });
   } else if (skinId === 'goku') {
     addEffect(runtime, 'beam', shape(origin, horizontal(20), 40), 0, 0.45);
   } else {
@@ -552,7 +567,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   const { skinId } = runtime;
   const kit = SIGNATURE_KITS[skinId];
   if (runtime.mark && runtime.mark.expires <= sim.time) runtime.mark = null;
-  if (sim.invincibleTimer > 0) {
+  if (skinId !== 'vegeta' && sim.invincibleTimer > 0) {
     sim.invincibleTimer = Math.max(0, sim.invincibleTimer - dt);
     if (sim.invincibleTimer === 0) {
       runtime.charges = 0;
@@ -560,7 +575,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
-  if (input.invinciblePressed && sim.energy >= sim.maxEnergy && sim.invincibleTimer === 0) {
+  if (skinId !== 'vegeta' && input.invinciblePressed && sim.energy >= sim.maxEnergy && sim.invincibleTimer === 0) {
     sim.energy = 0;
     sim.invincibleDuration = kit.form;
     sim.invincibleTimer = kit.form;
@@ -593,8 +608,9 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   const wantsUltimate = input.hollowPurplePressed || input.hollowPurpleHeld;
   const tanjiroLink = skinId === 'tanjiro' && sim.invincibleTimer > 0 && runtime.cast?.slot === 'Q' &&
     runtime.cast.elapsed >= runtime.cast.chargeDuration + 0.37;
-  if ((!runtime.cast || tanjiroLink) && !runtime.movement) {
-    const slot = wantsUltimate && !runtime.cast && sim.ammo >= 5 ? 'Q' : input.firePressed && sim.ammo >= 3 ? 'F' : null;
+  if ((!runtime.cast || tanjiroLink) && !runtime.movement && !sim.kamehameha) {
+    const slot = wantsUltimate && !runtime.cast && sim.ammo >= 5 ? 'Q'
+      : skinId !== 'vegeta' && input.firePressed && sim.ammo >= 3 ? 'F' : null;
     if (slot && castSkill(sim, runtime, slot)) {
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;

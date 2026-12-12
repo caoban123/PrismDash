@@ -1,4 +1,5 @@
 import type { HollowPurpleState } from './types';
+import { ULTIMATE_SHOWCASE } from './ultimateShowcase';
 
 const GOJO_CUTIN_SRC = `${import.meta.env.BASE_URL}src/assets/images/gojo_hollow_purple_cutin_1796689469014.jpg`;
 
@@ -501,7 +502,7 @@ export class GojoCutInEffect {
       ctx.textBaseline = 'middle';
 
       const mainText = isCharge ? 'THƯƠNG · HÁCH' : 'HƯ THỨC TỬ';
-      const subText = isCharge ? 'ĐANG HỢP NHẤT' : 'GOJO SATORU · 60M';
+      const subText = isCharge ? 'ĐANG HỢP NHẤT' : `GOJO SATORU · ${ULTIMATE_SHOWCASE.gojo.reach}M`;
       const bandW = compactLabel ? 176 : 232;
 
       // Slanted dark ink smear backdrop behind Vietnamese title for crisp contrast

@@ -6,6 +6,8 @@ import { CUBE_SKINS } from './levels';
 import { selectSignatureSkin, SIGNATURE_KITS } from './signatureSkills';
 import type { Obstacle, SimulationState } from './types';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent, hasUltimateArt, ultimateEnvelope } from './ultimateEffects';
+import { drawShowcaseEffect } from './ultimateMaterialVfx';
+import { ULTIMATE_SHOWCASE } from './ultimateShowcase';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -40,7 +42,8 @@ for (const id of Object.keys(SIGNATURE_KITS)) {
     const first = fixture(id, anchor);
     advance(first, 0, fire);
     assert.equal(first.ammo, 12);
-    assert.equal(first.signature?.cast?.slot, 'F');
+    if (id === 'vegeta') assert.ok(first.kamehameha?.active);
+    else assert.equal(first.signature?.cast?.slot, 'F');
     const second = fixture(id, anchor);
     advance(second, 0, ultimate);
     assert.equal(second.ammo, 10);
@@ -298,4 +301,110 @@ test('Every playable ultimate draws its own atmosphere and impact at wide and co
   assert.equal(ultimateEnvelope({ ...timing, phase: 'charge', elapsed: 0 }).body, 0);
   assert.ok(ultimateEnvelope(timing).release > 0);
   assert.equal(ultimateEnvelope({ ...timing, phase: 'fade', elapsed: timing.duration }).body, 0);
+});
+
+test('Miner blast reaches seven meters from the eighteen-meter marker', () => {
+  const center = 44 + ULTIMATE_SHOWCASE['steve-miner'].reach * 24;
+  const edge = ULTIMATE_SHOWCASE['steve-miner'].radius * 24;
+  const hit = { ...target('inside', center + edge - 4), w: 2 };
+  const miss = { ...target('outside', center + edge + 3), w: 2 };
+  const miner = fixture('steve-miner', hit, miss);
+  advance(miner, 0.29, ultimate);
+  const warning = miner.signature?.effects.find((effect) => effect.material === 'shards');
+  assert.ok(warning);
+  assert.equal(warning.shape.from.x, center);
+  assert.equal(warning.shape.radius, edge);
+  assert.ok(!hit.destroyed);
+  advance(miner, 0.8);
+  assert.equal(hit.destroyed, true);
+  assert.ok(!miss.destroyed);
+});
+
+test('Star travels 27m before bursting, leaving a five-meter field for 1.2s', () => {
+  const plumber = fixture('plumber-hero');
+  advance(plumber, 0.12, ultimate);
+  const shot = plumber.signature?.effects[0];
+  assert.ok(shot);
+  assert.equal(shot.shape.to.x - shot.shape.from.x, ULTIMATE_SHOWCASE['plumber-hero'].reach * 24);
+  advance(plumber, 0.8);
+  const field = plumber.signature?.effects.find((effect) => effect.material === 'embers');
+  assert.ok(field);
+  assert.equal(field.duration, 1.2);
+  assert.equal(field.shape.radius, ULTIMATE_SHOWCASE['plumber-hero'].radius * 24);
+  assert.equal(field.shape.from.x, 44 + ULTIMATE_SHOWCASE['plumber-hero'].reach * 24);
+  const inside = target('inside', field.shape.from.x + field.shape.radius - 4);
+  const outside = target('outside', field.shape.from.x + field.shape.radius + 4);
+  plumber.obstacles = [inside, outside];
+  advance(plumber, 0.1);
+  assert.equal(inside.destroyed, true);
+  assert.ok(!outside.destroyed);
+});
+
+test('Gojo reaches 78m with the expanding sphere and preserves the untouched pit', () => {
+  const range = ULTIMATE_SHOWCASE.gojo.reach * 24;
+  const inside = { ...target('inside', 44 + range - 4, 43), w: 2 };
+  const outside = { ...target('outside', 44 + range + 4, 43), w: 2 };
+  const coin = target('coin', 1320, 48, 'coin');
+  const pit = { ...target('pit', 120, -200, 'pit'), w: 2250 };
+  const gojo = fixture('gojo', inside, outside, pit, coin);
+  advance(gojo, 0.27, ultimate);
+  assert.ok(!pit.bridged);
+  advance(gojo, 1.42);
+  assert.equal(inside.destroyed, true);
+  assert.ok(!outside.destroyed && !coin.destroyed);
+  const lastBridgeEdge = Math.max(...gojo.obstacles.filter((o) => o.kind === 'pit' && o.bridged).map((o) => o.x + o.w));
+  assert.ok(lastBridgeEdge > 44 + 60 * 24 && lastBridgeEdge <= 44 + range);
+  assert.ok(gojo.obstacles.some((o) => o.kind === 'pit' && !o.bridged && o.x + o.w === 2370));
+});
+
+test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => {
+  const range = ULTIMATE_SHOWCASE.vegeta.reach * 24;
+  const first = target('near', 447, 24);
+  const distal = { ...target('distal', 44 + range - 5, 24), w: 2 };
+  const above = target('above', 380, 108, 'sawblade');
+  const beyond = { ...target('beyond', 44 + range + 3, 24), w: 2 };
+  const vegeta = fixture('vegeta', first, distal, above, beyond);
+  advance(vegeta, 0.4, ultimate);
+  const flash = vegeta.signature?.effects[0];
+  assert.ok(flash);
+  assert.equal(flash.delay, 0.65);
+  assert.equal(flash.shape.radius, 72);
+  assert.equal(flash.shape.to.x + flash.shape.radius - flash.shape.from.x, range);
+  assert.ok(!first.destroyed);
+  advance(vegeta, 0.3, { ...idle, jumpPressed: true });
+  assert.ok(vegeta.player.y > 0);
+  assert.equal(first.destroyed, true);
+  assert.equal(distal.destroyed, true);
+  assert.ok(!above.destroyed && !beyond.destroyed);
+});
+
+test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
+  const materials = new Set<string>();
+  for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
+    const state = fixture(id);
+    const warnings = new Set<string>();
+    stepSimulation(state, 1 / 120, ultimate);
+    for (let i = 0; i < 245; i += 1) {
+      for (const effect of state.signature?.effects ?? []) {
+        if (!effect.material || (effect.stage === 'warning' ? warnings : materials).has(effect.material)) continue;
+        let depth = 0;
+        const ctx = new Proxy({}, {
+          get(_target, name) {
+            return (...args: unknown[]) => {
+              if (name === 'save') depth += 1;
+              if (name === 'restore') depth -= 1;
+              assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), `${effect.material}: ${String(name)}`);
+              return { addColorStop() {} };
+            };
+          },
+        }) as CanvasRenderingContext2D;
+        assert.equal(drawShowcaseEffect(ctx, effect, 90), true);
+        assert.equal(depth, 0);
+        (effect.stage === 'warning' ? warnings : materials).add(effect.material);
+      }
+      stepSimulation(state, 1 / 120, idle);
+    }
+    assert.ok(warnings.size > 0);
+  }
+  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'meteor', 'shards', 'star', 'void']);
 });

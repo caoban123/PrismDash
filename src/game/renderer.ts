@@ -2343,10 +2343,11 @@ export class PrismDashRenderer {
         }
 
         // Floating energy floor bar beneath feet over open pits while invincible (gold) or in Training Room (emerald)!
-        if (((isInvincible && !sim.signature) || sim.isTraining) && p.y <= 8) {
+        const hasEnergyFloor = isInvincible && (!sim.signature || skin.id === 'vegeta');
+        if ((hasEnergyFloor || sim.isTraining) && p.y <= 8) {
           ctx.save();
           const barGrad = ctx.createLinearGradient(sx - 34, 0, sx + 34, 0);
-          if (isInvincible && !sim.signature) {
+          if (hasEnergyFloor) {
             barGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
             barGrad.addColorStop(0.5, 'rgba(254, 240, 138, 0.95)');
             barGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');

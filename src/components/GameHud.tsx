@@ -653,7 +653,7 @@ export const GameHud = memo(function GameHud({
                   : 'text-[#7c93b8]'
             }`}
           >
-            {invincibleActive ? (signature ? 'ĐANG DÙNG [B]' : '10S KHIÊN') : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
+            {invincibleActive ? (signature && equippedSkin.id !== 'vegeta' ? 'ĐANG DÙNG [B]' : '10S KHIÊN') : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
           </span>
         </button>
         )}

@@ -1,5 +1,6 @@
 ﻿import type { CubeSkin, HollowPurpleState } from './types';
 import type { SkillShape } from './signatureSkills';
+import { isUltimateShowcase } from './ultimateShowcase';
 
 type Motif = 'uppercut' | 'crystal' | 'sunstar' | 'impact' | 'target' | 'storm' | 'petals' | 'vortex' | 'blade' | 'triad' | 'ink' | 'arrow' | 'crown' | 'cable' | 'eclipse' | 'comet' | 'beam' | 'shock' | 'ember' | 'rupture' | 'steam' | 'ranks' | 'spectrum';
 
@@ -276,6 +277,11 @@ export function drawUltimateAtmosphere(
   ctx.globalAlpha = envelope.body * 0.48;
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, width, ground);
+  if (isUltimateShowcase(skin.id)) {
+    // The trial effects put their shapes in the world instead of using a sky emblem.
+    ctx.restore();
+    return;
+  }
   ctx.beginPath(); ctx.rect(0, 0, width, ground * 0.99); ctx.clip();
 
   ctx.save();
