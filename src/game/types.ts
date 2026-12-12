@@ -118,10 +118,6 @@ export type BeamVfxStyle =
 
 export type UltVfxStyle =
   | 'hollow_purple'
-  | 'rubber_release'
-  | 'haki_impact'
-  | 'gear_bounce'
-  | 'gear_awaken'
   | 'mega_beam'
   | 'prism_mega_beam'
   | 'orbital_ion_strike'
@@ -384,6 +380,10 @@ export interface PlayerState {
 }
 
 export type GameEventType =
+  | 'rubber_release'
+  | 'haki_impact'
+  | 'gear_bounce'
+  | 'gear_awaken'
   | 'jump'
   | 'double_jump'
   | 'duck'
