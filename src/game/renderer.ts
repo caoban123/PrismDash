@@ -2275,7 +2275,7 @@ export class PrismDashRenderer {
       const isOdmDashing =
         (isEren || isArmin || skin.variant === 'levi') &&
         !isTitanGiant &&
-        Boolean(sim.kamehameha?.active || sim.signature?.movement?.style === 'rope');
+        Boolean(sim.kamehameha?.active);
       const isInvincible = sim.invincibleTimer > 0 || isErenAttackTitan || isArminColossal;
       const isCasting = Boolean(sim.kamehameha || sim.hollowPurple || sim.signature?.cast);
       const castStyle: 'kamehameha' | 'purple' = sim.hollowPurple || sim.signature?.cast?.slot === 'Q' ? 'purple' : 'kamehameha';
@@ -2336,10 +2336,10 @@ export class PrismDashRenderer {
         }
 
         // Floating energy floor bar beneath feet over open pits while invincible (gold) or in Training Room (emerald)!
-        if ((isInvincible || sim.isTraining) && p.y <= 8) {
+        if (((isInvincible && !sim.signature) || sim.isTraining) && p.y <= 8) {
           ctx.save();
           const barGrad = ctx.createLinearGradient(sx - 34, 0, sx + 34, 0);
-          if (isInvincible) {
+          if (isInvincible && !sim.signature) {
             barGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
             barGrad.addColorStop(0.5, 'rgba(254, 240, 138, 0.95)');
             barGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');

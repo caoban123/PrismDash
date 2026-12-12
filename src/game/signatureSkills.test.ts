@@ -159,3 +159,106 @@ test('Goku locks beam height, delays impact until the bomb lands, and cannot dod
   assert.equal(fall.status, 'crashed');
   assert.equal(fall.signature?.charges, 2);
 });
+
+test('Brawler needs the final punch for blocks and lifts his body on the uppercut', () => {
+  const block = target('block', 100, 0, 'block');
+  const brawler = fixture('dan-brawler', block);
+  advance(brawler, 0.22, fire);
+  assert.ok(!block.destroyed);
+  advance(brawler, 0.18);
+  assert.equal(block.destroyed, true);
+  const uppercut = fixture('dan-brawler');
+  advance(uppercut, 0.47, ultimate);
+  assert.ok(uppercut.player.y > 85);
+});
+
+test('Luffy hits only along his reaching fist and jumps higher in Gear 5', () => {
+  const near = target('near', 310);
+  const far = target('far', 460);
+  const luffy = fixture('luffy', near, far);
+  advance(luffy, 0.48, fire);
+  assert.equal(near.destroyed, true);
+  assert.ok(!far.destroyed);
+  const without = fixture('luffy');
+  const gear = fixture('luffy');
+  advance(gear, 0, form);
+  const jump = { ...idle, jumpPressed: true };
+  advance(without, 0.2, jump);
+  advance(gear, 0.2, jump);
+  assert.ok(gear.player.y > without.player.y + 38);
+});
+
+test('Cyber targets its plasma mark and spends a shield only on a saw or laser', () => {
+  const agent = fixture('cyber-agent', target('designated', 185));
+  advance(agent, 0.7, fire);
+  const mark = agent.signature?.mark;
+  assert.ok(mark && mark.x < 200);
+  advance(agent, 0.1, ultimate);
+  assert.equal(agent.signature?.mark, null);
+  assert.equal(agent.signature?.effects[0].shape.from.x, mark.x);
+  const defense = fixture('cyber-agent', target('laser', 20, 16, 'overhead_beam'));
+  advance(defense, 0, form);
+  assert.equal(defense.status, 'running');
+  assert.equal(defense.signature?.charges, 0);
+  defense.obstacles = [target('second-laser', -18, 16, 'overhead_beam')];
+  advance(defense, 0);
+  assert.equal(defense.status, 'crashed');
+});
+
+test('Zenitsu strikes a swept dash at high speed, reaching separate heights on Q', () => {
+  const thin = { ...target('thin', 167), w: 2 };
+  const high = target('high', 170, 125);
+  const dash = fixture('zenitsu', thin, high);
+  stepSimulation(dash, 0.05, fire);
+  for (let i = 0; i < 4; i += 1) stepSimulation(dash, 0.05, idle);
+  assert.equal(thin.destroyed, true);
+  assert.ok(!high.destroyed);
+  const ultimateDash = fixture('zenitsu');
+  advance(ultimateDash, 0.61, ultimate);
+  assert.ok(ultimateDash.player.y > 55);
+});
+
+test('Tanjiro can link F at the end of Q only while marked', () => {
+  const normal = fixture('tanjiro');
+  const marked = fixture('tanjiro');
+  advance(marked, 0, form);
+  for (const state of [normal, marked]) {
+    advance(state, 0.74, ultimate);
+    advance(state, 0, fire);
+  }
+  assert.equal(normal.ammo, 10);
+  assert.equal(marked.ammo, 7);
+  assert.ok(marked.signature?.effects.some((effect) => effect.style === 'fire'));
+});
+
+test('Naruto clones strike distinct lanes without moving the real player', () => {
+  const low = target('low', 210);
+  const high = target('high', 200, 68);
+  const naruto = fixture('naruto', low, high);
+  advance(naruto, 0, form);
+  advance(naruto, 0.65, fire);
+  assert.equal(low.destroyed, true);
+  assert.equal(high.destroyed, true);
+  assert.equal(naruto.player.x, 0);
+});
+
+test('Shadow Ninja consumes its mark and the double absorbs a single front hit', () => {
+  const ninja = fixture('shadow-ninja', target('first', 195));
+  advance(ninja, 0.45, fire);
+  assert.ok(ninja.signature?.mark);
+  advance(ninja, 0, ultimate);
+  assert.equal(ninja.signature?.mark, null);
+  const shield = fixture('shadow-ninja', target('spike', 24));
+  advance(shield, 0, form);
+  assert.equal(shield.status, 'running');
+  assert.equal(shield.signature?.charges, 0);
+});
+
+test('Zoro reaches a high third lane that early strikes miss', () => {
+  const high = target('high', 235, 104);
+  const zoro = fixture('zoro', high);
+  advance(zoro, 0.24, fire);
+  assert.ok(!high.destroyed);
+  advance(zoro, 0.14);
+  assert.equal(high.destroyed, true);
+});

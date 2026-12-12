@@ -24,16 +24,16 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX:
     if (warning) ctx.setLineDash([7, 7]);
     ctx.lineWidth = warning ? 2 : 3;
     ctx.stroke();
-    if (!warning && ['sphere', 'crystal', 'fire', 'arc'].includes(effect.style) && effect.duration < 1) {
+    if (!warning && ['sphere', 'crystal', 'fire', 'arc', 'fist', 'slash', 'bolt', 'water', 'shadow'].includes(effect.style)) {
       ctx.save();
       ctx.translate(x2, -to.y);
       ctx.rotate(effect.age * (effect.style === 'arc' ? 15 : 3));
       ctx.fillStyle = core;
       ctx.beginPath();
-      const vertices = effect.style === 'fire' ? 10 : effect.style === 'crystal' ? 6 : 4;
+      const vertices = effect.style === 'fire' ? 10 : effect.style === 'crystal' ? 6 : effect.style === 'sphere' ? 24 : 4;
       for (let i = 0; i < vertices; i += 1) {
         const angle = i * 2 * Math.PI / vertices - Math.PI / 2;
-        const scale = i % 2 ? 0.34 : 0.78;
+        const scale = effect.style === 'sphere' ? 0.58 : i % 2 ? 0.34 : 0.78;
         const x = Math.cos(angle) * radius * scale;
         const y = Math.sin(angle) * radius * scale;
         if (i === 0) ctx.moveTo(x, y);
@@ -55,6 +55,22 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX:
     ctx.strokeStyle = warning ? accent : core;
     ctx.lineWidth = warning ? 2 : Math.max(3, radius * 0.3);
     ctx.stroke();
+    if (!warning && ['slash', 'fire', 'lightning', 'water'].includes(effect.style)) {
+      const dx = x2 - x1;
+      const dy = from.y - to.y;
+      const length = Math.max(1, Math.hypot(dx, dy));
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, -from.y);
+      for (let i = 1; i < 12; i += 1) {
+        const t = i / 12;
+        const edge = Math.sin(t * Math.PI) * (i % 2 ? -0.55 : 0.55) * radius;
+        ctx.lineTo(x1 + dx * t - dy * edge / length, -from.y + dy * t + dx * edge / length);
+      }
+      ctx.lineTo(x2, -to.y);
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -83,6 +99,35 @@ export function drawSignatureSkills(ctx: CanvasRenderingContext2D, sim: Simulati
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.arc(target.x - cameraX, -target.y, 8, 0, 2 * Math.PI);
+    ctx.stroke();
+  }
+  if (runtime.movement?.style === 'arc') {
+    const move = runtime.movement;
+    const target = move.points[move.leg];
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = move.started ? 4 : 2;
+    ctx.setLineDash(move.started ? [] : [7, 8]);
+    ctx.beginPath();
+    if (move.started) {
+      ctx.moveTo(Math.max(move.from.x - cameraX, centerX - 56), centerY + 5);
+      ctx.lineTo(centerX, centerY);
+    } else {
+      ctx.moveTo(centerX, centerY);
+      ctx.quadraticCurveTo((centerX + target.x - cameraX) / 2, centerY - move.height, target.x - cameraX, -target.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  if (runtime.mark) {
+    const { x, y } = runtime.mark;
+    ctx.strokeStyle = kit.orbColor;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x - cameraX, -y, 14, 0, 2 * Math.PI);
+    ctx.moveTo(x - cameraX - 18, -y);
+    ctx.lineTo(x - cameraX + 18, -y);
+    ctx.moveTo(x - cameraX, -y - 18);
+    ctx.lineTo(x - cameraX, -y + 18);
     ctx.stroke();
   }
   if (sim.invincibleTimer > 0) {

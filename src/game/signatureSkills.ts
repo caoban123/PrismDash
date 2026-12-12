@@ -8,6 +8,14 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   levi: { fire: '12m · cần điểm móc', ultimate: '24m · tối đa 3 móc', form: 7 },
   gojo: { fire: '8m · đẩy lùi', ultimate: '60m · tạo đất', form: 5 },
   goku: { fire: '20m · tia xuyên', ultimate: '24m · điểm rơi', form: 7 },
+  'dan-brawler': { fire: '4m · ba cú đấm', ultimate: '7m · thăng quyền', form: 7 },
+  luffy: { fire: '16m · tay cao su', ultimate: '18m · sóng nén', form: 7 },
+  'cyber-agent': { fire: '18m · đánh dấu', ultimate: '22m · pháo từ trên', form: 8 },
+  zenitsu: { fire: '10m · lướt ngang', ultimate: '26m · ba nhịp lướt', form: 6 },
+  tanjiro: { fire: '9m · kiếm thấp', ultimate: '12m · hai vòng', form: 7 },
+  naruto: { fire: '12m · phân thân', ultimate: '24m · vùng xoáy', form: 8 },
+  'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: '22m · quay về', form: 7 },
+  zoro: { fire: '10m · ba cao độ', ultimate: '16m · Tam Thiên', form: 7 },
 };
 
 interface Point { x: number; y: number }
@@ -18,7 +26,7 @@ export interface SkillShape {
 }
 
 type SkillSlot = 'F' | 'Q';
-type EffectStyle = 'arc' | 'bolt' | 'crystal' | 'fire' | 'impact' | 'rope' | 'sphere' | 'beam';
+type EffectStyle = 'arc' | 'bolt' | 'crystal' | 'fire' | 'impact' | 'sphere' | 'beam' | 'slash' | 'lightning' | 'water' | 'shadow' | 'fist';
 
 export interface SkillEffect {
   style: EffectStyle;
@@ -34,6 +42,7 @@ export interface SkillEffect {
   pierces: boolean;
   seen: Set<string>;
   pitSweep?: boolean;
+  targetable?: (obstacle: Obstacle) => boolean;
 }
 
 interface Movement {
@@ -46,6 +55,8 @@ interface Movement {
   style: 'rope' | 'arc';
   started: boolean;
   from: Point;
+  strikeRadius?: number;
+  shockOnLanding?: boolean;
 }
 
 interface ActiveCast {
@@ -63,6 +74,10 @@ export interface SignatureRuntime {
   movement: Movement | null;
   charges: number;
   ignored: Set<string>;
+  mark: (Point & { expires: number }) | null;
+  dodgeReady: boolean;
+  duckWasHeld: boolean;
+  landingImpact?: boolean;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -83,7 +98,7 @@ export function selectSignatureSkin(sim: SimulationState, skinId: string): void 
   if (sim.signature?.skinId === skinId) return;
   if (!SIGNATURE_KITS[skinId] && !sim.signature) return;
   sim.signature = SIGNATURE_KITS[skinId]
-    ? { skinId, effects: [], cast: null, movement: null, charges: 0, ignored: new Set() }
+    ? { skinId, effects: [], cast: null, movement: null, charges: 0, ignored: new Set(), mark: null, dodgeReady: false, duckWasHeld: false }
     : undefined;
   sim.kamehameha = null;
   sim.hollowPurple = null;
@@ -98,7 +113,7 @@ function addEffect(
   delay: number,
   duration: number,
   track = (_t: number, _sim: SimulationState): SkillShape | null => preview,
-  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep'>> = {},
+  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable'>> = {},
 ): void {
   runtime.effects.push({
     style, shape: preview, delay, duration, track, age: 0, remaining: delay + duration,
@@ -218,7 +233,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (effect.pitSweep) fillTouchedPits(sim, sweep, events);
     const contacts: { obstacle: Obstacle; at: number }[] = [];
     for (const obstacle of sim.obstacles) {
-      if (!safeTarget(sim, obstacle) || effect.seen.has(obstacle.id)) continue;
+      if (!safeTarget(sim, obstacle) || effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
       const at = contactAt(sweep, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h);
       if (Number.isFinite(at)) contacts.push({ obstacle, at });
     }
@@ -284,6 +299,7 @@ export function advanceSignatureMovement(
     move.from = point(p.x, p.y);
     if (sim.invincibleTimer > 0 && runtime.skinId === 'levi') p.airJumpAvailable = true;
   }
+  const oldCenter = playerCenter(sim);
   const oldY = p.y;
   const t = Math.min(1, move.elapsed / move.duration);
   const end = move.points[move.leg];
@@ -293,6 +309,14 @@ export function advanceSignatureMovement(
   p.y = next.y + lift;
   p.vy = (p.y - oldY) / dt;
   p.grounded = false;
+  if (move.strikeRadius) {
+    const strike = shape(oldCenter, playerCenter(sim), move.strikeRadius);
+    for (const obstacle of sim.obstacles) {
+      if (safeTarget(sim, obstacle) && Number.isFinite(contactAt(strike, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h))) {
+        breakObstacle(sim, obstacle, events);
+      }
+    }
+  }
   const target = move.targets[move.leg];
   if (target?.kind === 'sawblade' && p.x + p.size >= target.x && p.x <= target.x + target.w) {
     breakObstacle(sim, target, events);
@@ -301,10 +325,154 @@ export function advanceSignatureMovement(
     move.leg += 1;
     move.elapsed = 0;
     move.from = point(p.x, p.y);
-    if (move.leg >= move.points.length) runtime.movement = null;
+    if (move.leg >= move.points.length) {
+      runtime.landingImpact = move.shockOnLanding;
+      runtime.movement = null;
+    }
     else if (sim.invincibleTimer > 0 && runtime.skinId === 'levi') p.airJumpAvailable = true;
   }
   return true;
+}
+
+function dash(sim: SimulationState, runtime: SignatureRuntime, offsets: Point[], delay: number, seconds: number, height = 0, strikeRadius = 0, shockOnLanding = false): void {
+  const from = point(sim.player.x, sim.player.y);
+  runtime.movement = {
+    from, points: offsets.map((offset) => point(from.x + offset.x, Math.max(0, from.y + offset.y))),
+    targets: [], leg: 0, elapsed: -delay, duration: seconds, height, style: 'arc', started: false,
+    strikeRadius, shockOnLanding,
+  };
+}
+
+export function signatureLanded(sim: SimulationState): void {
+  const runtime = sim.signature;
+  if (!runtime) return;
+  if (runtime.skinId === 'zenitsu' && sim.invincibleTimer > 0) runtime.dodgeReady = true;
+  if (!runtime.landingImpact) return;
+  runtime.landingImpact = false;
+  const center = point(playerCenter(sim).x, sim.player.y);
+  addEffect(runtime, 'impact', circle(center, meters(3)), 0, 0.16);
+}
+
+function shot(
+  runtime: SignatureRuntime, style: EffectStyle, start: Point, end: Point, radius: number,
+  delay: number, duration: number, options?: Parameters<typeof addEffect>[6],
+): void {
+  addEffect(runtime, style, shape(start, end, radius), delay, duration,
+    (t) => circle(mix(start, end, t), radius), { pierces: false, ...options });
+}
+
+function takeMark(runtime: SignatureRuntime): Point | null {
+  const mark = runtime.mark;
+  runtime.mark = null;
+  return mark;
+}
+
+function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
+  const isF = slot === 'F';
+  const powered = sim.invincibleTimer > 0;
+  const aim = (distance: number, dy = 0) => point(origin.x + meters(distance), origin.y + dy);
+  const band = (style: EffectStyle, end: Point, at: number, radius = 14, start = origin, targetable?: (o: Obstacle) => boolean) =>
+    addEffect(runtime, style, shape(start, end, radius), at, 0.14, undefined, { targetable });
+  const markHit = (target: Obstacle, state: SimulationState, at: Point, events: GameEvent[]) => {
+    runtime.mark ??= { ...at, expires: state.time + 6 };
+    breakObstacle(state, target, events);
+  };
+
+  switch (runtime.skinId) {
+    case 'dan-brawler':
+      if (!isF) {
+        const end = point(meters(7), 35);
+        dash(sim, runtime, [end], delay, 0.32, 105, 30, true);
+        return 0.58;
+      }
+      for (let i = 0; i < 3; i += 1) {
+        band('fist', aim(4), i * 0.15, 20, origin, (o) => i === 2 || o.kind === 'sawblade' || o.kind.endsWith('spike'));
+      }
+      if (powered) band('impact', point(aim(6).x, 12), 0.43, 19, point(origin.x, 12));
+      return 0.58;
+    case 'luffy':
+      if (isF) {
+        const end = aim(16);
+        addEffect(runtime, 'fist', circle(origin, 22), 0, 0.46,
+          (t) => circle(mix(origin, end, t < 0.5 ? 2 * t : 2 * (1 - t)), 22));
+        return 0.46;
+      }
+      shot(runtime, 'fist', origin, aim(18), 40, delay, 0.36, {
+        onHit: (target, state, at, events) => {
+          breakObstacle(state, target, events);
+          const ground = point(at.x, 14);
+          shot(runtime, 'impact', ground, point(at.x + meters(12), 14), 27, 0, 0.34, { pierces: true });
+        },
+      });
+      return 0.72;
+    case 'cyber-agent':
+      if (isF) {
+        const closest = sim.obstacles.filter((o) => safeTarget(sim, o) && o.x >= origin.x && o.x - origin.x <= meters(18))
+          .sort((a, b) => a.x - b.x)[0];
+        const endpoint = closest ? positionOf(closest, sim) : aim(18);
+        runtime.mark = null;
+        for (let i = -1; i <= 1; i += 1) {
+          shot(runtime, 'bolt', point(origin.x, origin.y + 28 * i), endpoint, 13, (i + 1) * 0.14, 0.36, { onHit: markHit });
+        }
+        return 0.65;
+      }
+      {
+        const at = takeMark(runtime) ?? point(aim(22).x, 0);
+        band('beam', point(at.x, 0), delay, 38, point(at.x, Math.max(270, at.y + 180)));
+        return 0.4;
+      }
+    case 'zenitsu':
+      dash(sim, runtime, isF ? [point(meters(10), 0)] : [point(meters(8), 0), point(meters(17), 95), point(meters(26), 0)],
+        delay, 0.18, isF ? 0 : 16, 17);
+      return isF ? 0.18 : 0.54;
+    case 'tanjiro':
+      if (isF) {
+        const linked = powered && runtime.cast?.slot === 'Q';
+        const floor = Math.max(0, origin.y - 16);
+        addEffect(runtime, linked ? 'fire' : 'water', circle(origin, 24), 0, 0.38,
+          (t) => circle(point(aim(9 * t).x, floor + Math.sin(Math.PI * t) * 32), 24));
+        return 0.38;
+      }
+      band('fire', aim(12), delay, 28);
+      band('fire', aim(12, 103), delay + 0.23, 26, point(origin.x, origin.y - 21));
+      return 0.53;
+    case 'naruto':
+      if (isF) {
+        shot(runtime, 'shadow', origin, aim(12), 23, 0, 0.36);
+        if (powered) shot(runtime, 'shadow', point(origin.x, origin.y + 60), aim(12, 60), 23, 0.25, 0.36);
+        return powered ? 0.61 : 0.36;
+      }
+      shot(runtime, 'arc', origin, aim(24), 32, delay, 0.48, {
+        onEnd: (at) => addEffect(runtime, 'water', circle(at, meters(4)), 0, 0.45),
+      });
+      return 0.93;
+    case 'shadow-ninja':
+      if (isF) {
+        runtime.mark = null;
+        for (const dy of [-52, 0, 65]) shot(runtime, 'slash', origin, aim(12, dy), 10, 0, 0.35, { onHit: markHit });
+        return 0.35;
+      }
+      {
+        const end = aim(22);
+        const mark = takeMark(runtime) ?? point(aim(10).x, origin.y + 90);
+        addEffect(runtime, 'arc', shape(origin, end, 24), delay, 0.82, (t, state) => {
+          const result = t < 0.5 ? mix(origin, end, t * 2)
+            : t < 0.75 ? mix(end, mark, (t - 0.5) * 4) : mix(mark, playerCenter(state), (t - 0.75) * 4);
+          return circle(result, 24);
+        });
+        return 0.82;
+      }
+    case 'zoro': {
+      const distance = isF ? 10 : 16;
+      const levels = [-20, 0, 95];
+      if (powered && isF) levels.push(112);
+      levels.forEach((dy, i) => band('slash', aim(distance, dy), delay + i * 0.15, 16,
+        point(origin.x, origin.y + Math.min(0, dy)), (o) => isF || i === 2 || o.kind !== 'block'));
+      return levels.length * 0.15;
+    }
+    default:
+      return 0;
+  }
 }
 
 function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot): boolean {
@@ -371,7 +539,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   } else if (skinId === 'goku') {
     addEffect(runtime, 'beam', shape(origin, horizontal(20), 40), 0, 0.45);
   } else {
-    return false;
+    duration = castSecondWave(sim, runtime, slot, origin, delay);
+    if (!duration) return false;
   }
   runtime.cast = { slot, elapsed: 0, chargeDuration: delay, duration: delay + duration, phase: delay ? 'charge' : 'beam' };
   return true;
@@ -382,10 +551,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   if (!runtime) return;
   const { skinId } = runtime;
   const kit = SIGNATURE_KITS[skinId];
+  if (runtime.mark && runtime.mark.expires <= sim.time) runtime.mark = null;
   if (sim.invincibleTimer > 0) {
     sim.invincibleTimer = Math.max(0, sim.invincibleTimer - dt);
     if (sim.invincibleTimer === 0) {
       runtime.charges = 0;
+      runtime.dodgeReady = false;
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
@@ -394,9 +565,17 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     sim.invincibleDuration = kit.form;
     sim.invincibleTimer = kit.form;
     sim.invincibleUsed += 1;
-    runtime.charges = skinId === 'steve-miner' || skinId === 'goku' ? 2 : 0;
+    runtime.charges = skinId === 'steve-miner' || skinId === 'goku' ? 2
+      : skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
+    runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     events.push({ type: 'invincible_start', ...playerCenter(sim) });
   }
+  if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
+      !runtime.duckWasHeld && !runtime.cast && !runtime.movement) {
+    runtime.dodgeReady = false;
+    dash(sim, runtime, [point(meters(3), 0)], 0, 0.12);
+  }
+  runtime.duckWasHeld = input.duckHeld;
   if (skinId === 'gojo' && sim.invincibleTimer > 0) {
     const center = playerCenter(sim);
     for (const obstacle of sim.obstacles) {
@@ -412,8 +591,10 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     if (runtime.cast.elapsed >= runtime.cast.duration && !runtime.movement) runtime.cast = null;
   }
   const wantsUltimate = input.hollowPurplePressed || input.hollowPurpleHeld;
-  if (!runtime.cast && !runtime.movement) {
-    const slot = wantsUltimate && sim.ammo >= 5 ? 'Q' : input.firePressed && sim.ammo >= 3 ? 'F' : null;
+  const tanjiroLink = skinId === 'tanjiro' && sim.invincibleTimer > 0 && runtime.cast?.slot === 'Q' &&
+    runtime.cast.elapsed >= runtime.cast.chargeDuration + 0.37;
+  if ((!runtime.cast || tanjiroLink) && !runtime.movement) {
+    const slot = wantsUltimate && !runtime.cast && sim.ammo >= 5 ? 'Q' : input.firePressed && sim.ammo >= 3 ? 'F' : null;
     if (slot && castSkill(sim, runtime, slot)) {
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
@@ -439,9 +620,18 @@ export function absorbSignatureHit(
     breakObstacle(sim, obstacle, events);
     return true;
   }
-  if (!runtime.charges || (runtime.skinId !== 'steve-miner' && runtime.skinId !== 'goku')) return false;
+  if (runtime.skinId === 'zenitsu' && runtime.movement?.style === 'arc' && !runtime.cast &&
+      (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
+  if (!runtime.charges) return false;
   const p = sim.player;
-  if (obstacle.kind === 'overhead_beam' || prevX + p.size / 2 > obstacle.x + obstacle.w / 2) return false;
+  const fromFront = prevX + p.size / 2 <= obstacle.x + obstacle.w / 2;
+  if (runtime.skinId === 'cyber-agent') {
+    if (obstacle.kind !== 'sawblade' && obstacle.kind !== 'overhead_beam') return false;
+    const origin = playerCenter(sim);
+    shot(runtime, 'bolt', origin, point(origin.x + meters(8), origin.y), 13, 0, 0.22);
+  } else if (!fromFront || obstacle.kind === 'overhead_beam') {
+    return false;
+  }
   runtime.charges -= 1;
   runtime.ignored.add(obstacle.id);
   p.flashTimer = 0.14;
