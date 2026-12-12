@@ -544,7 +544,7 @@ export const GameHud = memo(function GameHud({
         </div>
       </div>
 
-      {/* Right-Side Vertical Mecha Reactor Energy Bar (10s Bất Tử) */}
+      {/* Right-Side Compact Mecha Reactor Energy Bar (10s Bất Tử) */}
       <div className="flex justify-end my-auto py-2">
         <button
           type="button"
@@ -576,12 +576,12 @@ export const GameHud = memo(function GameHud({
                 ? 'Kích hoạt bất tử 10 giây (phím B)'
                 : `Thanh năng lượng ${energyOrbs} trên 5`
           }
-          className={`pointer-events-auto arcade-cut-sm w-[72px] sm:w-[78px] px-2 py-2.5 border-2 flex flex-col items-center gap-1.5 font-mono-num transition-all select-none ${
+          className={`pointer-events-auto arcade-cut-xs w-[62px] sm:w-[68px] px-1.5 py-2 border flex flex-col items-center gap-1 font-mono-num transition-all select-none ${
             invincibleActive
-              ? 'bg-[#2a2104] border-[#ffe600] shadow-[4px_4px_0_#040814] cursor-default'
+              ? 'bg-[#2a2104]/95 border-[#ffe600] shadow-[3px_3px_0_#040814] cursor-default'
               : energyReady
-                ? 'bg-[#082b20] border-[#ffe600] hover:bg-[#0e3f30] shadow-[4px_4px_0_#040814] cursor-pointer'
-                : 'bg-[#060d1f]/92 border-[#2ceaa3]/45 cursor-default'
+                ? 'bg-[#082b20]/95 border-[#ffe600] hover:bg-[#0e3f30] shadow-[3px_3px_0_#040814] cursor-pointer'
+                : 'bg-[#060d1f]/82 border-[#2ceaa3]/35 cursor-default'
           }`}
         >
           <Shield
