@@ -277,20 +277,18 @@ export function drawUltimateAtmosphere(
   ctx.globalAlpha = envelope.body * 0.48;
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, width, ground);
-  if (isUltimateShowcase(skin.id)) {
-    // The trial effects put their shapes in the world instead of using a sky emblem.
-    ctx.restore();
-    return;
-  }
   ctx.beginPath(); ctx.rect(0, 0, width, ground * 0.99); ctx.clip();
 
-  ctx.save();
-  ctx.translate(width * (compact ? 0.62 : 0.64), ground * 0.48);
-  ctx.scale(width * 0.47 * direction.spread, ground * (compact ? 0.42 : 0.46));
-  ctx.rotate(direction.angle * 0.28);
-  ctx.globalAlpha = envelope.body * 0.34 + envelope.release * 0.19;
-  drawMotif(ctx, direction, time, envelope.release);
-  ctx.restore();
+  const showcase = isUltimateShowcase(skin.id);
+  if (!showcase) {
+    ctx.save();
+    ctx.translate(width * (compact ? 0.62 : 0.64), ground * 0.48);
+    ctx.scale(width * 0.47 * direction.spread, ground * (compact ? 0.42 : 0.46));
+    ctx.rotate(direction.angle * 0.28);
+    ctx.globalAlpha = envelope.body * 0.34 + envelope.release * 0.19;
+    drawMotif(ctx, direction, time, envelope.release);
+    ctx.restore();
+  }
 
   // Long drifting highlights scale to the viewport instead of the hitbox.
   const count = compact ? 14 : 24;
@@ -298,7 +296,7 @@ export function drawUltimateAtmosphere(
     const a = (((i * 73) % 101) / 101 + time * (0.16 + (i % 4) * 0.035)) % 1;
     const x = width * a;
     const y = ground * (0.16 + ((i * 31) % 79) / 100);
-    const length = width * (0.014 + (i % 7) * 0.009);
+    const length = width * (showcase ? 0.004 + (i % 7) * 0.003 : 0.014 + (i % 7) * 0.009);
     ctx.strokeStyle = direction.motif === 'spectrum' ? spectrum[i % spectrum.length] : i % 3 ? edge : core;
     ctx.lineWidth = i % 5 === 0 ? 2.2 : 0.9;
     ctx.globalAlpha = envelope.body * (0.23 + (i % 4) * 0.07) * Math.sin(a * Math.PI);

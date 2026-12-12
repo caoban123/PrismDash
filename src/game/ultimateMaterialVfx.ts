@@ -264,10 +264,11 @@ function drawDebris(ctx: CanvasRenderingContext2D, material: 'embers' | 'shards'
 export function drawShowcaseEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, camera: number): boolean {
   const material = effect.material;
   if (!material) return false;
+  const palette = PALETTES[material];
   const { from, to, radius } = effect.shape;
   ctx.save();
   if (effect.stage === 'warning') {
-    drawWarning(ctx, effect.shape, material, camera, PALETTES[material], effect.age, effect.delay);
+    drawWarning(ctx, effect.shape, material, camera, palette, effect.age, effect.delay);
   } else {
     const age = Math.max(0, effect.age - effect.delay);
     const t = Math.min(1, age / effect.duration);
