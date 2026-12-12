@@ -1,4 +1,5 @@
 import { paintStylizedHeroBust } from './heroCutInPortraits';
+import { SIGNATURE_KITS } from './signatureSkills';
 import type { CubeSkin, HollowPurpleState } from './types';
 
 type FocalStyle =
@@ -1359,7 +1360,7 @@ export class HeroCutInEffect {
             ? skin.variant === 'armin'
               ? `${skin.name.toUpperCase()} · ĐẠI HÌNH`
               : `${skin.name.toUpperCase()} · HÓA TITAN`
-            : `${skin.name.toUpperCase()} · 60M`);
+            : `${skin.name.toUpperCase()} · ${SIGNATURE_KITS[skin.id]?.ultimate.split(' · ')[0].toUpperCase() ?? '60M'}`);
 
       // Auto-fit font size so long Vietnamese names (e.g. "THÁNH KIẾM EXCALIBUR") stay sleek & crisp
       const baseFontSize = compactLabel ? 18 : 24;
@@ -1430,7 +1431,7 @@ export class HeroCutInEffect {
       ctx.fillStyle = textGrad;
       ctx.fillText(mainText, sigilX, sigilY - 4);
 
-      // Clean monospace Vietnamese subtitle (`HERO NAME · 60M`)
+      // Clean monospace Vietnamese subtitle with the active kit's range.
       ctx.font = `800 ${compactLabel ? 9 : 10}px "JetBrains Mono", monospace`;
       ctx.lineWidth = 3;
       ctx.strokeText(subText, sigilX + 2, sigilY + 15);

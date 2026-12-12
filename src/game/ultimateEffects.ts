@@ -282,7 +282,7 @@ export function drawUltimateAtmosphere(
   ctx.translate(width * (compact ? 0.62 : 0.64), ground * 0.48);
   ctx.scale(width * 0.47 * direction.spread, ground * (compact ? 0.42 : 0.46));
   ctx.rotate(direction.angle * 0.28);
-  ctx.globalAlpha = envelope.body * 0.27 + envelope.release * 0.16;
+  ctx.globalAlpha = envelope.body * 0.34 + envelope.release * 0.19;
   drawMotif(ctx, direction, time, envelope.release);
   ctx.restore();
 
@@ -309,7 +309,9 @@ export function drawUltimateWorldAccent(
   const envelope = ultimateEnvelope(timing);
   if (envelope.body <= 0) return;
   const { from, to, radius } = region;
-  const size = Math.min(238, Math.max(57, radius * 1.65));
+  const size = timing.phase === 'charge'
+    ? Math.min(220, Math.max(56, radius * 1.38))
+    : Math.min(285, Math.max(88, radius * 1.85));
   const dx = to.x - from.x;
   const dy = from.y - to.y;
   const length = Math.hypot(dx, dy);
