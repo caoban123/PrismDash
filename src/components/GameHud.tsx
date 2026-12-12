@@ -151,115 +151,117 @@ const LiveAIDock = memo(function LiveAIDock({
   const initialLabel = getActionLabel(cameraStage, 0);
 
   return (
-    <div className="pointer-events-auto ml-auto glass-hud prism-rim-cyan rounded-2xl border-[#00f0ff]/40 w-[228px] sm:w-[256px] overflow-hidden">
-      <div className="flex items-center justify-between px-3 py-2 bg-white/[0.04] border-b border-white/10 gap-1.5">
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            onToggleAIDock();
-          }}
-          className="flex-1 flex items-center justify-between text-left cursor-pointer min-w-0"
-        >
-          <span
-            ref={headerActionRef}
-            className="font-mono-num text-[11px] font-extrabold truncate"
-            style={{ color: '#2ceaa3' }}
+    <div className="pointer-events-auto ml-auto arcade-frame w-[228px] sm:w-[254px]">
+      <div className="arcade-cut-sm arcade-surface border-2 border-[#00f0ff]/75 overflow-hidden">
+        <div className="flex items-center justify-between px-2.5 py-1.5 bg-[#050a18] border-b border-[#00f0ff]/35 gap-1.5">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onToggleAIDock();
+            }}
+            className="flex-1 flex items-center justify-between text-left cursor-pointer min-w-0"
           >
-            {initialLabel}
-          </span>
-          <span className="flex items-center gap-1 font-mono-num text-[10px] text-[#cbd5e1] shrink-0">
-            <span ref={headerConfRef}>---</span>
-            {aiDockExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
-          </span>
-        </button>
+            <span
+              ref={headerActionRef}
+              className="font-mono-num text-[11px] font-black truncate"
+              style={{ color: '#2ceaa3' }}
+            >
+              {initialLabel}
+            </span>
+            <span className="flex items-center gap-1 font-mono-num text-[10px] text-[#cbd5e1] shrink-0">
+              <span ref={headerConfRef}>---</span>
+              {aiDockExpanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronUp className="h-3.5 w-3.5" />}
+            </span>
+          </button>
 
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={(e) => {
-            e.stopPropagation();
-            e.currentTarget.blur();
-            onSelectControlHand(controlHand === 'Right' ? 'Left' : 'Right');
-          }}
-          title={
-            controlHand === 'Left'
-              ? 'Đang dùng Tay trái (đảo ảnh AI) — bấm để đổi sang Tay phải'
-              : 'Đang dùng Tay phải — bấm để đổi sang Tay trái (đảo ảnh AI)'
-          }
-          className="rounded-full px-2 py-0.5 bg-[#060c1d]/90 border border-[#00f0ff]/45 hover:border-[#00f0ff] font-mono-num text-[9.5px] font-bold text-[#7dd3fc] hover:text-white cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-        >
-          {controlHand === 'Left' ? 'TRÁI' : 'PHẢI'}
-        </button>
-      </div>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(e) => {
+              e.stopPropagation();
+              e.currentTarget.blur();
+              onSelectControlHand(controlHand === 'Right' ? 'Left' : 'Right');
+            }}
+            title={
+              controlHand === 'Left'
+                ? 'Đang dùng Tay trái (đảo ảnh AI) — bấm để đổi sang Tay phải'
+                : 'Đang dùng Tay phải — bấm để đổi sang Tay trái (đảo ảnh AI)'
+            }
+            className="px-1.5 py-0.5 bg-[#00f0ff] text-[#040814] font-mono-num text-[9.5px] font-black cursor-pointer whitespace-nowrap shrink-0"
+          >
+            {controlHand === 'Left' ? 'TRÁI' : 'PHẢI'}
+          </button>
+        </div>
 
-      {aiDockExpanded && (
-        <div className="p-2.5">
-          <div className="relative aspect-[4/3] w-full rounded-xl bg-[#040814] border border-white/12 overflow-hidden">
-            <canvas
-              ref={miniCanvasRef}
-              width={192}
-              height={144}
-              className="h-full w-full block"
-            />
-            <span aria-hidden="true" className="pointer-events-none absolute left-1.5 top-1.5 h-2.5 w-2.5 border-l-2 border-t-2 border-[#00f0ff]/65 rounded-tl-sm" />
-            <span aria-hidden="true" className="pointer-events-none absolute right-1.5 top-1.5 h-2.5 w-2.5 border-r-2 border-t-2 border-[#00f0ff]/65 rounded-tr-sm" />
-            <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between rounded-lg bg-[#050a18]/85 backdrop-blur-sm px-2 py-0.5 text-[10px] font-mono-num">
-              <span ref={overlayClassRef} className="truncate text-[#e2f2ff]">
-                {cameraStage === 'loading_ai'
-                  ? 'Đang tải MediaPipe...'
-                  : controlHand === 'Left'
-                    ? 'Không thấy tay trái'
-                    : 'Không thấy tay phải'}
-              </span>
-              <span ref={overlayActionRef} style={{ color: '#2ceaa3' }} className="font-bold">
-                {initialLabel}
-              </span>
+        {aiDockExpanded && (
+          <div className="p-2">
+            <div className="relative aspect-[4/3] w-full bg-[#040814] border border-white/20 overflow-hidden">
+              <canvas
+                ref={miniCanvasRef}
+                width={192}
+                height={144}
+                className="h-full w-full block"
+              />
+              <span aria-hidden="true" className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l-2 border-t-2 border-[#00f0ff]" />
+              <span aria-hidden="true" className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r-2 border-t-2 border-[#00f0ff]" />
+              <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between bg-[#040814]/90 border-l-2 border-[#00f0ff] px-1.5 py-0.5 text-[10px] font-mono-num">
+                <span ref={overlayClassRef} className="truncate text-[#e2f2ff]">
+                  {cameraStage === 'loading_ai'
+                    ? 'Đang tải MediaPipe...'
+                    : controlHand === 'Left'
+                      ? 'Không thấy tay trái'
+                      : 'Không thấy tay phải'}
+                </span>
+                <span ref={overlayActionRef} style={{ color: '#2ceaa3' }} className="font-black">
+                  {initialLabel}
+                </span>
+              </div>
+            </div>
+
+            {/* Compact 6-class rectilinear softmax meters (GPU scaleX transform via refs) */}
+            <div className="mt-1.5 grid grid-cols-2 gap-x-2 gap-y-1">
+              {GESTURE_CLASS_NAMES.map((name, i) => {
+                const barColor = getActionAccentColor(i as GestureActionCode);
+                return (
+                  <div key={name} className="text-[9.5px] font-mono-num">
+                    <div className="flex justify-between gap-1 text-[#8ea3c4]">
+                      <span
+                        ref={(el) => {
+                          probNameRefs.current[i] = el;
+                        }}
+                        className="truncate"
+                      >
+                        {name}
+                      </span>
+                      <span
+                        ref={(el) => {
+                          probPctRefs.current[i] = el;
+                        }}
+                      >
+                        0%
+                      </span>
+                    </div>
+                    <div className="h-1 bg-[#101e3b] mt-0.5 overflow-hidden">
+                      <div
+                        ref={(el) => {
+                          probBarRefs.current[i] = el;
+                        }}
+                        className="h-full w-full origin-left will-change-transform"
+                        style={{
+                          transform: 'scaleX(0)',
+                          backgroundColor: barColor,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
-
-          {/* Compact 6-class softmax probabilities (GPU scaleX transform via refs) */}
-          <div className="mt-2 grid grid-cols-2 gap-x-2.5 gap-y-1.5">
-            {GESTURE_CLASS_NAMES.map((name, i) => {
-              const barColor = getActionAccentColor(i as GestureActionCode);
-              return (
-                <div key={name} className="text-[9.5px] font-mono-num">
-                  <div className="flex justify-between gap-1 text-[#94a3b8]">
-                    <span
-                      ref={(el) => {
-                        probNameRefs.current[i] = el;
-                      }}
-                      className="truncate"
-                    >
-                      {name}
-                    </span>
-                    <span
-                      ref={(el) => {
-                        probPctRefs.current[i] = el;
-                      }}
-                    >
-                      0%
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-[#122040] mt-0.5 overflow-hidden">
-                    <div
-                      ref={(el) => {
-                        probBarRefs.current[i] = el;
-                      }}
-                      className="h-full w-full rounded-full origin-left will-change-transform"
-                      style={{
-                        transform: 'scaleX(0)',
-                        backgroundColor: barColor,
-                      }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 });
@@ -372,43 +374,43 @@ export const GameHud = memo(function GameHud({
 
   return (
     <div className="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
-      {/* Top Perimeter Row: Left Telemetry Pill · Center Progress Capsule · Right Glass Utility Buttons */}
+      {/* Top Perimeter Row: Left Skewed Stage Tag · Center Slanted Racing Gauge · Right Tactical Switches */}
       <div className="flex items-start justify-between gap-2 sm:gap-4">
-        {/* Top-Left Translucent Telemetry Capsule */}
-        <div className="glass-hud px-3.5 py-2 flex flex-col">
+        {/* Top-Left Minimalist Arcade Telemetry */}
+        <div className="flex flex-col border-l-4 border-[#00f0ff] pl-2.5">
           {isTraining ? (
             <>
-              <div className="flex items-center gap-1.5 font-mono-num text-[10px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.15em] text-[#34d399]">
+              <div className="flex items-center gap-1.5 font-mono-num text-[10px] sm:text-[11px] font-black uppercase tracking-[0.15em] text-[#2ceaa3] hud-stroke">
                 <Crosshair className="h-3.5 w-3.5 shrink-0" />
-                PHÒNG LUYỆN · BẤT TỬ
+                PHÒNG LUYỆN // BẤT TỬ
               </div>
-              <div className="flex items-baseline gap-2.5 mt-0.5">
-                <span className="font-display text-base sm:text-lg font-extrabold text-white truncate max-w-[170px] sm:max-w-[230px]">
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-display text-lg sm:text-xl font-black uppercase text-white hud-stroke truncate max-w-[180px] sm:max-w-[240px]">
                   {equippedSkin.name}
                 </span>
-                <span className="font-mono-num text-xs sm:text-sm font-extrabold text-[#a7f3d0] tabular-nums whitespace-nowrap">
+                <span className="font-mono-num text-xs sm:text-sm font-black text-[#a7f3d0] hud-stroke tabular-nums whitespace-nowrap">
                   PHÁ {obstaclesDestroyed}
                 </span>
               </div>
             </>
           ) : (
             <>
-              <div className="font-mono-num text-[10px] sm:text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#7dd3fc]">
+              <div className="font-mono-num text-[10px] sm:text-[11px] font-black uppercase tracking-[0.16em] text-[#00f0ff] hud-stroke">
                 {level.name}
               </div>
-              <div className="flex items-baseline gap-2.5 mt-0.5">
-                <span className="font-mono-num text-lg sm:text-xl font-extrabold text-white tabular-nums">
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-mono-num text-xl sm:text-2xl font-black text-white hud-stroke tabular-nums">
                   LẦN {attempts}
                 </span>
                 <span
                   data-testid="hud-coins"
                   aria-label={`Xu lượt này ${coinsCollected}${level.isEndless ? '' : `/${runTotalCoins}`}, tổng ví ${walletCoins} xu`}
-                  className="flex items-center gap-1 font-mono-num text-sm sm:text-base font-extrabold text-[#fde047] tabular-nums"
+                  className="flex items-center gap-1 font-mono-num text-sm sm:text-base font-black text-[#ffe600] hud-stroke tabular-nums"
                 >
-                  <Coins className="h-4 w-4 shrink-0 text-[#facc15]" />
+                  <Coins className="h-4 w-4 shrink-0 text-[#ffe600]" />
                   {level.isEndless ? coinsCollected : `${coinsCollected}/${runTotalCoins}`}
-                  <span className="hidden sm:inline text-[11px] font-bold text-[#fde68a]/80">
-                    · TÚI {walletCoins}
+                  <span className="hidden sm:inline text-[11px] font-bold text-[#fde68a]/85">
+                    // TÚI {walletCoins}
                   </span>
                 </span>
               </div>
@@ -416,30 +418,30 @@ export const GameHud = memo(function GameHud({
           )}
         </div>
 
-        {/* Top-Center Progress Capsule (60Hz mutated via DOM refs, zero React re-render) */}
-        <div className="flex-1 max-w-[300px] sm:max-w-[390px] glass-hud px-3.5 py-2">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="font-mono-num text-[10px] font-bold uppercase tracking-[0.14em] text-[#94a3b8]">
+        {/* Top-Center Skewed Racing Progress Track (60Hz mutated via DOM refs) */}
+        <div className="flex-1 max-w-[290px] sm:max-w-[380px] pt-0.5">
+          <div className="flex items-baseline justify-between mb-1 px-1">
+            <span className="font-mono-num text-[10px] font-black uppercase tracking-[0.16em] text-[#cbd5e1] hud-stroke">
               {level.isEndless ? 'KHOẢNG CÁCH' : 'TIẾN ĐỘ'}
             </span>
             <span
               ref={progressTextRef}
               data-testid="hud-progress"
-              className="font-mono-num text-sm sm:text-base font-extrabold text-white"
+              className="font-mono-num text-base sm:text-lg font-black text-white hud-stroke"
             >
               {level.isEndless ? '0m' : '0%'}
             </span>
           </div>
-          <div className="h-2.5 w-full rounded-full bg-[#050a18]/90 border border-[#00f0ff]/35 overflow-hidden p-[1px]">
+          <div className="-skew-x-[18deg] h-3 w-full bg-[#040814]/92 border-2 border-[#00f0ff]/70 shadow-[3px_3px_0_#030612] overflow-hidden p-[1px]">
             <div
               ref={progressBarRef}
-              className="h-full w-full rounded-full origin-left will-change-transform bg-gradient-to-r from-[#00f0ff] via-[#38bdf8] to-[#a855f7] shadow-[0_0_12px_rgba(0,240,255,0.65)]"
+              className="h-full w-full origin-left will-change-transform bg-gradient-to-r from-[#00f0ff] via-[#38bdf8] to-[#ffe600]"
               style={{ transform: 'scaleX(0)' }}
             />
           </div>
         </div>
 
-        {/* Top-Right Compact Rounded Glass Utility Buttons */}
+        {/* Top-Right Skewed Mechanical Utility Buttons */}
         <div className="pointer-events-auto flex items-center gap-1.5">
           <button
             type="button"
@@ -451,13 +453,15 @@ export const GameHud = memo(function GameHud({
             disabled={aiBusy}
             title={aiReady ? 'Tắt Camera AI' : 'Bật Camera AI'}
             aria-label={aiReady ? 'Tắt Camera AI' : 'Bật Camera AI'}
-            className={`glass-hud flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border transition-all cursor-pointer ${
+            className={`arcade-press -skew-x-[10deg] flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center border-2 shadow-[3px_3px_0_#030612] cursor-pointer ${
               cameraActive
-                ? 'border-[#2ceaa3]/80 text-[#34d399] shadow-[0_0_16px_rgba(44,234,163,0.28)]'
-                : 'border-white/15 text-[#cbd5e1] hover:border-[#facc15] hover:text-[#fde047]'
+                ? 'bg-[#082922] border-[#2ceaa3] text-[#2ceaa3]'
+                : 'bg-[#070f22] border-white/25 text-[#cbd5e1] hover:border-[#ffe600] hover:text-[#ffe600]'
             }`}
           >
-            {cameraActive ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
+            <span className="skew-x-[10deg]">
+              {cameraActive ? <Camera className="h-4 w-4" /> : <CameraOff className="h-4 w-4" />}
+            </span>
           </button>
 
           <button
@@ -469,9 +473,11 @@ export const GameHud = memo(function GameHud({
             }}
             title={muted ? 'Bật âm thanh (M)' : 'Tắt âm thanh (M)'}
             aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-            className="glass-hud flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-white/15 text-[#e2f2ff] hover:border-[#00f0ff] hover:text-[#00f0ff] transition-all cursor-pointer"
+            className="arcade-press -skew-x-[10deg] flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-[#070f22] border-2 border-white/25 shadow-[3px_3px_0_#030612] text-[#e2f2ff] hover:border-[#00f0ff] hover:text-[#00f0ff] cursor-pointer"
           >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            <span className="skew-x-[10deg]">
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </span>
           </button>
 
           <button
@@ -483,9 +489,11 @@ export const GameHud = memo(function GameHud({
             }}
             title="Chơi lại (R)"
             aria-label="Chơi lại"
-            className="glass-hud flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-white/15 text-[#e2f2ff] hover:border-[#facc15] hover:text-[#fde047] transition-all cursor-pointer"
+            className="arcade-press -skew-x-[10deg] flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-[#070f22] border-2 border-white/25 shadow-[3px_3px_0_#030612] text-[#e2f2ff] hover:border-[#ffe600] hover:text-[#ffe600] cursor-pointer"
           >
-            <RotateCcw className="h-4 w-4" />
+            <span className="skew-x-[10deg]">
+              <RotateCcw className="h-4 w-4" />
+            </span>
           </button>
 
           {isTraining && onExitTraining && (
@@ -502,10 +510,12 @@ export const GameHud = memo(function GameHud({
               }}
               title="Thoát phòng luyện về trang chủ"
               aria-label="Thoát phòng luyện"
-              className="glass-hud flex h-9 sm:h-10 items-center gap-1.5 rounded-xl border-[#2ceaa3]/55 hover:border-[#2ceaa3] px-3 font-mono-num text-[11px] font-extrabold text-[#a7f3d0] hover:text-white transition-all cursor-pointer whitespace-nowrap"
+              className="arcade-press -skew-x-[10deg] flex h-9 sm:h-10 items-center bg-[#082922] border-2 border-[#2ceaa3] hover:bg-[#0e3f35] shadow-[3px_3px_0_#030612] px-2.5 font-mono-num text-[11px] font-black text-[#a7f3d0] hover:text-white cursor-pointer whitespace-nowrap"
             >
-              <Home className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">THOÁT</span>
+              <span className="skew-x-[10deg] flex items-center gap-1.5">
+                <Home className="h-3.5 w-3.5 shrink-0" />
+                <span className="hidden sm:inline">THOÁT</span>
+              </span>
             </button>
           )}
 
@@ -519,20 +529,22 @@ export const GameHud = memo(function GameHud({
             }}
             title="Tạm dừng (P / Esc / Giữ ngón cái xuống 1s)"
             aria-label="Tạm dừng"
-            className="glass-hud relative overflow-hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border-white/15 text-[#e2f2ff] hover:border-[#00f0ff] hover:text-[#00f0ff] transition-all cursor-pointer"
+            className="arcade-press -skew-x-[10deg] relative overflow-hidden flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center bg-[#070f22] border-2 border-white/25 shadow-[3px_3px_0_#030612] text-[#e2f2ff] hover:border-[#00f0ff] hover:text-[#00f0ff] cursor-pointer"
           >
             <div
               ref={pauseHoldBarRef}
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 origin-left will-change-transform bg-[#ff4d6d]"
+              className="pointer-events-none absolute inset-0 origin-left will-change-transform bg-[#ff2e63]"
               style={{ transform: 'scaleX(0)' }}
             />
-            <Pause className="relative z-10 h-4 w-4" />
+            <span className="relative z-10 skew-x-[10deg]">
+              <Pause className="h-4 w-4" />
+            </span>
           </button>
         </div>
       </div>
 
-      {/* Right-Side Vertical Energy Capsule (Thanh Năng Lượng — 10s Bất Tử) */}
+      {/* Right-Side Vertical Mecha Reactor Energy Bar (10s Bất Tử) */}
       <div className="flex justify-end my-auto py-2">
         <button
           type="button"
@@ -564,41 +576,41 @@ export const GameHud = memo(function GameHud({
                 ? 'Kích hoạt bất tử 10 giây (phím B)'
                 : `Thanh năng lượng ${energyOrbs} trên 5`
           }
-          className={`pointer-events-auto glass-hud rounded-2xl w-[72px] sm:w-[80px] px-2 py-3 border flex flex-col items-center gap-1.5 font-mono-num transition-all select-none ${
+          className={`pointer-events-auto arcade-cut-sm w-[72px] sm:w-[78px] px-2 py-2.5 border-2 flex flex-col items-center gap-1.5 font-mono-num transition-all select-none ${
             invincibleActive
-              ? 'border-[#facc15] shadow-[0_0_28px_rgba(250,204,21,0.65)] cursor-default'
+              ? 'bg-[#2a2104] border-[#ffe600] shadow-[4px_4px_0_#040814] cursor-default'
               : energyReady
-                ? 'border-[#facc15] hover:brightness-110 shadow-[0_0_24px_rgba(52,211,153,0.62)] cursor-pointer'
-                : 'border-[#34d399]/35 cursor-default'
+                ? 'bg-[#082b20] border-[#ffe600] hover:bg-[#0e3f30] shadow-[4px_4px_0_#040814] cursor-pointer'
+                : 'bg-[#060d1f]/92 border-[#2ceaa3]/45 cursor-default'
           }`}
         >
           <Shield
             className={`h-4 w-4 shrink-0 ${
               invincibleActive
-                ? 'text-[#fde047] fill-[#facc15]/40'
+                ? 'text-[#ffe600] fill-[#ffe600]/40'
                 : energyReady
-                  ? 'text-[#facc15] fill-[#34d399]/40'
-                  : 'text-[#34d399]'
+                  ? 'text-[#ffe600] fill-[#2ceaa3]/40'
+                  : 'text-[#2ceaa3]'
             }`}
           />
           <span
-            className={`text-[8.5px] sm:text-[9px] font-extrabold tracking-[0.08em] leading-none text-center ${
-              invincibleActive || energyReady ? 'text-[#fef08a]' : 'text-[#6ee7b7]'
+            className={`text-[8.5px] sm:text-[9px] font-black tracking-[0.08em] leading-none text-center ${
+              invincibleActive || energyReady ? 'text-[#ffe600]' : 'text-[#6ee7b7]'
             }`}
           >
             {invincibleActive ? formLabel : 'NĂNG LƯỢNG'}
           </span>
 
-          {/* Vertical 5-orb segmented liquid-energy gauge (60Hz mutated via energyFillRef) */}
-          <div className="relative h-24 sm:h-32 w-5 rounded-full bg-[#040a16]/95 border border-white/18 overflow-hidden">
+          {/* Vertical 5-cell hard-edged power core */}
+          <div className="relative h-24 sm:h-32 w-5 bg-[#030712] border-2 border-white/25 overflow-hidden">
             <div
               ref={energyFillRef}
               className={`absolute inset-0 origin-bottom will-change-transform ${
                 invincibleActive
-                  ? 'bg-gradient-to-t from-[#f59e0b] via-[#facc15] to-[#fef9c3]'
+                  ? 'bg-gradient-to-t from-[#f59e0b] via-[#ffe600] to-[#ffffff]'
                   : energyReady
-                    ? 'bg-gradient-to-t from-[#059669] via-[#34d399] to-[#fef08a]'
-                    : 'bg-gradient-to-t from-[#059669] to-[#34d399]'
+                    ? 'bg-gradient-to-t from-[#059669] via-[#2ceaa3] to-[#ffe600]'
+                    : 'bg-gradient-to-t from-[#059669] to-[#2ceaa3]'
               }`}
               style={{ transform: 'scaleY(0)' }}
             />
@@ -606,7 +618,7 @@ export const GameHud = memo(function GameHud({
               <div
                 key={pct}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 h-[1.5px] bg-[#040a16]/80"
+                className="pointer-events-none absolute inset-x-0 h-[2px] bg-[#030712]"
                 style={{ bottom: `${pct}%` }}
               />
             ))}
@@ -615,11 +627,11 @@ export const GameHud = memo(function GameHud({
           <span
             ref={energyTextRef}
             data-testid="hud-energy-text"
-            className={`text-[11px] sm:text-xs font-extrabold leading-none tabular-nums ${
+            className={`text-[11px] sm:text-xs font-black leading-none tabular-nums ${
               invincibleActive
-                ? 'text-[#fef08a]'
+                ? 'text-[#ffe600]'
                 : energyReady
-                  ? 'text-[#facc15]'
+                  ? 'text-[#ffe600]'
                   : 'text-white'
             }`}
           >
@@ -627,12 +639,12 @@ export const GameHud = memo(function GameHud({
           </span>
 
           <span
-            className={`text-[8.5px] font-extrabold leading-none tracking-tight whitespace-nowrap ${
+            className={`text-[8.5px] font-black leading-none tracking-tight whitespace-nowrap ${
               invincibleActive
                 ? 'text-[#fde68a]'
                 : energyReady
                   ? 'text-[#a7f3d0]'
-                  : 'text-[#94a3b8]'
+                  : 'text-[#7c93b8]'
             }`}
           >
             {invincibleActive ? '10S KHIÊN' : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
@@ -640,44 +652,44 @@ export const GameHud = memo(function GameHud({
         </button>
       </div>
 
-      {/* Bottom Row: Left Ki Ammo + Skills · Right Optional Compact AI Vision Corner Dock */}
+      {/* Bottom Row: Left Angular Ki Magazine + Kinetic Skill Triggers · Right AI Vision Dock */}
       <div className="flex items-end justify-between gap-2">
         <div className="flex flex-col gap-2">
-          {/* Unlimited Ki Ammo Counter + [F] Beam & [Q] Ultimate */}
           <div className="pointer-events-auto flex flex-wrap items-stretch gap-2">
+            {/* Ki Magazine Block */}
             <div
               data-testid="hud-ammo"
               aria-label={`Đạn Ki ${ammo} (không giới hạn)`}
-              className={`glass-hud px-3 py-2 flex flex-col justify-center gap-1.5 transition-all ${
+              className={`arcade-cut-xs bg-[#060d1f]/94 border-2 px-3 py-1.5 flex flex-col justify-center gap-1 transition-colors ${
                 hollowPurpleActive
-                  ? 'border-[#e879f9] shadow-[0_0_22px_rgba(168,85,247,0.65)]'
+                  ? 'border-[#e879f9]'
                   : ammo >= 5
-                    ? 'border-[#c084fc]/80 shadow-[0_0_18px_rgba(168,85,247,0.42)]'
+                    ? 'border-[#c084fc]'
                     : ammo >= 3
-                      ? 'border-[#00f0ff]/80 shadow-[0_0_14px_rgba(0,229,255,0.28)]'
-                      : 'border-white/15'
+                      ? 'border-[#00f0ff]'
+                      : 'border-white/20'
               }`}
             >
-              <div className="flex items-center justify-between gap-3 font-mono-num text-[10px] font-extrabold tracking-[0.12em]">
+              <div className="flex items-center justify-between gap-3 font-mono-num text-[10px] font-black tracking-[0.14em]">
                 <span
                   className={
                     ammo >= 5 || hollowPurpleActive
-                      ? 'text-[#d8b4fe]'
+                      ? 'text-[#e879f9]'
                       : ammo >= 3
-                        ? 'text-[#38f9ff]'
-                        : 'text-[#94a3b8]'
+                        ? 'text-[#00f0ff]'
+                        : 'text-[#7c93b8]'
                   }
                 >
                   ĐẠN KI
                 </span>
                 <span className="text-white tabular-nums flex items-center gap-1">
                   {isTraining ? (
-                    <span className="text-[#34d399] font-black text-xs leading-none">∞ VÔ HẠN</span>
+                    <span className="text-[#2ceaa3] font-black text-xs leading-none">∞ VÔ HẠN</span>
                   ) : (
                     <>
                       {ammo}
                       {ammo > 6 ? (
-                        <span className="text-[9px] text-[#fde047]">+{ammo - 6}</span>
+                        <span className="text-[9px] text-[#ffe600]">+{ammo - 6}</span>
                       ) : (
                         <span className="text-[9px] text-[#64748b]">/∞</span>
                       )}
@@ -686,7 +698,7 @@ export const GameHud = memo(function GameHud({
                 </span>
               </div>
 
-              {/* Two sleek 3-slot charge banks */}
+              {/* Two slanted 3-cell energy magazines */}
               <div className="flex items-center gap-1.5">
                 {[0, 1].map((bank) => {
                   const bankReady = ammo >= (bank + 1) * 3;
@@ -694,12 +706,12 @@ export const GameHud = memo(function GameHud({
                   return (
                     <div
                       key={bank}
-                      className={`flex items-center gap-1 rounded-lg px-1.5 py-1 border ${
+                      className={`-skew-x-[14deg] flex items-center gap-1 px-1.5 py-0.5 border ${
                         purpleReady && bank === 1
-                          ? 'border-[#c084fc]/75 bg-[#2e1065]/75'
+                          ? 'border-[#c084fc] bg-[#2e1065]/90'
                           : bankReady
-                            ? 'border-[#00f0ff]/75 bg-[#0b2a4a]/80'
-                            : 'border-white/10 bg-[#050b18]/80'
+                            ? 'border-[#00f0ff] bg-[#0b2a4a]/90'
+                            : 'border-white/15 bg-[#040916]'
                       }`}
                     >
                       {[0, 1, 2].map((slot) => {
@@ -709,16 +721,16 @@ export const GameHud = memo(function GameHud({
                         return (
                           <span
                             key={slot}
-                            className={`h-2.5 w-3.5 sm:w-4 rounded-sm transition-all duration-150 ${
+                            className={`h-2.5 w-3.5 sm:w-4 transition-all duration-150 ${
                               filled
                                 ? isPurpleTier
-                                  ? 'bg-[#e9d5ff] shadow-[0_0_8px_#a855f7]'
+                                  ? 'bg-[#f0abfc]'
                                   : bankReady
-                                    ? 'bg-[#e0f2fe] shadow-[0_0_8px_#00f0ff]'
-                                    : 'bg-[#00d8ff]'
+                                    ? 'bg-[#e0fbff]'
+                                    : 'bg-[#00f0ff]'
                                 : idx === 4
-                                  ? 'bg-[#231942] border border-[#a855f7]/35'
-                                  : 'bg-[#172542]'
+                                  ? 'bg-[#231942] border border-[#a855f7]/45'
+                                  : 'bg-[#13203d]'
                             }`}
                           />
                         );
@@ -729,6 +741,7 @@ export const GameHud = memo(function GameHud({
               </div>
             </div>
 
+            {/* [F] Kinetic Skill Blade */}
             <button
               type="button"
               tabIndex={-1}
@@ -747,12 +760,12 @@ export const GameHud = memo(function GameHud({
               }}
               title={`Bắn ${beamFullName} (tốn 3 đạn · phá chướng ngại 20m) — Phím F / K / →`}
               aria-label={`Bắn ${beamFullName}`}
-              className={`rounded-xl flex items-center gap-2 px-3.5 py-2 border font-mono-num text-xs font-extrabold tracking-wide transition-all ${
+              className={`arcade-press arcade-cut-xs flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 kamehamehaActive
-                  ? 'bg-[#e0f2fe] border-white text-[#041024] shadow-[0_0_26px_rgba(0,240,255,0.9)]'
+                  ? 'bg-white border-[#00f0ff] text-[#040814]'
                   : ammo >= 3 && !hollowPurpleActive
-                    ? 'animate-cyan-ready bg-gradient-to-r from-[#00f0ff] to-[#38bdf8] hover:brightness-110 active:scale-[0.98] border-[#bae6fd] text-[#041024] cursor-pointer'
-                    : 'glass-hud border-white/12 text-[#64748b] cursor-not-allowed'
+                    ? 'animate-arcade-cyan bg-[#00f0ff] hover:bg-[#5ef6ff] border-[#e0fbff] text-[#040814] cursor-pointer'
+                    : 'bg-[#060d1f]/88 border-white/15 text-[#5b7196] cursor-not-allowed'
               }`}
             >
               <Zap
@@ -761,7 +774,7 @@ export const GameHud = memo(function GameHud({
                 }`}
               />
               <div className="flex flex-col items-start leading-none">
-                <span className="text-[11px] sm:text-xs font-extrabold whitespace-nowrap">
+                <span className="text-[11px] sm:text-xs font-black whitespace-nowrap">
                   {kamehamehaActive
                     ? 'ĐANG BẮN!'
                     : isTraining
@@ -774,7 +787,7 @@ export const GameHud = memo(function GameHud({
                   className={`mt-0.5 text-[9.5px] font-bold whitespace-nowrap ${
                     (ammo >= 3 && !hollowPurpleActive) || kamehamehaActive
                       ? 'text-[#082f49]'
-                      : 'text-[#64748b]'
+                      : 'text-[#5b7196]'
                   }`}
                 >
                   {kamehamehaActive
@@ -790,7 +803,7 @@ export const GameHud = memo(function GameHud({
               </div>
             </button>
 
-            {/* Button/Q Ultimate Giant Orb (5 bullets, 60m) */}
+            {/* [Q] Ultimate Trigger Blade */}
             <button
               type="button"
               tabIndex={-1}
@@ -809,27 +822,25 @@ export const GameHud = memo(function GameHud({
               }}
               title={`${orbFullName} (tốn 5 đạn · 60m) — Phím Q hoặc ngón cái lên`}
               aria-label={`Bắn ${orbFullName} (phím Q hoặc ngón cái lên)`}
-              className={`rounded-xl relative overflow-hidden flex items-center gap-2 px-3.5 py-2 border font-mono-num text-xs font-extrabold tracking-wide transition-all ${
+              className={`arcade-press arcade-cut-xs relative overflow-hidden flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 hollowPurpleActive
-                  ? 'bg-[#f5d0fe] border-white text-[#2e1065] shadow-[0_0_28px_rgba(192,132,252,0.95)]'
+                  ? 'bg-[#f5d0fe] border-white text-[#2e1065]'
                   : ammo >= 5 && !kamehamehaActive
-                    ? 'animate-violet-ready bg-gradient-to-r from-[#7c3aed] via-[#9333ea] to-[#c026d3] hover:brightness-110 active:scale-[0.98] border-[#e9d5ff] text-white cursor-pointer'
-                    : 'glass-hud border-[#a855f7]/25 text-[#7c6f97] cursor-not-allowed'
+                    ? 'animate-arcade-violet bg-[#9333ea] hover:bg-[#a855f7] border-[#f0abfc] text-white cursor-pointer'
+                    : 'bg-[#0f091f]/88 border-[#a855f7]/25 text-[#6e5e8a] cursor-not-allowed'
               }`}
             >
-              <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
-                <Sparkles
-                  className={`h-4 w-4 ${
-                    hollowPurpleActive
-                      ? 'text-[#581c87]'
-                      : ammo >= 5 && !kamehamehaActive
-                        ? 'text-[#f5d0fe]'
-                        : 'text-[#7c6f97]'
-                  }`}
-                />
-              </span>
+              <Sparkles
+                className={`h-4 w-4 shrink-0 ${
+                  hollowPurpleActive
+                    ? 'text-[#581c87]'
+                    : ammo >= 5 && !kamehamehaActive
+                      ? 'text-[#f5d0fe]'
+                      : 'text-[#6e5e8a]'
+                }`}
+              />
               <div className="flex flex-col items-start leading-none">
-                <span className="text-[11px] sm:text-xs font-extrabold whitespace-nowrap tabular-nums">
+                <span className="text-[11px] sm:text-xs font-black whitespace-nowrap tabular-nums">
                   {hollowPurpleActive
                     ? `${orbLabel}!`
                     : isTraining
@@ -844,14 +855,14 @@ export const GameHud = memo(function GameHud({
                       ? 'text-[#4c1d95]'
                       : ammo >= 5 && !kamehamehaActive
                         ? 'text-[#f3e8ff]'
-                        : 'text-[#7c6f97]'
+                        : 'text-[#6e5e8a]'
                   }`}
                 >
                   {hollowPurpleActive
                     ? '60M · 3× XÓA SỔ'
                     : ammo >= 5
                       ? aiReady
-                        ? 'PHÍM Q / NGÓN CÁI'
+                        ? 'PHÍM Q / CÁI LÊN'
                         : 'PHÍM Q · 60M'
                       : `PHÍM Q · CẦN ${5 - ammo}`}
                 </span>
@@ -872,11 +883,11 @@ export const GameHud = memo(function GameHud({
                   e.stopPropagation();
                   e.currentTarget.blur();
                 }}
-                title="Mở/ẩn thanh đổi nhanh 15 nhân vật để test skill"
-                className={`glass-hud flex items-center gap-1.5 rounded-xl px-3 py-2 border font-mono-num text-[11px] font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                title="Mở/ẩn thanh đổi nhanh 17 nhân vật để test skill"
+                className={`arcade-press arcade-cut-xs flex items-center gap-1.5 px-3 py-1.5 border-2 font-mono-num text-[11px] font-black cursor-pointer whitespace-nowrap ${
                   skinBarOpen
-                    ? 'border-[#2ceaa3] text-[#34d399]'
-                    : 'border-[#2ceaa3]/40 text-[#a7f3d0] hover:border-[#2ceaa3]'
+                    ? 'bg-[#082922] border-[#2ceaa3] text-[#2ceaa3]'
+                    : 'bg-[#060d1f]/92 border-[#2ceaa3]/50 text-[#a7f3d0] hover:border-[#2ceaa3]'
                 }`}
               >
                 <Users className="h-3.5 w-3.5 shrink-0" />
@@ -886,12 +897,12 @@ export const GameHud = memo(function GameHud({
             )}
           </div>
 
-          {/* Live instant 15-skin trial bar inside Phòng Luyện Tập */}
+          {/* Live instant 17-skin trial bar inside Phòng Luyện Tập */}
           {isTraining && onSelectTrainingSkin && skinBarOpen && (
             <div
               data-testid="training-skin-bar"
               onPointerDown={(e) => e.stopPropagation()}
-              className="glass-scroll pointer-events-auto max-w-[calc(100vw-24px)] sm:max-w-[760px] glass-hud rounded-xl border-[#2ceaa3]/35 px-2.5 py-2 flex items-center gap-1.5 overflow-x-auto"
+              className="arcade-scroll pointer-events-auto max-w-[calc(100vw-24px)] sm:max-w-[760px] bg-[#050b1a]/94 border-2 border-[#2ceaa3]/55 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto"
             >
               {CUBE_SKINS.map((sk) => {
                 const active = sk.id === equippedSkin.id;
@@ -915,27 +926,27 @@ export const GameHud = memo(function GameHud({
                         ? `${sk.name} — [F] ${sk.skills.beamName} · [Q] ${sk.skills.orbName}${owned ? '' : ' (Dùng thử miễn phí)'}`
                         : `${sk.name} — [F] Kamehameha · [Q] Hư Thức: Tử`
                     }
-                    className={`relative rounded-lg flex items-center gap-1.5 px-2.5 py-1 border text-[10.5px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`relative flex items-center gap-1.5 px-2 py-1 border text-[10.5px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                       active
-                        ? 'bg-emerald-500/20 border-[#2ceaa3] text-white shadow-[0_0_12px_rgba(44,234,163,0.4)]'
-                        : 'bg-[#081228]/85 border-white/10 text-[#94a3b8] hover:border-[#2ceaa3]/50 hover:text-white'
+                        ? 'bg-[#0e362c] border-[#2ceaa3] text-white'
+                        : 'bg-[#070f22] border-white/15 text-[#94a3b8] hover:border-[#2ceaa3]/65 hover:text-white'
                     }`}
                   >
                     <CubeSkinPreview skin={sk} size={20} pose="idle" />
                     <span>{sk.name}</span>
-                    {!owned && <Lock className="h-2.5 w-2.5 text-[#facc15]/80 shrink-0" />}
+                    {!owned && <Lock className="h-2.5 w-2.5 text-[#ffe600] shrink-0" />}
                   </button>
                 );
               })}
             </div>
           )}
 
-          <div className="hidden sm:inline-flex self-start rounded-full bg-[#050b1c]/68 backdrop-blur-sm border border-white/10 px-3 py-1 text-[10.5px] font-mono-num text-[#cbd5e1]/85">
+          <div className="hidden sm:block text-[10.5px] font-mono-num text-[#cbd5e1]/85 hud-stroke">
             {isTraining
-              ? `PHÒNG LUYỆN BẤT TỬ · F/K: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} 10s (∞) · Space: Nhảy · ↓: Lép · P: Dừng`
+              ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} 10s (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
               : aiReady
-                ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} · 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe tay: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử 10s`
-                : `Space/↑: Nhảy · W/Shift: Nhảy đôi · ↓/S: Lép · F/K: ${beamFullName} · Q: ${orbFullName} · B: Bất tử 10s · P: Dừng`}
+                ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử`
+                : `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử 10s · P: Dừng`}
           </div>
         </div>
 

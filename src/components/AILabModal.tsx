@@ -125,17 +125,17 @@ export function AILabModal({
     },
     2: {
       label: 'NHẢY 2 LẦN (double_jump)',
-      color: '#facc15',
+      color: '#ffe600',
       desc: '2 ngón chữ V — nhảy đôi 2 nhịp cao vượt tháp gai lớn & hố rộng',
     },
     3: {
       label: 'LÉP XUỐNG (duck)',
-      color: '#e879f9',
+      color: '#e85cff',
       desc: 'Xòe cả bàn tay — ép khối thấp 1/2 để chui dưới tia laser thấp, hoặc hạ nhanh trên không',
     },
     4: {
       label: 'TẠM DỪNG (pause)',
-      color: '#fb7185',
+      color: '#ff2e63',
       desc: 'Ngón cái chỉ xuống — giữ khoảng 1 giây trong lúc đang chơi để tạm dừng',
     },
     5: {
@@ -151,14 +151,14 @@ export function AILabModal({
     cameraStage === 'requesting_camera'
       ? 'ĐANG MỞ WEBCAM...'
       : cameraStage === 'loading_ai'
-        ? 'WEBCAM ĐÃ BẬT · ĐANG TẢI MEDIAPIPE...'
+        ? 'WEBCAM ĐÃ BẬT · ĐANG TẢI AI...'
         : aiReady
           ? 'TẮT WEBCAM AI'
           : 'BẬT WEBCAM AI';
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#030714]/80 backdrop-blur-md p-3 sm:p-6"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-[#030612]/84 p-3 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Phòng kiểm tra bộ não AI cử chỉ tay"
@@ -166,315 +166,318 @@ export function AILabModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="glass-panel prism-rim-cyan w-full max-w-3xl overflow-hidden max-h-[92vh] flex flex-col"
+        className="arcade-frame-cyan w-full max-w-3xl max-h-[92vh] flex flex-col"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-white/[0.03] border-b border-white/10">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 border border-[#00f0ff]/40 shadow-[0_0_16px_rgba(0,240,255,0.2)]">
-              <Cpu className="h-5 w-5 text-[#00f0ff]" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="font-display text-lg font-extrabold text-white leading-tight truncate">
-                Phòng Kiểm Tra AI — GestureNet
-              </h2>
-              <p className="text-[11px] font-mono-num text-[#94a3b8] truncate">
-                MediaPipe 21 điểm {controlHand === 'Left' ? 'tay trái (đảo ảnh AI)' : 'tay phải'} → MLP (6 lớp) · Phản hồi tức thì
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng phòng kiểm tra AI"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.05] border border-white/15 text-[#cbd5e1] hover:border-[#00f0ff] hover:text-white transition-all cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="glass-scroll p-4 sm:p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Left: Live Mirrored Webcam + Corner Viewfinder + Camera Selector */}
-          <div className="flex flex-col gap-3">
-            <div className="relative aspect-[4/3] w-full rounded-2xl bg-[#040814] border border-white/15 overflow-hidden flex items-center justify-center shadow-inner">
-              {/* Subtle Corner Reticles */}
-              <span aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 border-l-2 border-t-2 border-[#00f0ff]/70 rounded-tl" />
-              <span aria-hidden="true" className="pointer-events-none absolute right-2.5 top-2.5 h-3.5 w-3.5 border-r-2 border-t-2 border-[#00f0ff]/70 rounded-tr" />
-              <span aria-hidden="true" className="pointer-events-none absolute left-2.5 bottom-2.5 h-3.5 w-3.5 border-l-2 border-b-2 border-[#00f0ff]/70 rounded-bl" />
-              <span aria-hidden="true" className="pointer-events-none absolute right-2.5 bottom-2.5 h-3.5 w-3.5 border-r-2 border-b-2 border-[#00f0ff]/70 rounded-br" />
-
-              {cameraActive ? (
-                <canvas
-                  ref={previewCanvasRef}
-                  width={480}
-                  height={360}
-                  className="h-full w-full block"
-                />
-              ) : (
-                <div className="text-center px-6">
-                  <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/12 border border-[#00f0ff]/35">
-                    <Hand className="h-7 w-7 text-[#00f0ff]" />
-                  </div>
-                  <p className="text-sm font-bold text-white">Webcam AI chưa bật</p>
-                  <p className="mt-1 text-xs text-[#94a3b8] leading-relaxed">
-                    Bấm nút bên dưới để mở webcam nhận diện{' '}
-                    {controlHand === 'Left' ? 'bàn tay trái (đảo ngược ảnh)' : 'bàn tay phải'}, hoặc bấm 6 nút mô phỏng bên phải.
-                  </p>
-                </div>
-              )}
-
-              {cameraActive && (
-                <div
-                  className="absolute top-3 left-3 rounded-full px-2.5 py-0.5 text-[10.5px] font-mono-num font-bold bg-[#040915]/85 backdrop-blur-sm border"
-                  style={{
-                    borderColor:
-                      cameraStage === 'loading_ai'
-                        ? '#facc15'
-                        : getActionAccentColor(effectiveAction),
-                    color:
-                      cameraStage === 'loading_ai'
-                        ? '#fde047'
-                        : getActionAccentColor(effectiveAction),
-                  }}
-                >
-                  {cameraStage === 'loading_ai'
-                    ? 'ĐANG TẢI MODEL BÀN TAY...'
-                    : gestureSnapshot?.handFound
-                      ? controlHand === 'Left'
-                        ? 'ĐÃ THẤY TAY TRÁI'
-                        : 'ĐÃ THẤY TAY PHẢI'
-                      : controlHand === 'Left'
-                        ? 'ĐƯA BÀN TAY TRÁI VÀO KHUNG'
-                        : 'ĐƯA BÀN TAY PHẢI VÀO KHUNG'}
-                </div>
-              )}
-            </div>
-
-            {/* Right / Left Hand Mode Switcher */}
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#94a3b8]">
-                <span>Tay điều khiển</span>
-                <span className="text-[#7dd3fc] normal-case tracking-normal">
-                  {controlHand === 'Left' ? 'Nghịch đảo ảnh AI' : 'Chế độ gốc'}
-                </span>
+        <div className="arcade-cut arcade-surface border-2 border-[#00f0ff] overflow-hidden flex flex-col max-h-[92vh]">
+          {/* Header Bar */}
+          <div className="flex items-center justify-between bg-[#050a18] border-b-2 border-[#00f0ff]/45 px-4 py-3 gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#00f0ff] text-[#040814]">
+                <Cpu className="h-5 w-5" />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onSelectControlHand('Right')}
-                  className={`rounded-xl py-2 px-3 text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
-                    controlHand === 'Right'
-                      ? 'bg-cyan-500/18 border-[#00f0ff] text-white shadow-[0_0_14px_rgba(0,240,255,0.2)]'
-                      : 'bg-[#070f22]/80 border-white/12 text-[#94a3b8] hover:border-white/30 hover:text-white'
-                  }`}
-                >
-                  Tay phải
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectControlHand('Left')}
-                  className={`rounded-xl py-2 px-3 text-xs font-bold border transition-all cursor-pointer whitespace-nowrap ${
-                    controlHand === 'Left'
-                      ? 'bg-cyan-500/18 border-[#00f0ff] text-white shadow-[0_0_14px_rgba(0,240,255,0.2)]'
-                      : 'bg-[#070f22]/80 border-white/12 text-[#94a3b8] hover:border-white/30 hover:text-white'
-                  }`}
-                >
-                  Tay trái (Đảo ảnh)
-                </button>
+              <div className="min-w-0">
+                <h2 className="font-display text-lg font-black uppercase tracking-tight text-white leading-tight truncate">
+                  DIAGNOSTIC // GESTURENET AI
+                </h2>
+                <p className="text-[11px] font-mono-num text-[#7dd3fc] truncate">
+                  MediaPipe 21 điểm {controlHand === 'Left' ? 'tay trái (đảo ảnh)' : 'tay phải'} → MLP 6 lớp · Phản hồi 1 khung hình
+                </p>
               </div>
             </div>
-
-            {cameras.length > 1 && (
-              <div className="flex flex-col gap-1">
-                <label
-                  htmlFor="camera-device-select"
-                  className="font-mono-num text-[11px] uppercase tracking-[0.12em] text-[#94a3b8]"
-                >
-                  Chọn thiết bị Webcam ({cameras.length})
-                </label>
-                <select
-                  id="camera-device-select"
-                  value={selectedCameraId}
-                  onChange={(e) => onSelectCamera(e.target.value)}
-                  className="rounded-xl bg-[#070f22] border border-white/15 text-xs text-white px-3 py-2 outline-none focus:border-[#00f0ff]"
-                >
-                  {cameras.map((cam) => (
-                    <option key={cam.deviceId} value={cam.deviceId}>
-                      {cam.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
 
             <button
               type="button"
-              onClick={onToggleCamera}
-              disabled={aiBusy}
-              className={`rounded-xl flex items-center justify-center gap-2 py-2.5 px-4 font-display font-extrabold text-sm border transition-all cursor-pointer ${
-                aiReady
-                  ? 'bg-rose-500/15 border-[#fb7185] text-[#fda4af] hover:bg-rose-500/25'
-                  : 'bg-gradient-to-r from-[#00f0ff] to-[#38bdf8] border-[#67e8f9] text-[#040a18] hover:brightness-110 shadow-[0_8px_22px_rgba(0,240,255,0.3)]'
-              } disabled:opacity-60`}
+              onClick={onClose}
+              aria-label="Đóng phòng kiểm tra AI"
+              className="arcade-press flex h-9 w-9 shrink-0 items-center justify-center bg-[#091229] border-2 border-white/25 text-[#cbd5e1] hover:border-[#ff2e63] hover:text-[#ff2e63] cursor-pointer"
             >
-              {aiReady ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
-              {buttonText}
+              <X className="h-4 w-4" />
             </button>
-
-            {aiError && (
-              <div className="rounded-xl text-xs bg-[#2a0c1d]/90 border border-[#ff2e63]/55 px-3.5 py-2.5 text-[#ffd6e0] space-y-1">
-                <p className="font-bold text-[#fda4af]">{aiError.message}</p>
-                <p className="text-[#f1c4d0]/90">{aiError.hint}</p>
-                {aiError.inIframe && (
-                  <a
-                    href={window.location.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 mt-1 font-bold text-[#00f0ff] hover:underline"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Mở game ở tab riêng để dùng webcam
-                  </a>
-                )}
-              </div>
-            )}
           </div>
 
-          {/* Right: 6-Class Softmax Readout + Gesture Mapping + Hold Toggles */}
-          <div className="flex flex-col justify-between gap-3.5">
-            <div
-              className="rounded-xl p-3.5 bg-[#070f24]/90 border shadow-inner transition-colors"
-              style={{ borderColor: `${actionMeta.color}88`, boxShadow: `0 0 20px ${actionMeta.color}1c` }}
-            >
-              <div className="text-[10.5px] font-mono-num uppercase tracking-[0.14em] text-[#94a3b8]">
-                HÀNH ĐỘNG ĐÃ LỌC NHIỄU
-              </div>
-              <div
-                className="mt-0.5 font-display text-lg font-extrabold"
-                style={{ color: actionMeta.color }}
-              >
-                {actionMeta.label}
-              </div>
-              <div className="mt-1 text-xs text-[#cbd5e1] leading-relaxed">{actionMeta.desc}</div>
-            </div>
+          {/* Body */}
+          <div className="arcade-scroll p-4 sm:p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Left: Live Mirrored Webcam + Corner Reticles */}
+            <div className="flex flex-col gap-3">
+              <div className="relative aspect-[4/3] w-full bg-[#040814] border-2 border-white/20 overflow-hidden flex items-center justify-center">
+                <span aria-hidden="true" className="pointer-events-none absolute left-2 top-2 h-4 w-4 border-l-2 border-t-2 border-[#00f0ff]" />
+                <span aria-hidden="true" className="pointer-events-none absolute right-2 top-2 h-4 w-4 border-r-2 border-t-2 border-[#00f0ff]" />
+                <span aria-hidden="true" className="pointer-events-none absolute left-2 bottom-2 h-4 w-4 border-l-2 border-b-2 border-[#00f0ff]" />
+                <span aria-hidden="true" className="pointer-events-none absolute right-2 bottom-2 h-4 w-4 border-r-2 border-b-2 border-[#00f0ff]" />
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-mono-num text-[#94a3b8]">
-                <span>XÁC SUẤT 6 LỚP CỬ CHỈ</span>
-                {!aiReady && <span className="text-[#fde047] font-bold">BẤM ĐỂ MÔ PHỎNG</span>}
-              </div>
+                {cameraActive ? (
+                  <canvas
+                    ref={previewCanvasRef}
+                    width={480}
+                    height={360}
+                    className="h-full w-full block"
+                  />
+                ) : (
+                  <div className="text-center px-6">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center bg-[#0b1836] border-2 border-[#00f0ff]/60">
+                      <Hand className="h-6 w-6 text-[#00f0ff]" />
+                    </div>
+                    <p className="font-display text-sm font-black uppercase tracking-wide text-white">
+                      WEBCAM AI CHƯA BẬT
+                    </p>
+                    <p className="mt-1 text-xs text-[#94a3b8] leading-relaxed">
+                      Bấm nút bên dưới để mở webcam nhận diện{' '}
+                      {controlHand === 'Left' ? 'bàn tay trái (đảo ảnh)' : 'bàn tay phải'}, hoặc bấm 6 nút mô phỏng bên phải.
+                    </p>
+                  </div>
+                )}
 
-              {GESTURE_CLASS_NAMES.map((name, idx) => {
-                const pct = Math.round((effectiveProbs[idx] ?? 0) * 100);
-                const active = effectiveClassIndex === idx;
-                const barColor = getActionAccentColor(idx as GestureActionCode);
-                const mappingList = [
-                  '→ Chạy',
-                  '→ Nhảy 1 lần',
-                  '→ Nhảy 2 lần',
-                  '→ Lép xuống',
-                  '→ Tạm dừng (1s)',
-                  '→ Chiêu Q / tiếp tục',
-                ];
-                const mappingText = mappingList[idx] ?? '→ Chạy';
-                return (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => {
-                      if (!aiReady) setSimulatedIndex(idx);
+                {cameraActive && (
+                  <div
+                    className="absolute top-2.5 left-2.5 px-2.5 py-0.5 text-[10.5px] font-mono-num font-black uppercase bg-[#040814]/92 border-l-4 border"
+                    style={{
+                      borderColor:
+                        cameraStage === 'loading_ai'
+                          ? '#ffe600'
+                          : getActionAccentColor(effectiveAction),
+                      color:
+                        cameraStage === 'loading_ai'
+                          ? '#ffe600'
+                          : getActionAccentColor(effectiveAction),
                     }}
-                    className={`w-full rounded-xl text-left px-3 py-1.5 border transition-all ${
-                      active
-                        ? 'bg-[#12264a]/90 border-[#00f0ff]/80 shadow-[0_0_12px_rgba(0,240,255,0.18)]'
-                        : 'bg-[#070f22]/75 border-white/10 hover:border-white/25'
-                    } ${!aiReady ? 'cursor-pointer' : 'cursor-default'}`}
                   >
-                    <div className="flex items-center justify-between text-xs font-mono-num">
-                      <span className="font-bold text-white">
-                        {name} <span className="text-[#94a3b8] font-normal">{mappingText}</span>
-                      </span>
-                      <span className="font-bold tabular-nums" style={{ color: barColor }}>
-                        {pct}%
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 w-full rounded-full bg-[#122040] overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-[width] duration-100"
-                        style={{ width: `${pct}%`, backgroundColor: barColor }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[10.5px] font-mono-num font-bold uppercase tracking-[0.14em] text-[#94a3b8]">
-                CHẾ ĐỘ GIỮ CỬ CHỈ LIÊN TIẾP
+                    {cameraStage === 'loading_ai'
+                      ? 'ĐANG TẢI MODEL...'
+                      : gestureSnapshot?.handFound
+                        ? controlHand === 'Left'
+                          ? 'LOCKED // TAY TRÁI'
+                          : 'LOCKED // TAY PHẢI'
+                        : controlHand === 'Left'
+                          ? 'CHỜ TAY TRÁI'
+                          : 'CHỜ TAY PHẢI'}
+                  </div>
+                )}
               </div>
 
-              <button
-                type="button"
-                onClick={() => onToggleContinuousJump(!continuousJumpHold)}
-                className="w-full rounded-xl flex items-start gap-2.5 p-2.5 bg-[#070f22]/80 border border-white/12 hover:border-[#00f0ff]/60 text-left transition-colors cursor-pointer"
-              >
-                <span
-                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                    continuousJumpHold
-                      ? 'bg-[#00f0ff] border-[#00f0ff] text-[#040a18]'
-                      : 'border-white/35 text-transparent'
-                  }`}
-                >
-                  <Check className="h-3 w-3 stroke-[3]" />
-                </span>
-                <span className="text-xs leading-snug text-[#cbd5e1]">
-                  <strong className="text-white block">Giữ 1 ngón để nhảy liên tiếp</strong>
-                  Giữ nguyên 1 ngón sẽ tự nhảy tiếp ngay khi chạm đất.
-                </span>
-              </button>
+              {/* Right / Left Hand Mode Switcher */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between text-[11px] font-mono-num uppercase tracking-[0.12em] text-[#7c93b8]">
+                  <span>TAY ĐIỀU KHIỂN</span>
+                  <span className="text-[#00f0ff] normal-case tracking-normal font-bold">
+                    {controlHand === 'Left' ? 'Đảo ảnh AI' : 'Chế độ gốc'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelectControlHand('Right')}
+                    className={`arcade-press py-2 px-3 text-xs font-mono-num font-extrabold uppercase border-2 cursor-pointer whitespace-nowrap ${
+                      controlHand === 'Right'
+                        ? 'bg-[#0f2954] border-[#00f0ff] text-white'
+                        : 'bg-[#050b19] border-white/15 text-[#8ea3c4] hover:border-white/35 hover:text-white'
+                    }`}
+                  >
+                    Tay phải
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectControlHand('Left')}
+                    className={`arcade-press py-2 px-3 text-xs font-mono-num font-extrabold uppercase border-2 cursor-pointer whitespace-nowrap ${
+                      controlHand === 'Left'
+                        ? 'bg-[#0f2954] border-[#00f0ff] text-white'
+                        : 'bg-[#050b19] border-white/15 text-[#8ea3c4] hover:border-white/35 hover:text-white'
+                    }`}
+                  >
+                    Tay trái (Đảo)
+                  </button>
+                </div>
+              </div>
+
+              {cameras.length > 1 && (
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="camera-device-select"
+                    className="font-mono-num text-[11px] uppercase tracking-[0.12em] text-[#7c93b8]"
+                  >
+                    THIẾT BỊ WEBCAM ({cameras.length})
+                  </label>
+                  <select
+                    id="camera-device-select"
+                    value={selectedCameraId}
+                    onChange={(e) => onSelectCamera(e.target.value)}
+                    className="bg-[#050b19] border-2 border-white/20 text-xs text-white px-2.5 py-2 outline-none focus:border-[#00f0ff]"
+                  >
+                    {cameras.map((cam) => (
+                      <option key={cam.deviceId} value={cam.deviceId}>
+                        {cam.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <button
                 type="button"
-                onClick={() => onToggleContinuousDoubleJump(!continuousDoubleJumpHold)}
-                className="w-full rounded-xl flex items-start gap-2.5 p-2.5 bg-[#070f22]/80 border border-white/12 hover:border-[#facc15]/60 text-left transition-colors cursor-pointer"
+                onClick={onToggleCamera}
+                disabled={aiBusy}
+                className={`arcade-press arcade-cut-sm flex items-center justify-center gap-2 py-2.5 px-4 font-display font-black text-sm tracking-wider border-2 cursor-pointer ${
+                  aiReady
+                    ? 'bg-[#2a0918] border-[#ff2e63] text-[#ff8da8] hover:bg-[#3e0e25]'
+                    : 'bg-[#00f0ff] border-[#e0fbff] text-[#040814] hover:bg-[#5ef6ff] shadow-[3px_3px_0_#ffe600]'
+                } disabled:opacity-60`}
               >
-                <span
-                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                    continuousDoubleJumpHold
-                      ? 'bg-[#facc15] border-[#facc15] text-[#040a18]'
-                      : 'border-white/35 text-transparent'
-                  }`}
-                >
-                  <Check className="h-3 w-3 stroke-[3]" />
-                </span>
-                <span className="text-xs leading-snug text-[#cbd5e1]">
-                  <strong className="text-white block">Giữ 2 ngón để nhảy đôi liên tiếp</strong>
-                  Giữ nguyên 2 ngón sẽ tự nhảy 2 lần liên tục mỗi khi chạm đất.
-                </span>
+                {aiReady ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+                {buttonText}
               </button>
 
-              <button
-                type="button"
-                onClick={() => onToggleContinuousSkill(!continuousSkillHold)}
-                className="w-full rounded-xl flex items-start gap-2.5 p-2.5 bg-[#070f22]/80 border border-white/12 hover:border-[#a3e635]/60 text-left transition-colors cursor-pointer"
+              {aiError && (
+                <div className="text-xs bg-[#260918] border-l-4 border-[#ff2e63] px-3 py-2 text-[#ffd6e0] space-y-1">
+                  <p className="font-bold text-[#ff8da8]">{aiError.message}</p>
+                  <p className="text-[#f1c4d0]/90">{aiError.hint}</p>
+                  {aiError.inIframe && (
+                    <a
+                      href={window.location.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 mt-1 font-bold text-[#00f0ff] hover:underline"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Mở game ở tab riêng để dùng webcam
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right: 6-Class Softmax Readout + Mechanical Hold Toggles */}
+            <div className="flex flex-col justify-between gap-3.5">
+              <div
+                className="p-3 bg-[#050b19] border-2 border-l-4"
+                style={{ borderColor: `${actionMeta.color}66`, borderLeftColor: actionMeta.color }}
               >
-                <span
-                  className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
-                    continuousSkillHold
-                      ? 'bg-[#a3e635] border-[#a3e635] text-[#040a18]'
-                      : 'border-white/35 text-transparent'
-                  }`}
+                <div className="text-[10px] font-mono-num font-bold uppercase tracking-[0.16em] text-[#7c93b8]">
+                  OUTPUT // HÀNH ĐỘNG ĐÃ LỌC NHIỄU
+                </div>
+                <div
+                  className="mt-0.5 font-display text-lg font-black uppercase"
+                  style={{ color: actionMeta.color }}
                 >
-                  <Check className="h-3 w-3 stroke-[3]" />
-                </span>
-                <span className="text-xs leading-snug text-[#cbd5e1]">
-                  <strong className="text-white block">Giữ ngón cái lên để tung Đại chiêu [Q] liên tiếp</strong>
-                  Giữ ngón cái lên khi đang chơi sẽ tự tung chiêu [Q] tiếp khi đủ 5 đạn.
-                </span>
-              </button>
+                  {actionMeta.label}
+                </div>
+                <div className="mt-0.5 text-xs text-[#cbd5e1]">{actionMeta.desc}</div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-mono-num font-bold text-[#7c93b8]">
+                  <span>SOFTMAX // 6 LỚP CỬ CHỈ</span>
+                  {!aiReady && <span className="text-[#ffe600]">BẤM ĐỂ MÔ PHỎNG</span>}
+                </div>
+
+                {GESTURE_CLASS_NAMES.map((name, idx) => {
+                  const pct = Math.round((effectiveProbs[idx] ?? 0) * 100);
+                  const active = effectiveClassIndex === idx;
+                  const barColor = getActionAccentColor(idx as GestureActionCode);
+                  const mappingList = [
+                    '→ Chạy',
+                    '→ Nhảy 1 lần',
+                    '→ Nhảy 2 lần',
+                    '→ Lép xuống',
+                    '→ Tạm dừng (1s)',
+                    '→ Chiêu Q / tiếp tục',
+                  ];
+                  const mappingText = mappingList[idx] ?? '→ Chạy';
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => {
+                        if (!aiReady) setSimulatedIndex(idx);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 border transition-colors ${
+                        active
+                          ? 'bg-[#10254a] border-[#00f0ff]'
+                          : 'bg-[#050b19] border-white/12 hover:border-white/35'
+                      } ${!aiReady ? 'cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <div className="flex items-center justify-between text-xs font-mono-num">
+                        <span className="font-bold text-white">
+                          {name} <span className="text-[#7c93b8] font-normal">{mappingText}</span>
+                        </span>
+                        <span className="font-black tabular-nums" style={{ color: barColor }}>
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="mt-1 h-1.5 w-full bg-[#0e1b38] overflow-hidden">
+                        <div
+                          className="h-full transition-[width] duration-100"
+                          style={{ width: `${pct}%`, backgroundColor: barColor }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-mono-num font-black uppercase tracking-[0.14em] text-[#7c93b8]">
+                  AUTO-HOLD // GIỮ CỬ CHỈ LIÊN TIẾP
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleContinuousJump(!continuousJumpHold)}
+                  className="w-full flex items-start gap-2.5 p-2 bg-[#050b19] border border-white/15 hover:border-[#00f0ff] text-left cursor-pointer"
+                >
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border-2 ${
+                      continuousJumpHold
+                        ? 'bg-[#00f0ff] border-[#00f0ff] text-[#040814]'
+                        : 'border-white/35 text-transparent'
+                    }`}
+                  >
+                    <Check className="h-3 w-3 stroke-[3]" />
+                  </span>
+                  <span className="text-xs leading-snug text-[#cbd5e1]">
+                    <strong className="text-white block">Giữ 1 ngón để nhảy liên tiếp</strong>
+                    Giữ nguyên 1 ngón sẽ tự nhảy tiếp ngay khi chạm đất.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleContinuousDoubleJump(!continuousDoubleJumpHold)}
+                  className="w-full flex items-start gap-2.5 p-2 bg-[#050b19] border border-white/15 hover:border-[#ffe600] text-left cursor-pointer"
+                >
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border-2 ${
+                      continuousDoubleJumpHold
+                        ? 'bg-[#ffe600] border-[#ffe600] text-[#040814]'
+                        : 'border-white/35 text-transparent'
+                    }`}
+                  >
+                    <Check className="h-3 w-3 stroke-[3]" />
+                  </span>
+                  <span className="text-xs leading-snug text-[#cbd5e1]">
+                    <strong className="text-white block">Giữ 2 ngón để nhảy đôi liên tiếp</strong>
+                    Giữ nguyên 2 ngón sẽ tự nhảy 2 lần liên tục mỗi khi chạm đất.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleContinuousSkill(!continuousSkillHold)}
+                  className="w-full flex items-start gap-2.5 p-2 bg-[#050b19] border border-white/15 hover:border-[#a3e635] text-left cursor-pointer"
+                >
+                  <span
+                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center border-2 ${
+                      continuousSkillHold
+                        ? 'bg-[#a3e635] border-[#a3e635] text-[#040814]'
+                        : 'border-white/35 text-transparent'
+                    }`}
+                  >
+                    <Check className="h-3 w-3 stroke-[3]" />
+                  </span>
+                  <span className="text-xs leading-snug text-[#cbd5e1]">
+                    <strong className="text-white block">Giữ ngón cái lên để tung Đại chiêu [Q] liên tiếp</strong>
+                    Giữ ngón cái lên khi đang chơi sẽ tự tung chiêu [Q] tiếp khi đủ 5 đạn.
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
