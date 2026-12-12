@@ -93,12 +93,12 @@ test('Plumber bouncing fire is blocked by a pit and the star burst persists at i
   assert.equal(second.destroyed, true);
   assert.ok(!far.destroyed);
   assert.ok(star.signature?.effects.some((effect) => effect.duration === 1.2));
-  star.obstacles = [target('contact-spike', 24)];
-  advance(star, 0, form);
-  assert.equal(star.obstacles[0].destroyed, true);
-  star.obstacles = [target('laser', 20, 15, 'overhead_beam')];
-  advance(star, 0);
-  assert.equal(star.status, 'crashed');
+  const defense = fixture('plumber-hero', target('contact-spike', 24));
+  advance(defense, 0, form);
+  assert.equal(defense.obstacles[0].destroyed, true);
+  defense.obstacles = [target('laser', 20, 15, 'overhead_beam')];
+  advance(defense, 0);
+  assert.equal(defense.status, 'crashed');
 });
 
 test('Levi requires an anchor and follows a safe rope path with an air jump refund', () => {
