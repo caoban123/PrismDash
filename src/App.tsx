@@ -1000,7 +1000,7 @@ export default function App() {
           const biomeIdx = ((sim.biomeIndex % BIOMES.length) + BIOMES.length) % BIOMES.length;
           rendererRef.current.emitEvents(events, skin, BIOMES[biomeIdx]);
           for (const ev of events) {
-            audioRef.current.playEvent(ev.type, skin.skills?.sfxCategory);
+            audioRef.current.playEvent(ev.type, skin.skills?.sfxCategory, ev.detail);
           }
         }
 
@@ -1079,7 +1079,7 @@ export default function App() {
         if (energyTextRef.current) {
           const nextEnergyText =
             sim.invincibleTimer > 0
-              ? `${sim.invincibleTimer.toFixed(1)}s${sim.signature?.charges ? ` · ${sim.signature.charges}` : ''}`
+              ? `${sim.invincibleTimer.toFixed(1)}s${sim.signature?.zenitsuCounterReady ? ' · F' : sim.signature?.charges ? ` · ${sim.signature.charges}` : ''}`
               : `${Math.round((sim.energy / Math.max(1, sim.maxEnergy)) * 100)}%`;
           if (nextEnergyText !== lastEnergyText) {
             lastEnergyText = nextEnergyText;

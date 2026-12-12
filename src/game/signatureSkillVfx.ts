@@ -4,6 +4,7 @@ import type { SkillEffect } from './signatureSkills';
 import { drawUltimateWorldAccent, type UltimateTiming } from './ultimateEffects';
 import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { drawLuffySkill } from './luffyVfx';
+import { drawZenitsuSkills } from './zenitsuVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -94,6 +95,10 @@ export function drawSignatureSkills(
     if (drawShowcaseEffect(ctx, effect, cameraX)) continue;
     drawEffect(ctx, effect, cameraX, accent, core);
     if (ultimate && effect.style !== 'bolt') drawUltimateWorldAccent(ctx, skin, ultimate, effect.shape, cameraX);
+  }
+  if (runtime.skinId === 'zenitsu') {
+    drawZenitsuSkills(ctx, sim, cameraX);
+    return;
   }
   if (ultimate && runtime.movement) {
     const target = runtime.movement.points[runtime.movement.leg];

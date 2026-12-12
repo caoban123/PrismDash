@@ -399,7 +399,7 @@ export const CUBE_SKINS: CubeSkin[] = [
       orbColor: '#facc15',
       orbOuter: '#0284c7',
       orbCoreTint: '#fef9c3',
-      formName: 'Thần Tốc Lôi Quang 10s',
+      formName: 'Thần Tốc Lôi Quang',
       formShort: 'LÔI QUANG',
       formColor: '#fde047',
       formAuraHex: '#facc15',

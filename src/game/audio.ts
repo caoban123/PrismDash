@@ -191,7 +191,7 @@ export class GameAudioEngine {
     src.stop(startTime + duration + 0.02);
   }
 
-  public playEvent(type: GameEventType, sfxCategory?: SkillSfxCategory): void {
+  public playEvent(type: GameEventType, sfxCategory?: SkillSfxCategory, detail?: string): void {
     if (this.muted) return;
     this.unlock();
     if (!this.ctx || this.ctx.state !== 'running') return;
@@ -201,6 +201,20 @@ export class GameAudioEngine {
     const cat = sfxCategory ?? 'ki_cannon';
 
     switch (type) {
+      case 'zenitsu_focus':
+        this.playTone(82, 'sine', now, 0.27, 0.17, 46);
+        this.playTone(540, 'sine', now + 0.095, 0.32, 0.09, 1120);
+        this.playNoiseBurst(now + 0.095, 0.16, 0.06, 460, 2500);
+        break;
+      case 'zenitsu_cut': {
+        const finish = detail === '3' || detail === 'counter';
+        const dodge = detail === 'dodge';
+        const pitch = detail === '2' ? 1420 : detail === '3' ? 760 : 1130;
+        this.playNoiseBurst(now, finish ? 0.19 : 0.10, dodge ? 0.045 : 0.16, 3500, finish ? 430 : 1050, 1.05);
+        this.playTone(pitch, 'triangle', now + 0.009, 0.13, dodge ? 0.035 : 0.115, pitch * 0.57);
+        if (finish) this.playTone(115, 'sine', now + 0.014, 0.24, 0.18, 41);
+        break;
+      }
       case 'rubber_release':
         this.playTone(155 * jitter, 'triangle', now, 0.13, 0.15, 570);
         this.playNoiseBurst(now, 0.12, 0.097, 490, 2300);

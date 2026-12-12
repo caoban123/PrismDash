@@ -2,6 +2,7 @@
 import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER } from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
 import { elasticJetProgress, LUFFY } from './luffy';
+import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -14,7 +15,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   'dan-brawler': { fire: '4m · ba cú đấm', ultimate: `${ULTIMATE_SHOWCASE['dan-brawler'].reach}m · thăng quyền`, form: 7 },
   luffy: { fire: `${LUFFY.jet.reach}m · Gear 5 ${LUFFY.jet.gearReach}m`, ultimate: `${ULTIMATE_SHOWCASE.luffy.reach}m + ${ULTIMATE_SHOWCASE.luffy.wave}m sóng`, form: LUFFY.gear.duration },
   'cyber-agent': { fire: '18m · đánh dấu', ultimate: `${ULTIMATE_SHOWCASE['cyber-agent'].reach}m · pháo từ trên`, form: 8 },
-  zenitsu: { fire: '10m · lướt ngang', ultimate: `${ULTIMATE_SHOWCASE.zenitsu.reach}m · ba nhịp lướt`, form: 6 },
+  zenitsu: { fire: `${ZENITSU.flash.reach}m · phản kích ${ZENITSU.flash.counterReach}m`, ultimate: `${ZENITSU.dragon.reach}m · ba nhịp lướt`, form: ZENITSU.form.duration },
   tanjiro: { fire: '9m · kiếm thấp', ultimate: `${ULTIMATE_SHOWCASE.tanjiro.reach}m · hai vòng`, form: 7 },
   naruto: { fire: '12m · phân thân', ultimate: `${ULTIMATE_SHOWCASE.naruto.reach}m · vùng xoáy`, form: 8 },
   'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: `${ULTIMATE_SHOWCASE['shadow-ninja'].reach}m · quay về`, form: 7 },
@@ -72,6 +73,7 @@ interface Movement {
   from: Point;
   strikeRadius?: number;
   shockOnLanding?: boolean;
+  zenitsu?: ZenitsuStep;
 }
 
 interface ActiveCast {
@@ -95,6 +97,9 @@ export interface SignatureRuntime {
   landingImpact?: boolean;
   luffyBounceReady?: boolean;
   luffyBounceAt?: number;
+  zenitsuTraces?: ZenitsuTrace[];
+  zenitsuCounterReady?: boolean;
+  zenitsuDodgeAt?: number;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -319,23 +324,42 @@ export function advanceSignatureMovement(
   if (!move.started) {
     move.started = true;
     move.from = point(p.x, p.y);
+    if (move.zenitsu) {
+      (runtime.zenitsuTraces ??= []).push({ mode: move.zenitsu, leg: move.leg, started: sim.time, updated: sim.time, points: [playerCenter(sim)] });
+      events.push({ type: 'zenitsu_cut', ...playerCenter(sim), detail: move.zenitsu === 'dragon' ? String(move.leg + 1) : move.zenitsu });
+    }
     if (sim.invincibleTimer > 0 && runtime.skinId === 'levi') p.airJumpAvailable = true;
   }
   const oldCenter = playerCenter(sim);
   const oldY = p.y;
   const t = Math.min(1, move.elapsed / move.duration);
   const end = move.points[move.leg];
-  const next = mix(move.from, end, t);
-  const lift = Math.sin(t * Math.PI) * move.height;
+  const progress = move.zenitsu ? 1 - (1 - t) ** 1.6 : t;
+  const next = mix(move.from, end, progress);
+  const lift = Math.sin(progress * Math.PI) * move.height;
   p.x = Math.max(p.x, next.x);
   p.y = next.y + lift;
   p.vy = (p.y - oldY) / dt;
   p.grounded = false;
+  if (move.zenitsu) {
+    const trace = runtime.zenitsuTraces?.at(-1);
+    if (trace) {
+      const center = playerCenter(sim);
+      const previous = trace.points[trace.points.length - 1];
+      if (Math.hypot(center.x - previous.x, center.y - previous.y) >= 10 || t === 1) trace.points.push(center);
+      trace.updated = sim.time;
+    }
+    if (move.zenitsu === 'dodge') runtime.zenitsuDodgeAt = sim.time;
+  }
   if (move.strikeRadius) {
     const strike = shape(oldCenter, playerCenter(sim), move.strikeRadius);
     for (const obstacle of sim.obstacles) {
       if (safeTarget(sim, obstacle) && Number.isFinite(contactAt(strike, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h))) {
         breakObstacle(sim, obstacle, events);
+        if (move.zenitsu && (move.zenitsu === 'counter' || (move.zenitsu === 'dragon' && move.leg === 2))) {
+          sim.hitstopTimer = Math.max(sim.hitstopTimer, 0.026);
+          sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.34);
+        }
       }
     }
   }
@@ -350,6 +374,10 @@ export function advanceSignatureMovement(
     if (move.leg >= move.points.length) {
       runtime.landingImpact = move.shockOnLanding;
       runtime.movement = null;
+      if (move.zenitsu === 'dodge' && sim.invincibleTimer > 0) runtime.zenitsuCounterReady = true;
+    } else if (move.zenitsu === 'dragon') {
+      move.elapsed = -ZENITSU.dragon.gap;
+      move.started = false;
     }
     else if (sim.invincibleTimer > 0 && runtime.skinId === 'levi') p.airJumpAvailable = true;
   }
@@ -484,9 +512,19 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         return 0.4;
       }
     case 'zenitsu':
-      dash(sim, runtime, isF ? [point(meters(10), 0)] : [point(meters(11), 0), point(meters(22), 95), point(meters(ULTIMATE_SHOWCASE.zenitsu.reach) - 17, 0)],
-        delay, 0.18, isF ? 0 : 16, 17);
-      return isF ? 0.18 : 0.54;
+      if (isF) {
+        const counter = powered && runtime.zenitsuCounterReady;
+        const reach = counter ? ZENITSU.flash.counterReach : ZENITSU.flash.reach;
+        const radius = counter ? 23 : ZENITSU.flash.radius;
+        runtime.zenitsuCounterReady = false;
+        dash(sim, runtime, [point(meters(reach) - radius, 0)], ZENITSU.flash.charge, ZENITSU.flash.duration, 0, radius);
+        runtime.movement!.zenitsu = counter ? 'counter' : 'flash';
+        return ZENITSU.flash.charge + ZENITSU.flash.duration;
+      }
+      dash(sim, runtime, [point(meters(11), 0), point(meters(22), 95), point(meters(ZENITSU.dragon.reach) - ZENITSU.dragon.radius, 0)],
+        delay, ZENITSU.dragon.durationPerCut, 16, ZENITSU.dragon.radius);
+      runtime.movement!.zenitsu = 'dragon';
+      return ZENITSU.dragon.durationPerCut * 3 + ZENITSU.dragon.gap * 2;
     case 'tanjiro':
       if (isF) {
         const linked = powered && runtime.cast?.slot === 'Q';
@@ -691,6 +729,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   if (!runtime) return;
   const { skinId } = runtime;
   const kit = SIGNATURE_KITS[skinId];
+  if (runtime.zenitsuTraces) runtime.zenitsuTraces = runtime.zenitsuTraces.filter((trace) => sim.time - trace.updated < 0.48);
   if (runtime.mark && runtime.mark.expires <= sim.time) runtime.mark = null;
   const legacyControls = usesLegacyFireAndForm(skinId);
   if (!legacyControls && sim.invincibleTimer > 0) {
@@ -699,6 +738,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       runtime.charges = 0;
       runtime.dodgeReady = false;
       runtime.luffyBounceReady = false;
+      runtime.zenitsuCounterReady = false;
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
@@ -712,12 +752,14 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
     if (skinId === 'luffy') runtime.luffyBounceAt = sim.time;
-    events.push({ type: skinId === 'luffy' ? 'gear_awaken' : 'invincible_start', ...playerCenter(sim) });
+    const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus' : 'invincible_start';
+    events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
       !runtime.duckWasHeld && !runtime.cast && !runtime.movement) {
     runtime.dodgeReady = false;
-    dash(sim, runtime, [point(meters(3), 0)], 0, 0.12);
+    dash(sim, runtime, [point(meters(ZENITSU.form.dodgeReach), 0)], 0, ZENITSU.form.dodgeDuration);
+    runtime.movement!.zenitsu = 'dodge';
   }
   runtime.duckWasHeld = input.duckHeld;
   if (skinId === 'gojo' && sim.invincibleTimer > 0) {
@@ -744,12 +786,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || skinId !== 'luffy') {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -771,7 +813,7 @@ export function absorbSignatureHit(
     breakObstacle(sim, obstacle, events);
     return true;
   }
-  if (runtime.skinId === 'zenitsu' && runtime.movement?.style === 'arc' && !runtime.cast &&
+  if (runtime.skinId === 'zenitsu' && runtime.zenitsuDodgeAt === sim.time &&
       (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
   if (!runtime.charges) return false;
   const p = sim.player;

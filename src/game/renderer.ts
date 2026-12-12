@@ -574,6 +574,10 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'zenitsu_focus':
+          this.spawnCallout(ev.x, ev.y + 58, 'THẦN TỐC · LÔI QUANG', '#ffecac');
+          this.spawnShockwave(ev.x, ev.y, 95, '#f2cd57', 0.36);
+          break;
         case 'gear_awaken':
           this.spawnCallout(ev.x, ev.y + 58, 'GEAR 5 · NIKA', '#fff8e6');
           this.spawnShockwave(ev.x, ev.y, 104, '#e3ebff', 0.36);
@@ -2322,8 +2326,8 @@ export class PrismDashRenderer {
         ctx.translate(sx, sy);
         if (t.rotation !== 0) ctx.rotate(t.rotation);
         ctx.globalAlpha = alpha;
-        const tint = isInvincible && skin.id === 'luffy'
-          ? '#fff3dc'
+        const tint = isInvincible && (skin.id === 'luffy' || skin.id === 'zenitsu')
+          ? skin.id === 'zenitsu' ? '#ffe08a' : '#fff3dc'
           : isInvincible ? rainbowTrail[(ti + Math.floor(this.ambientTime * 14)) % rainbowTrail.length] : skin.primary;
         drawPixelCharacter(ctx, skin, pState.size, {
           anim: playerAnim,
@@ -2373,7 +2377,7 @@ export class PrismDashRenderer {
         // Star-Power / Bespoke Character [B] 10-second transformation entity overlay (giant Titan forms draw their own epic aura)
         if (isInvincible && skin.id === 'luffy') {
           drawLuffyGear(ctx, sim, cameraX);
-        } else if (isInvincible && !isTitanGiant) {
+        } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
             skin,

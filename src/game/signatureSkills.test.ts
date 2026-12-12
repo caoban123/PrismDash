@@ -10,6 +10,8 @@ import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
 import { LUFFY } from './luffy';
 import { drawLuffyGear, drawLuffySkill } from './luffyVfx';
+import { ZENITSU } from './zenitsu';
+import { drawZenitsuSkills } from './zenitsuVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -546,4 +548,75 @@ test('Luffy effect animation renders a complete and bounded canvas pass', () => 
     }
   }
   assert.deepEqual([...seen].sort(), ['haki', 'luffy-bounce', 'luffy-impact', 'rubber']);
+});
+
+test('Zenitsu has one real path for Flash and three distinct cuts for Thunder God', () => {
+  const low = target('forward', 154, 0);
+  const high = target('above', 164, 107, 'sawblade');
+  const flash = fixture('zenitsu', low, high);
+  const flashEvents = stepSimulation(flash, 1 / 120, fire);
+  assert.equal(flash.player.x, 0);
+  assert.ok(!low.destroyed);
+  for (let i = 0; i < 34; i += 1) flashEvents.push(...stepSimulation(flash, 1 / 120, idle));
+  assert.equal(flashEvents.filter((event) => event.type === 'zenitsu_cut').length, 1);
+  assert.ok(low.destroyed && !high.destroyed);
+  assert.equal(flash.player.x + ZENITSU.flash.radius, ZENITSU.flash.reach * 24);
+
+  const dragon = fixture('zenitsu');
+  const events = stepSimulation(dragon, 1 / 120, ultimate);
+  let highestY = 0;
+  for (let i = 0; i < 126; i += 1) {
+    events.push(...stepSimulation(dragon, 1 / 120, idle));
+    highestY = Math.max(highestY, dragon.player.y);
+  }
+  assert.deepEqual(events.filter((event) => event.type === 'zenitsu_cut').map((event) => event.detail), ['1', '2', '3']);
+  assert.ok(highestY >= 95);
+  assert.equal(dragon.player.x + ZENITSU.dragon.radius, ZENITSU.dragon.reach * 24);
+});
+
+test('Zenitsu turns a completed Gear dodge into one longer Thunderclap', () => {
+  const dash = { ...idle, duckHeld: true };
+  const zenitsu = fixture('zenitsu');
+  advance(zenitsu, 0, form);
+  assert.equal(zenitsu.signature?.dodgeReady, true);
+  advance(zenitsu, 0.14, dash);
+  assert.equal(zenitsu.signature?.dodgeReady, false);
+  assert.equal(zenitsu.signature?.zenitsuCounterReady, true);
+  const origin = zenitsu.player.x;
+  advance(zenitsu, 0.27, fire);
+  assert.equal(zenitsu.player.x - origin + 23, ZENITSU.flash.counterReach * 24);
+  assert.equal(zenitsu.signature?.zenitsuCounterReady, false);
+  advance(zenitsu, 0.27, fire);
+  assert.equal(zenitsu.player.x - origin - (ZENITSU.flash.counterReach * 24 - 23) + ZENITSU.flash.radius, ZENITSU.flash.reach * 24);
+  assert.equal(zenitsu.ammo, 9);
+
+  const pit = { ...target('pit', -100, -200, 'pit'), w: 450 };
+  const falling = fixture('zenitsu', pit);
+  advance(falling, 0.65, form);
+  assert.equal(falling.status, 'crashed');
+});
+
+test('Zenitsu VFX draws charge, traces and form without leaking Canvas state', () => {
+  const zenitsu = fixture('zenitsu');
+  let saves = 0;
+  let edges = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') saves += 1;
+        if (name === 'restore') saves -= 1;
+        if (name === 'lineTo') edges += 1;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  advance(zenitsu, 0, form);
+  stepSimulation(zenitsu, 1 / 120, ultimate);
+  for (let i = 0; i < 151; i += 1) {
+    drawZenitsuSkills(ctx, zenitsu, 20);
+    assert.equal(saves, 0);
+    stepSimulation(zenitsu, 1 / 120, idle);
+  }
+  assert.ok(edges > 800);
 });

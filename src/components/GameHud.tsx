@@ -578,7 +578,8 @@ export const GameHud = memo(function GameHud({
           }}
           title={
             invincibleActive
-              ? gearFive ? `Gear 5 · Nhảy từ sàn tạo xung ${LUFFY.gear.bounceReach}m` : `Đang kích hoạt ${formName}`
+              ? gearFive ? `Gear 5 · Nhảy từ sàn tạo xung ${LUFFY.gear.bounceReach}m`
+                : equippedSkin.id === 'zenitsu' ? 'Cúi để lướt né, rồi bấm F phản kích. Hồi lượt né khi đáp đất.' : `Đang kích hoạt ${formName}`
               : energyReady
                 ? `Kích hoạt ${formName} (${formDuration}s) bằng phím B`
                 : `Nhặt năng lượng (${energyOrbs}/5) để kích hoạt ${formName}`
@@ -661,7 +662,9 @@ export const GameHud = memo(function GameHud({
                   : 'text-[#7c93b8]'
             }`}
           >
-            {invincibleActive ? (signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN') : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
+            {invincibleActive
+              ? equippedSkin.id === 'zenitsu' ? '↓ NÉ · F CHÉM' : signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN'
+              : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
           </span>
         </button>
         )}

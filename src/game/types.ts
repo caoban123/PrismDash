@@ -380,6 +380,8 @@ export interface PlayerState {
 }
 
 export type GameEventType =
+  | 'zenitsu_cut'
+  | 'zenitsu_focus'
   | 'rubber_release'
   | 'haki_impact'
   | 'gear_bounce'

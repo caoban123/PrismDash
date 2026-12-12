@@ -1,4 +1,5 @@
 import { LUFFY } from './luffy';
+import { ZENITSU } from './zenitsu';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -8,7 +9,7 @@ export const ULTIMATE_SHOWCASE = {
   'dan-brawler': { reach: 9, radius: 4, charge: 0.32 },
   luffy: { reach: 24, wave: 16, charge: LUFFY.haki.charge },
   'cyber-agent': { reach: 29, radius: 2, charge: 0.32 },
-  zenitsu: { reach: 34, charge: 0.32 },
+  zenitsu: { reach: ZENITSU.dragon.reach, charge: ZENITSU.dragon.charge },
   tanjiro: { reach: 16, charge: 0.32 },
   naruto: { reach: 32, radius: 5, charge: 0.32 },
   'shadow-ninja': { reach: 29, charge: 0.32 },
