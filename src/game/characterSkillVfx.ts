@@ -158,24 +158,66 @@ function drawKiBlastVolley(
   ctx.closePath();
   ctx.fill();
 
-  // Rapid palm muzzle flash starbursts alternating at Vegeta's hands
-  const flashR = (38 + Math.sin(time * 75) * 14) * fadeScale;
-  const fg = ctx.createRadialGradient(startX + 4, originY, 3, startX + 4, originY, flashR * 1.4);
+  // Rapid palm muzzle flash starbursts + anamorphic flare cross / railgun reticle at origin
+  const flashR = (42 + Math.sin(time * 75) * 14) * fadeScale;
+  const fg = ctx.createRadialGradient(startX + 4, originY, 3, startX + 4, originY, flashR * 1.55);
   fg.addColorStop(0, '#ffffff');
-  fg.addColorStop(0.45, color);
+  fg.addColorStop(0.42, color);
   fg.addColorStop(1, `rgba(${glowRgba}, 0)`);
   ctx.fillStyle = fg;
   ctx.beginPath();
-  ctx.arc(startX + 4, originY, flashR * 1.4, 0, Math.PI * 2);
+  ctx.arc(startX + 4, originY, flashR * 1.55, 0, Math.PI * 2);
   ctx.fill();
 
-  // Streaming barrage of 11 staggered Ki blast orbs / plasma bolts across exact [startX, endX]
-  const count = 11;
-  const laneOffsets = [-0.54, 0.42, -0.14, 0.56, -0.44, 0.16, -0.6, 0.34, 0.0, -0.32, 0.5];
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (isRailgun) {
+    // Cyber railgun dual laser sightlines + rotating hexagonal lock rings
+    ctx.strokeStyle = `rgba(${glowRgba}, 0.55)`;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.moveTo(startX, centerY - halfH * 0.62);
+    ctx.lineTo(endX, centerY - halfH * 0.62);
+    ctx.moveTo(startX, centerY + halfH * 0.62);
+    ctx.lineTo(endX, centerY + halfH * 0.62);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    for (let h = 0; h < 3; h++) {
+      const hp = (time * 4.5 + h / 3) % 1;
+      const hx = startX + 24 + hp * Math.max(20, len - 60);
+      const hr = halfH * (0.45 + (h % 2) * 0.22) * fadeScale;
+      ctx.strokeStyle = h % 2 === 0 ? 'rgba(255, 255, 255, 0.7)' : `rgba(${glowRgba}, 0.8)`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let v = 0; v < 6; v++) {
+        const a = (v * Math.PI) / 3 + time * 3.5;
+        const vx = hx + Math.cos(a) * hr * 0.42;
+        const vy = centerY + Math.sin(a) * hr;
+        if (v === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  } else {
+    // Vegeta blazing 4-point Super Saiyan palm muzzle flare cross
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.ellipse(startX + 4, originY, flashR * 1.5, flashR * 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(startX + 4, originY, flashR * 0.16, flashR * 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Streaming barrage of 14 staggered Ki blast orbs / plasma bolts across exact [startX, endX]
+  const count = 14;
+  const laneOffsets = [-0.58, 0.46, -0.14, 0.6, -0.44, 0.18, -0.64, 0.34, 0.0, -0.32, 0.52, -0.22, 0.28, -0.5];
   for (let i = 0; i < count; i++) {
-    const speed = isRailgun ? 6.4 : 5.2 + (i % 3) * 0.65;
+    const speed = isRailgun ? 6.8 : 5.4 + (i % 3) * 0.65;
     const p = (time * speed + i / count) % 1;
-    const r = (isRailgun ? 13 : 17 + (i % 3) * 5.5) * fadeScale;
+    const r = (isRailgun ? 13.5 : 17.5 + (i % 3) * 5.5) * fadeScale;
     const bx = startX + r + p * Math.max(8, len - r * 2);
     const by =
       centerY +
@@ -183,11 +225,11 @@ function drawKiBlastVolley(
       Math.sin(p * 12 + i * 2.1) * (isRailgun ? 2 : 5) * fadeScale;
 
     // Blazing teardrop plasma tail streaking backward
-    const tailLen = Math.min(bx - startX, (isRailgun ? 96 : 74) * fadeScale);
+    const tailLen = Math.min(bx - startX, (isRailgun ? 108 : 84) * fadeScale);
     if (tailLen > 4) {
       const tg = ctx.createLinearGradient(bx - tailLen, by, bx, by);
       tg.addColorStop(0, `rgba(${glowRgba}, 0)`);
-      tg.addColorStop(0.55, `rgba(${glowRgba}, 0.58)`);
+      tg.addColorStop(0.55, `rgba(${glowRgba}, 0.66)`);
       tg.addColorStop(1, '#ffffff');
       ctx.fillStyle = tg;
       ctx.beginPath();
@@ -199,44 +241,53 @@ function drawKiBlastVolley(
     }
 
     if (isRailgun) {
-      // Sleek hexagonal cyber railgun bolt
+      // Sleek hexagonal cyber railgun bolt with electric core glint
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(bx + r * 1.45, by);
-      ctx.lineTo(bx + r * 0.35, by - r * 0.62);
+      ctx.moveTo(bx + r * 1.55, by);
+      ctx.lineTo(bx + r * 0.35, by - r * 0.64);
       ctx.lineTo(bx - r * 1.1, by - r * 0.42);
       ctx.lineTo(bx - r * 1.1, by + r * 0.42);
-      ctx.lineTo(bx + r * 0.35, by + r * 0.62);
+      ctx.lineTo(bx + r * 0.35, by + r * 0.64);
       ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(bx - r * 0.65, by - r * 0.24, r * 1.65, r * 0.48);
+      ctx.fillRect(bx - r * 0.65, by - r * 0.24, r * 1.75, r * 0.48);
     } else {
       // Iconic Dragon Ball golden-yellow Ki Blast sphere with bright corona
-      const og = ctx.createRadialGradient(bx, by, r * 0.12, bx, by, r * 1.65);
+      const og = ctx.createRadialGradient(bx, by, r * 0.12, bx, by, r * 1.72);
       og.addColorStop(0, '#ffffff');
-      og.addColorStop(0.38, color);
-      og.addColorStop(0.7, outer);
+      og.addColorStop(0.36, color);
+      og.addColorStop(0.68, outer);
       og.addColorStop(1, `rgba(${glowRgba}, 0)`);
       ctx.fillStyle = og;
       ctx.beginPath();
-      ctx.arc(bx, by, r * 1.65, 0, Math.PI * 2);
+      ctx.arc(bx, by, r * 1.72, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.ellipse(bx + r * 0.14, by, r * 0.62, r * 0.52, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx + r * 0.14, by, r * 0.64, r * 0.52, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Pop mini impact burst ring right as each blast reaches the 20m nosecone
-    if (p > 0.84) {
-      const popT = (p - 0.84) / 0.16;
+    // Pop mini impact burst ring + golden cross-flare right as each blast reaches the 20m nosecone
+    if (p > 0.82) {
+      const popT = (p - 0.82) / 0.18;
+      const px = Math.min(endX - 8, bx);
       ctx.strokeStyle = popT < 0.5 ? '#ffffff' : color;
-      ctx.lineWidth = (1 - popT) * 3.5 + 1;
+      ctx.lineWidth = (1 - popT) * 3.8 + 1;
       ctx.beginPath();
-      ctx.arc(Math.min(endX - 8, bx), by, r * (0.9 + popT * 1.8), 0, Math.PI * 2);
+      ctx.arc(px, by, r * (0.9 + popT * 2.0), 0, Math.PI * 2);
       ctx.stroke();
+      if (popT < 0.65) {
+        const starR = r * (1.4 + popT * 1.2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.beginPath();
+        ctx.ellipse(px, by, starR, 2.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, by, 2.2, starR, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -277,54 +328,87 @@ function drawFireballVolley(
   time: number,
   fadeScale: number
 ): void {
-  const count = 8;
+  // Warm blazing heat corridor across exact [startX, endX]
+  const heatGrad = ctx.createLinearGradient(startX, centerY, endX, centerY);
+  heatGrad.addColorStop(0, 'rgba(249, 115, 22, 0.24)');
+  heatGrad.addColorStop(0.7, 'rgba(239, 68, 68, 0.16)');
+  heatGrad.addColorStop(1, 'rgba(239, 68, 68, 0)');
+  ctx.fillStyle = heatGrad;
+  ctx.fillRect(startX, centerY - halfH * 0.82, Math.max(12, endX - startX), halfH * 1.64);
+
+  const count = 9;
   for (let i = 0; i < count; i++) {
-    const p = (time * 4.4 + i / count) % 1;
-    const r = (18 + (i % 2) * 5) * fadeScale;
+    const p = (time * 4.6 + i / count) % 1;
+    const r = (18 + (i % 2) * 5.5) * fadeScale;
     const bx = startX + r + p * Math.max(8, len - r * 2);
     const bounce = Math.abs(Math.sin(p * Math.PI * 3.5 + i * 0.9));
     const laneShift = (i % 2 === 0 ? 1 : -1) * halfH * 0.25;
     const by = centerY + halfH * 0.45 - bounce * halfH * 0.9 + laneShift * 0.4;
 
-    // Fiery trail
-    const tail = Math.min(bx - startX, 58 * fadeScale);
-    const tg = ctx.createLinearGradient(bx - tail, by, bx, by);
-    tg.addColorStop(0, 'rgba(239, 68, 68, 0)');
-    tg.addColorStop(0.5, 'rgba(249, 115, 22, 0.65)');
-    tg.addColorStop(1, '#fef08a');
-    ctx.fillStyle = tg;
-    ctx.beginPath();
-    ctx.arc(bx - tail * 0.4, by + 3, r * 0.65, 0, Math.PI * 2);
-    ctx.fill();
+    // Fiery ground-bounce shock ring whenever a fireball kisses the bottom trough!
+    if (bounce < 0.2) {
+      const bAlpha = (1 - bounce / 0.2) * 0.85;
+      ctx.strokeStyle = `rgba(254, 240, 138, ${bAlpha.toFixed(2)})`;
+      ctx.lineWidth = 2.6 * fadeScale;
+      ctx.beginPath();
+      ctx.ellipse(bx, by + r * 0.72, r * (1.25 - bounce * 2), r * 0.34, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
-    // Spinning pixel-styled fireball
+    // Fiery comet tail + rising hot ember sparks
+    const tail = Math.min(bx - startX, 74 * fadeScale);
+    if (tail > 4) {
+      const tg = ctx.createLinearGradient(bx - tail, by, bx, by);
+      tg.addColorStop(0, 'rgba(239, 68, 68, 0)');
+      tg.addColorStop(0.55, 'rgba(249, 115, 22, 0.72)');
+      tg.addColorStop(1, '#fef08a');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.moveTo(bx - tail, by + 2);
+      ctx.lineTo(bx, by - r * 0.72);
+      ctx.lineTo(bx, by + r * 0.72);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Floating incandescent embers behind each fireball
+    for (let e = 0; e < 2; e++) {
+      const ex = bx - (14 + e * 20) * fadeScale;
+      const ey = by - 4 - Math.abs(Math.sin(time * 24 + i * 3 + e)) * 16 * fadeScale;
+      ctx.fillStyle = e === 0 ? '#fef08a' : '#fb923c';
+      ctx.beginPath();
+      ctx.arc(ex, ey, (2.6 - e * 0.7) * fadeScale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Spinning pixel-styled fireball with blazing 6-petal solar corona
     ctx.save();
     ctx.translate(bx, by);
-    ctx.rotate(time * 18 + i);
-    const fg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.45);
+    ctx.rotate(time * 19 + i);
+    const fg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.6);
     fg.addColorStop(0, '#ffffff');
-    fg.addColorStop(0.35, '#fef08a');
-    fg.addColorStop(0.68, '#f97316');
+    fg.addColorStop(0.32, '#fef08a');
+    fg.addColorStop(0.65, '#f97316');
     fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
     ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2);
     ctx.fill();
 
     // Flame petals
     ctx.fillStyle = '#ef4444';
-    for (let k = 0; k < 4; k++) {
-      ctx.rotate(Math.PI / 2);
+    for (let k = 0; k < 6; k++) {
+      ctx.rotate(Math.PI / 3);
       ctx.beginPath();
-      ctx.moveTo(r * 0.4, -r * 0.35);
-      ctx.lineTo(r * 1.15, 0);
-      ctx.lineTo(r * 0.4, r * 0.35);
+      ctx.moveTo(r * 0.38, -r * 0.3);
+      ctx.lineTo(r * 1.24, 0);
+      ctx.lineTo(r * 0.38, r * 0.3);
       ctx.closePath();
       ctx.fill();
     }
     ctx.fillStyle = '#fef9c3';
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.58, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -448,38 +532,74 @@ function drawLuffyRubberPunch(
     ctx.fill();
   }
 
-  // Concentric white Mach sonic-boom rings sliding backward along the stretched arm
-  for (let r = 0; r < 3; r++) {
-    const rp = (time * 6.5 + r / 3) % 1;
-    const rx = fistCX - fistR * 0.55 - rp * Math.max(12, armLen * 0.62);
-    const ry = fistR * (0.85 + rp * 0.42);
-    ctx.strokeStyle = r === 0 ? '#ffffff' : 'rgba(255, 228, 230, 0.85)';
-    ctx.lineWidth = (1 - rp * 0.5) * 3.2;
+  // Concentric white Mach sonic-boom rings + Red Hawk flame licks sliding backward along the stretched arm
+  for (let r = 0; r < 4; r++) {
+    const rp = (time * 7.2 + r / 4) % 1;
+    const rx = fistCX - fistR * 0.48 - rp * Math.max(12, armLen * 0.68);
+    const ry = fistR * (0.88 + rp * 0.46);
+    ctx.strokeStyle = r % 2 === 0 ? '#ffffff' : 'rgba(251, 113, 133, 0.88)';
+    ctx.lineWidth = (1 - rp * 0.5) * 3.4;
     ctx.beginPath();
-    ctx.ellipse(rx, armY, 8 + rp * 6, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(rx, armY, 9 + rp * 7, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
+  // Gear 2 Red Hawk fiery friction flames streaming off the fist wrist
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let f = 0; f < 6; f++) {
+    const fp = (time * 9 + f / 6) % 1;
+    const fx = fistCX - fistR * 0.25 - fp * fistR * 2.2;
+    const fy = armY + ((f % 2 === 0 ? -1 : 1) * (0.45 + (f % 3) * 0.22) + Math.sin(time * 32 + f) * 0.14) * fistR;
+    const fr = (10 + (1 - fp) * 12) * fadeScale;
+    const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, fr);
+    fg.addColorStop(0, '#fef08a');
+    fg.addColorStop(0.5, 'rgba(249, 115, 22, 0.78)');
+    fg.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
   // Ghost Jet Pistol afterimage fist slightly behind main fist
   ctx.save();
-  ctx.globalAlpha *= 0.28;
-  drawCartoonFist(ctx, fistCX - 28 * fadeScale, armY, fistR * 0.94, false, false, 0);
+  ctx.globalAlpha *= 0.3;
+  drawCartoonFist(ctx, fistCX - 30 * fadeScale, armY, fistR * 0.94, false, false, 0);
   ctx.restore();
 
   // Main oversized sculpted cartoon Luffy rubber fist!
   drawCartoonFist(ctx, fistCX, armY, fistR, false, true, 0);
 
-  // Blazing white-pink Mach impact crescent right across the front knuckles
+  // Blazing white-pink Mach impact crescent + manga radial impact rays right across the front knuckles
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4.5 * fadeScale;
+  ctx.lineWidth = 4.8 * fadeScale;
   ctx.beginPath();
-  ctx.arc(fistCX + fistR * 0.14, armY, fistR * 1.06, -Math.PI * 0.42, Math.PI * 0.42);
+  ctx.arc(fistCX + fistR * 0.14, armY, fistR * 1.06, -Math.PI * 0.44, Math.PI * 0.44);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
-  ctx.lineWidth = 2.6 * fadeScale;
+  ctx.strokeStyle = 'rgba(244, 63, 94, 0.9)';
+  ctx.lineWidth = 2.8 * fadeScale;
   ctx.beginPath();
-  ctx.arc(fistCX + fistR * 0.24, armY, fistR * 1.18, -Math.PI * 0.36, Math.PI * 0.36);
+  ctx.arc(fistCX + fistR * 0.26, armY, fistR * 1.2, -Math.PI * 0.38, Math.PI * 0.38);
   ctx.stroke();
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.lineWidth = 2.2 * fadeScale;
+  for (let k = -2; k <= 2; k++) {
+    const a = k * 0.26 + Math.sin(time * 40 + k) * 0.05;
+    const sx = fistCX + Math.cos(a) * fistR * 1.05;
+    const sy = armY + Math.sin(a) * fistR * 1.05;
+    const ex = fistCX + Math.cos(a) * fistR * 1.52;
+    const ey = armY + Math.sin(a) * fistR * 1.52;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /**
@@ -668,27 +788,63 @@ function drawBrawlerPunchFlurry(
   time: number,
   fadeScale: number
 ): void {
-  const count = 6;
-  const lanes = [-0.48, 0.44, -0.12, 0.52, -0.36, 0.16];
-  for (let i = 0; i < count; i++) {
-    const p = (time * 6.8 + i / count) % 1;
-    const r = (22 + (i % 2) * 5) * fadeScale;
-    const px = startX + r + p * Math.max(12, len - r * 2);
-    const py = centerY + lanes[i] * halfH * 0.8;
+  // Fiery arcade fighting-game rush aura corridor
+  const rushGrad = ctx.createLinearGradient(startX, centerY, endX, centerY);
+  rushGrad.addColorStop(0, 'rgba(239, 68, 68, 0.22)');
+  rushGrad.addColorStop(0.65, 'rgba(250, 204, 21, 0.2)');
+  rushGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  ctx.fillStyle = rushGrad;
+  ctx.fillRect(startX, centerY - halfH * 0.9, Math.max(12, endX - startX), halfH * 1.8);
 
-    // Fiery punch shock-streak
-    const tail = Math.min(px - startX, 90 * fadeScale);
+  const count = 8;
+  const lanes = [-0.54, 0.46, -0.14, 0.56, -0.38, 0.18, -0.24, 0.34];
+  for (let i = 0; i < count; i++) {
+    const p = (time * 7.4 + i / count) % 1;
+    const r = (22 + (i % 2) * 5.5) * fadeScale;
+    const px = startX + r + p * Math.max(12, len - r * 2);
+    const py = centerY + lanes[i] * halfH * 0.82;
+
+    // Fiery tapered punch shock-streak
+    const tail = Math.min(px - startX, 108 * fadeScale);
     const tg = ctx.createLinearGradient(px - tail, py, px, py);
     tg.addColorStop(0, 'rgba(239, 68, 68, 0)');
-    tg.addColorStop(0.6, 'rgba(250, 204, 21, 0.55)');
+    tg.addColorStop(0.55, 'rgba(250, 204, 21, 0.68)');
     tg.addColorStop(1, '#ffffff');
     ctx.fillStyle = tg;
-    ctx.fillRect(px - tail, py - r * 0.4, tail, r * 0.8);
+    ctx.beginPath();
+    ctx.moveTo(px - tail, py);
+    ctx.lineTo(px, py - r * 0.52);
+    ctx.lineTo(px, py + r * 0.52);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.save();
-    ctx.globalAlpha *= 0.45 + p * 0.55;
+    ctx.globalAlpha *= 0.5 + p * 0.5;
     drawCartoonFist(ctx, px, py, r, false, false, 0, true);
     ctx.restore();
+
+    // Jagged arcade comic starburst impact flash right as punches connect!
+    if (p > 0.76) {
+      const pop = (p - 0.76) / 0.24;
+      const sr = r * (0.95 + pop * 1.35);
+      ctx.save();
+      ctx.translate(Math.min(endX - 8, px + r * 0.65), py);
+      ctx.rotate(i * 0.9 + time * 10);
+      ctx.fillStyle = pop < 0.5 ? '#fef08a' : '#fb923c';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = (k * Math.PI) / 5;
+        const rad = k % 2 === 0 ? sr : sr * 0.38;
+        if (k === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 }
 
@@ -734,49 +890,78 @@ function drawRasenganStream(
     ctx.stroke();
   }
 
-  // Elliptical chakra air-shear rings peeling back
-  for (let r = 0; r < 4; r++) {
-    const rp = (time * 6 + r / 4) % 1;
-    const rx = midArcX - rp * Math.max(12, len * 0.72);
-    const ry = halfH * (0.94 - rp * 0.32);
-    ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - rp) * 0.75})`;
-    ctx.lineWidth = 2.6;
+  // Elliptical chakra air-shear rings + swirling wind sparks peeling back
+  for (let r = 0; r < 5; r++) {
+    const rp = (time * 6.6 + r / 5) % 1;
+    const rx = midArcX - rp * Math.max(12, len * 0.76);
+    const ry = halfH * (0.98 - rp * 0.34);
+    ctx.strokeStyle = `rgba(224, 242, 254, ${((1 - rp) * 0.85).toFixed(2)})`;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.ellipse(rx, centerY, 9, Math.max(8, ry), 0, 0, Math.PI * 2);
+    ctx.ellipse(rx, centerY, 10, Math.max(8, ry), 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
+  for (let w = 0; w < 10; w++) {
+    const wp = (time * 8 + w / 10) % 1;
+    const wx = midArcX - wp * Math.max(16, len * 0.82);
+    const wy = centerY + Math.sin(wp * 14 + w * 2.1 - time * 18) * halfH * 0.92;
+    ctx.fillStyle = w % 2 === 0 ? '#ffffff' : '#7dd3fc';
+    ctx.beginPath();
+    ctx.arc(wx, wy, (2.2 + (w % 3) * 1.1) * fadeScale, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   // Main furiously spinning Rasengan sphere right at the nosecone (midArcX)
-  const orbR = Math.max(20, halfH * 0.96);
+  const orbR = Math.max(20, halfH * 0.98);
   ctx.save();
   ctx.translate(midArcX, centerY);
 
-  const og = ctx.createRadialGradient(0, 0, orbR * 0.08, 0, 0, orbR * 1.28);
+  const og = ctx.createRadialGradient(0, 0, orbR * 0.08, 0, 0, orbR * 1.38);
   og.addColorStop(0, '#ffffff');
   og.addColorStop(0.32, '#e0f2fe');
-  og.addColorStop(0.62, '#38bdf8');
-  og.addColorStop(0.84, 'rgba(2, 132, 199, 0.85)');
+  og.addColorStop(0.6, '#38bdf8');
+  og.addColorStop(0.84, 'rgba(2, 132, 199, 0.88)');
   og.addColorStop(1, 'rgba(2, 132, 199, 0)');
   ctx.fillStyle = og;
   ctx.beginPath();
-  ctx.arc(0, 0, orbR * 1.28, 0, Math.PI * 2);
+  ctx.arc(0, 0, orbR * 1.38, 0, Math.PI * 2);
   ctx.fill();
 
   // Iconic crisscrossing elliptical spinning chakra filaments inside the Rasengan!
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 6; k++) {
     ctx.save();
-    ctx.rotate(time * (k % 2 === 0 ? 18 : -15) + (k * Math.PI) / 5);
+    ctx.rotate(time * (k % 2 === 0 ? 19 : -16) + (k * Math.PI) / 6);
     ctx.strokeStyle = k % 2 === 0 ? '#ffffff' : '#bae6fd';
-    ctx.lineWidth = 2.6 * fadeScale;
+    ctx.lineWidth = 2.8 * fadeScale;
     ctx.beginPath();
-    ctx.ellipse(0, 0, orbR * 0.86, orbR * (0.28 + (k % 3) * 0.14), 0, 0, Math.PI * 1.45);
+    ctx.ellipse(0, 0, orbR * 0.88, orbR * (0.26 + (k % 3) * 0.14), 0, 0, Math.PI * 1.48);
     ctx.stroke();
     ctx.restore();
   }
 
+  // Shearing wind-blade crescents spinning off the Rasengan surface
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let c = 0; c < 3; c++) {
+    const ca = time * 16 + (c * Math.PI * 2) / 3;
+    ctx.strokeStyle = c === 0 ? '#ffffff' : '#7dd3fc';
+    ctx.lineWidth = 3.4 * fadeScale;
+    ctx.beginPath();
+    ctx.arc(0, 0, orbR * 1.08, ca, ca + 0.95);
+    ctx.stroke();
+  }
+  // 4-point condensed chakra vortex core gleam
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, orbR * 0.56, orbR * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, orbR * 0.14, orbR * 0.56, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   // Crisp glowing outer chakra shell
   ctx.strokeStyle = '#e0f2fe';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.arc(0, 0, orbR * 0.92, 0, Math.PI * 2);
   ctx.stroke();
@@ -864,17 +1049,74 @@ function drawCrescentSlash(
     drawSingleCrescent(gx, halfH * (0.94 - g * 0.07), halfH * 0.42, 0.28 + (3 - g) * 0.14);
   }
   // Primary towering razor crescent right at endX!
-  drawSingleCrescent(endX - halfH * 0.14, halfH * 1.02, halfH * 0.56, 1);
+  drawSingleCrescent(endX - halfH * 0.14, halfH * 1.04, halfH * 0.58, 1);
+
+  // Signature character accents: Ichigo Bankai crimson-black reiatsu lightning & X-slash vs Gold Knight solar rays & holy motes!
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  if (isBankaiBlack) {
+    // Crackling black-crimson Bankai Getsuga lightning arcs trailing the blade
+    for (let b = 0; b < 3; b++) {
+      const sy = centerY + (b - 1) * halfH * 0.62;
+      drawHakiLightning(
+        ctx,
+        endX - halfH * 0.18,
+        sy,
+        Math.max(startX + 12, endX - len * 0.65),
+        sy + Math.sin(time * 26 + b * 2.4) * 26,
+        time * 1.4 + b * 3,
+        6
+      );
+    }
+    // Crisp crimson-white diagonal X-cut glint across the leading crescent
+    const cx = endX - halfH * 0.28;
+    const xr = halfH * 0.68;
+    ctx.strokeStyle = 'rgba(255, 228, 230, 0.85)';
+    ctx.lineWidth = 3 * fadeScale;
+    ctx.beginPath();
+    ctx.moveTo(cx - xr * 0.55, centerY - xr * 0.62);
+    ctx.lineTo(cx + xr * 0.55, centerY + xr * 0.62);
+    ctx.moveTo(cx - xr * 0.55, centerY + xr * 0.62);
+    ctx.lineTo(cx + xr * 0.55, centerY - xr * 0.62);
+    ctx.stroke();
+  } else {
+    // Hiệp Sĩ Hoàng Kim: radiant golden Excalibur solar flare rays + holy diamond sparkles!
+    const sx = endX - halfH * 0.22;
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+    ctx.lineWidth = 2.4 * fadeScale;
+    for (let r = -2; r <= 2; r++) {
+      const a = r * 0.24;
+      ctx.beginPath();
+      ctx.moveTo(sx, centerY + r * halfH * 0.24);
+      ctx.lineTo(sx + Math.cos(a) * halfH * 0.82, centerY + r * halfH * 0.24 + Math.sin(a) * halfH * 0.82);
+      ctx.stroke();
+    }
+    for (let m = 0; m < 8; m++) {
+      const mp = (time * 7 + m / 8) % 1;
+      const mx = startX + 16 + mp * Math.max(16, len - 36);
+      const my = centerY + Math.sin(m * 7.3 + time * 10) * halfH * 0.88;
+      const mr = (4.5 + (m % 3) * 2) * fadeScale;
+      ctx.fillStyle = m % 2 === 0 ? '#ffffff' : '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(mx, my - mr);
+      ctx.lineTo(mx + mr * 0.5, my);
+      ctx.lineTo(mx, my + mr);
+      ctx.lineTo(mx - mr * 0.5, my);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.restore();
 
   // Crackling reiatsu / solar sparks streaming behind the blade
   ctx.strokeStyle = isBankaiBlack ? '#fb7185' : '#fef9c3';
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 6; i++) {
-    const sy = centerY + ((i - 2.5) / 2.5) * halfH * 0.85;
-    const sx = startX + ((time * 12 + i * 0.23) % 1) * Math.max(12, len - 48);
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < 8; i++) {
+    const sy = centerY + ((i - 3.5) / 3.5) * halfH * 0.88;
+    const sx = startX + ((time * 13 + i * 0.19) % 1) * Math.max(12, len - 48);
     ctx.beginPath();
     ctx.moveTo(sx, sy);
-    ctx.lineTo(Math.min(endX - 10, sx + 54), sy + Math.sin(time * 30 + i) * 6);
+    ctx.lineTo(Math.min(endX - 10, sx + 58), sy + Math.sin(time * 30 + i) * 6);
     ctx.stroke();
   }
 }
@@ -908,12 +1150,19 @@ function drawSpinningPickaxeWave(
     ctx.translate(px, centerY);
     ctx.globalAlpha *= e === 0 ? 1 : 0.4 - e * 0.1;
 
-    // Spin blur ring
-    ctx.strokeStyle = e === 0 ? '#a5f3fc' : '#22d3ee';
-    ctx.lineWidth = (e === 0 ? 6 : 3) * fadeScale;
+    // Double counter-rotating cyan sonic spin-blur rings
+    ctx.strokeStyle = e === 0 ? '#ecfeff' : '#22d3ee';
+    ctx.lineWidth = (e === 0 ? 6.5 : 3.2) * fadeScale;
     ctx.beginPath();
-    ctx.arc(0, 0, pr * 0.88, time * 20, time * 20 + Math.PI * 1.45);
+    ctx.arc(0, 0, pr * 0.92, time * 22, time * 22 + Math.PI * 1.5);
     ctx.stroke();
+    if (e === 0) {
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.72)';
+      ctx.lineWidth = 3.5 * fadeScale;
+      ctx.beginPath();
+      ctx.arc(0, 0, pr * 1.08, -time * 18, -time * 18 + Math.PI * 1.25);
+      ctx.stroke();
+    }
 
     ctx.rotate(time * 22 - e * 1.1);
     const u = Math.max(4, pr * 0.16);
@@ -933,6 +1182,29 @@ function drawSpinningPickaxeWave(
     ctx.fillRect(-u * 1.2, -u * 3.0, u * 2.4, u * 0.45);
     ctx.restore();
   }
+
+  // Glittering pixel diamond shards & 4-point crystal glints bursting along the mining corridor!
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let d = 0; d < 10; d++) {
+    const dp = (time * 6.2 + d / 10) % 1;
+    const dx = startX + 14 + dp * Math.max(16, len - 24);
+    const dy = centerY + Math.sin(d * 5.7 + time * 11) * halfH * 0.85;
+    const ds = (4.5 + (d % 3) * 2.5) * fadeScale;
+    ctx.save();
+    ctx.translate(dx, dy);
+    ctx.rotate(time * 9 + d);
+    ctx.fillStyle = d % 2 === 0 ? '#ffffff' : '#67e8f9';
+    ctx.beginPath();
+    ctx.moveTo(0, -ds);
+    ctx.lineTo(ds * 0.72, 0);
+    ctx.lineTo(0, ds);
+    ctx.lineTo(-ds * 0.72, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** Rapid stream of spinning neon-violet 4-blade ninja shurikens for Ninja Bóng Đêm! */
@@ -946,33 +1218,54 @@ function drawShurikenVolley(
   time: number,
   fadeScale: number
 ): void {
-  const count = 10;
-  const lanes = [-0.58, 0.48, -0.18, 0.56, -0.44, 0.14, -0.62, 0.34, 0.0, -0.3];
+  // Deep shadow-violet ninja phantom corridor
+  const laneGrad = ctx.createLinearGradient(startX, centerY, endX, centerY);
+  laneGrad.addColorStop(0, 'rgba(88, 28, 135, 0.28)');
+  laneGrad.addColorStop(0.65, 'rgba(168, 85, 247, 0.2)');
+  laneGrad.addColorStop(1, 'rgba(232, 121, 249, 0)');
+  ctx.fillStyle = laneGrad;
+  ctx.fillRect(startX, centerY - halfH * 0.88, Math.max(12, endX - startX), halfH * 1.76);
+
+  const count = 12;
+  const lanes = [-0.58, 0.48, -0.18, 0.56, -0.44, 0.14, -0.62, 0.34, 0.0, -0.3, 0.42, -0.5];
   for (let i = 0; i < count; i++) {
-    const p = (time * 5.8 + i / count) % 1;
-    const r = (17 + (i % 2) * 5) * fadeScale;
+    const p = (time * 6.2 + i / count) % 1;
+    const r = (17.5 + (i % 2) * 5.5) * fadeScale;
     const sx = startX + r + p * Math.max(12, len - r * 2);
     const sy = centerY + lanes[i] * halfH * 0.85;
 
     // Razor neon purple slice wake
-    const tail = Math.min(sx - startX, 82 * fadeScale);
+    const tail = Math.min(sx - startX, 96 * fadeScale);
     const tg = ctx.createLinearGradient(sx - tail, sy, sx, sy);
     tg.addColorStop(0, 'rgba(168, 85, 247, 0)');
-    tg.addColorStop(0.6, 'rgba(192, 132, 252, 0.62)');
+    tg.addColorStop(0.55, 'rgba(192, 132, 252, 0.68)');
     tg.addColorStop(1, '#f5d0fe');
     ctx.fillStyle = tg;
-    ctx.fillRect(sx - tail, sy - 3, tail, 6);
+    ctx.beginPath();
+    ctx.moveTo(sx - tail, sy);
+    ctx.lineTo(sx, sy - 4.5);
+    ctx.lineTo(sx, sy + 4.5);
+    ctx.closePath();
+    ctx.fill();
 
     ctx.save();
     ctx.translate(sx, sy);
-    ctx.rotate(time * 28 + i * 1.3);
+
+    // Luminous magenta spin-blur halo ring around each shuriken
+    ctx.strokeStyle = 'rgba(232, 121, 249, 0.62)';
+    ctx.lineWidth = 2.2 * fadeScale;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.18, time * 20 + i, time * 20 + i + Math.PI * 1.2);
+    ctx.stroke();
+
+    ctx.rotate(time * 30 + i * 1.3);
     ctx.fillStyle = '#1e1b4b';
     ctx.strokeStyle = '#e879f9';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     for (let k = 0; k < 4; k++) {
       const a = (k * Math.PI) / 2;
-      ctx.lineTo(Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2);
+      ctx.lineTo(Math.cos(a) * r * 1.24, Math.sin(a) * r * 1.24);
       ctx.lineTo(Math.cos(a + 0.52) * r * 0.38, Math.sin(a + 0.52) * r * 0.38);
     }
     ctx.closePath();
@@ -980,9 +1273,23 @@ function drawShurikenVolley(
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    // Crisp diagonal kunoichi X-slash glint when shurikens slice across the nosecone
+    if (p > 0.8) {
+      const sp = (p - 0.8) / 0.2;
+      const slashR = r * (0.9 + sp * 1.1);
+      ctx.strokeStyle = `rgba(245, 208, 254, ${(1 - sp * 0.7).toFixed(2)})`;
+      ctx.lineWidth = 2.4 * fadeScale;
+      ctx.beginPath();
+      ctx.moveTo(sx - slashR, sy - slashR * 0.75);
+      ctx.lineTo(sx + slashR, sy + slashR * 0.75);
+      ctx.moveTo(sx - slashR, sy + slashR * 0.75);
+      ctx.lineTo(sx + slashR, sy - slashR * 0.75);
+      ctx.stroke();
+    }
   }
 }
 
@@ -1066,13 +1373,45 @@ function drawGojoRedReversal(
     ctx.stroke();
   }
 
+  // Crackling scarlet cursed-energy arcs leaping from fingertip origin into the Hách core
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let b = 0; b < 2; b++) {
+    const sign = b === 0 ? -1 : 1;
+    ctx.strokeStyle = b === 0 ? '#ffe4e6' : '#ff2e63';
+    ctx.lineWidth = 2.2 * fadeScale;
+    ctx.beginPath();
+    const steps = 12;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const bx = startX + (midArcX - startX) * t;
+      const baseY = originY + (centerY - originY) * t;
+      const jit = Math.sin(i * 18.3 + Math.floor(time * 32) * 8.1 + b * 4.5) * halfH * 0.35 * Math.sin(t * Math.PI);
+      const by = baseY + sign * halfH * 0.36 * Math.sin(t * Math.PI) + jit;
+      if (i === 0) ctx.moveTo(bx, by);
+      else ctx.lineTo(bx, by);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
   // Blazing Crimson-Red Reversal (Hách · 赫) core sphere at midArcX
   const r = Math.max(22, halfH * 0.98);
   ctx.save();
   ctx.translate(midArcX, centerY);
 
+  // Distorted concentric Limitless gravity-lens repulsion rings rippling outward!
+  for (let g = 0; g < 2; g++) {
+    const gp = (time * 4.8 + g * 0.5) % 1;
+    ctx.strokeStyle = `rgba(255, 46, 99, ${((1 - gp) * 0.72).toFixed(2)})`;
+    ctx.lineWidth = (3.4 - gp * 2) * fadeScale;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (1.02 + gp * 0.58), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   // Intense outer crimson halo
-  const og = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.48);
+  const og = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.56);
   og.addColorStop(0, '#ffffff');
   og.addColorStop(0.24, '#fecdd3');
   og.addColorStop(0.5, '#ff2e63');
@@ -1080,7 +1419,7 @@ function drawGojoRedReversal(
   og.addColorStop(1, 'rgba(127, 29, 29, 0)');
   ctx.fillStyle = og;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.48, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 1.56, 0, Math.PI * 2);
   ctx.fill();
 
   // Condensed blood-ruby core outline ring
@@ -1092,9 +1431,9 @@ function drawGojoRedReversal(
 
   // Sharp radial repulsion flare arcs bursting outward around the Hách orb
   for (let a = 0; a < 6; a++) {
-    const ang = time * 13 + (a * Math.PI) / 3;
+    const ang = time * 14 + (a * Math.PI) / 3;
     ctx.strokeStyle = a % 2 === 0 ? '#ffe4e6' : '#fb7185';
-    ctx.lineWidth = 2.6 * fadeScale;
+    ctx.lineWidth = 2.8 * fadeScale;
     ctx.beginPath();
     ctx.arc(0, 0, r * (0.86 + (a % 2) * 0.16), ang, ang + 0.68);
     ctx.stroke();
@@ -1102,16 +1441,16 @@ function drawGojoRedReversal(
 
   // Forward scarlet impact crescent on the leading edge
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3.5 * fadeScale;
+  ctx.lineWidth = 3.8 * fadeScale;
   ctx.beginPath();
-  ctx.arc(r * 0.12, 0, r * 0.96, -Math.PI * 0.38, Math.PI * 0.38);
+  ctx.arc(r * 0.12, 0, r * 0.96, -Math.PI * 0.4, Math.PI * 0.4);
   ctx.stroke();
 
-  // Crisp 4-point rose-white star glint inside the glowing red orb
+  // Crisp 4-point rose-white anamorphic flare cross inside the glowing red orb
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.ellipse(0, 0, r * 0.5, r * 0.15, 0, 0, Math.PI * 2);
-  ctx.ellipse(0, 0, r * 0.15, r * 0.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 0.85, r * 0.13, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 0.13, r * 0.85, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -1150,18 +1489,57 @@ function drawPrismRainbowBeam(
   ctx.closePath();
   ctx.fill();
 
-  // Sharp prismatic diamond chevrons racing down the beam
+  // Sharp prismatic diamond chevrons & rotating crystal lens rings racing down the beam
   for (let i = 0; i < 6; i++) {
     const p = (time * 6.4 + i / 6) % 1;
     const dx = startX + 20 + p * Math.max(12, len - halfH * 0.8);
     ctx.strokeStyle = i % 2 === 0 ? '#ffffff' : '#fef08a';
-    ctx.lineWidth = 3 * fadeScale;
+    ctx.lineWidth = 3.2 * fadeScale;
     ctx.beginPath();
-    ctx.moveTo(dx - 18, centerY - halfH * 0.85);
-    ctx.lineTo(dx + 14, centerY);
-    ctx.lineTo(dx - 18, centerY + halfH * 0.85);
+    ctx.moveTo(dx - 18, centerY - halfH * 0.88);
+    ctx.lineTo(dx + 16, centerY);
+    ctx.lineTo(dx - 18, centerY + halfH * 0.88);
     ctx.stroke();
+
+    if (i % 2 === 0) {
+      ctx.strokeStyle = i === 0 ? 'rgba(0, 240, 255, 0.85)' : 'rgba(244, 114, 182, 0.85)';
+      ctx.lineWidth = 2.4 * fadeScale;
+      ctx.beginPath();
+      ctx.ellipse(dx, centerY, 10, halfH * 1.12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
+
+  // Shimmering multicolored 4-point prismatic starlight sparkles racing down the spectrum beam
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const prismColors = ['#ffffff', '#00f0ff', '#fde047', '#f472b6', '#c084fc'];
+  for (let s = 0; s < 12; s++) {
+    const sp = (time * 5.6 + s / 12) % 1;
+    const sx = startX + 16 + sp * Math.max(16, len - 28);
+    const sy = centerY + Math.sin(s * 6.1 + time * 12) * halfH * 1.18;
+    const sr = (4.5 + (s % 3) * 2.2) * fadeScale;
+    ctx.fillStyle = prismColors[s % prismColors.length];
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - sr);
+    ctx.lineTo(sx + sr * 0.36, sy - sr * 0.36);
+    ctx.lineTo(sx + sr, sy);
+    ctx.lineTo(sx + sr * 0.36, sy + sr * 0.36);
+    ctx.lineTo(sx, sy + sr);
+    ctx.lineTo(sx - sr * 0.36, sy + sr * 0.36);
+    ctx.lineTo(sx - sr, sy);
+    ctx.lineTo(sx - sr * 0.36, sy - sr * 0.36);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Prismatic diamond flare at nosecone tip
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(midArcX + halfH * 0.15, centerY, halfH * 1.1, halfH * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(midArcX + halfH * 0.15, centerY, halfH * 0.14, halfH * 1.25, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   // Royal golden starburst origin
   ctx.save();
@@ -1172,7 +1550,7 @@ function drawPrismRainbowBeam(
     ctx.rotate(Math.PI / 4);
     ctx.beginPath();
     ctx.moveTo(0, -6 * fadeScale);
-    ctx.lineTo(halfH * 1.15, 0);
+    ctx.lineTo(halfH * 1.22, 0);
     ctx.lineTo(0, 6 * fadeScale);
     ctx.closePath();
     ctx.fill();
@@ -1541,56 +1919,94 @@ function drawColossalMegaBeam(
     ctx.stroke();
   }
 
-  // 6) Giant uniform elliptical compression shock-rings racing straight toward the nosecone
+  // 6) Giant uniform elliptical compression shock-rings + forward-swept plasma shock-cones racing toward nosecone
   for (let k = 0; k < 6; k++) {
     const rp = (time * 5.2 + k / 6) % 1;
     const rx = startX + rp * shaftLen;
-    const rad = r * 1.04;
+    const rad = r * 1.06;
     ctx.strokeStyle = k % 2 === 0 ? '#ffffff' : coreTint;
-    ctx.lineWidth = Math.max(2, (5.5 - rp * 2) * fadeScale);
+    ctx.lineWidth = Math.max(2, (5.8 - rp * 2) * fadeScale);
     ctx.beginPath();
     ctx.ellipse(rx, beamY, 16 + rad * 0.12, rad, 0, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Forward-angled Mach energy chevron cones pulsing down the mega-beam
+    if (k % 2 === 0) {
+      ctx.strokeStyle = isPrism ? 'rgba(254, 240, 138, 0.72)' : `${coreTint}bb`;
+      ctx.lineWidth = Math.max(2, 3.6 * fadeScale);
+      ctx.beginPath();
+      ctx.moveTo(rx - rad * 0.32, beamY - rad * 1.12);
+      ctx.lineTo(rx + rad * 0.22, beamY);
+      ctx.lineTo(rx - rad * 0.32, beamY + rad * 1.12);
+      ctx.stroke();
+    }
   }
+
+  // Shearing incandescent plasma sparks flying off the colossal mega-beam jacket
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let m = 0; m < 14; m++) {
+    const mp = (time * 4.8 + m / 14) % 1;
+    const mx = startX + mp * shaftLen;
+    const side = m % 2 === 0 ? -1 : 1;
+    const my = beamY + side * (r * (0.98 + (m % 3) * 0.14) + Math.sin(time * 18 + m) * 14);
+    const mr = (3.5 + (m % 3) * 2.2) * fadeScale;
+    ctx.fillStyle = m % 3 === 0 ? '#ffffff' : isPrism ? '#00f0ff' : coreTint;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   // 7) Violent jagged lightning arcs whipping parallel along top & bottom edges
   for (let b = 0; b < 4; b++) {
     const sign = b % 2 === 0 ? -1 : 1;
     ctx.strokeStyle = b < 2 ? '#ffffff' : color;
-    ctx.lineWidth = b < 2 ? 3.2 : 2.2;
+    ctx.lineWidth = b < 2 ? 3.5 : 2.4;
     ctx.beginPath();
     const steps = 18;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const bx = startX + shaftLen * t;
-      const jit = Math.sin(i * 17.1 + Math.floor(time * 30) * 9.3 + b * 6.2) * 19 * fadeScale;
-      const by = beamY + sign * r * 0.95 + jit;
+      const jit = Math.sin(i * 17.1 + Math.floor(time * 30) * 9.3 + b * 6.2) * 22 * fadeScale;
+      const by = beamY + sign * r * 0.96 + jit;
       if (i === 0) ctx.moveTo(bx, by);
       else ctx.lineTo(bx, by);
     }
     ctx.stroke();
   }
 
-  // 8) Blazing Kamehameha origin sphere + front nosecone flare
-  const muzG = ctx.createRadialGradient(startX, beamY, r * 0.1, startX, beamY, r * 1.28);
+  // 8) Blazing origin sphere + anamorphic flare crosses at both origin & front nosecone!
+  const muzG = ctx.createRadialGradient(startX, beamY, r * 0.1, startX, beamY, r * 1.35);
   muzG.addColorStop(0, '#ffffff');
-  muzG.addColorStop(0.45, coreTint);
-  muzG.addColorStop(0.76, `${color}99`);
+  muzG.addColorStop(0.42, coreTint);
+  muzG.addColorStop(0.74, `${color}aa`);
   muzG.addColorStop(1, `${outer}00`);
   ctx.fillStyle = muzG;
   ctx.beginPath();
-  ctx.arc(startX, beamY, r * 1.28, 0, Math.PI * 2);
+  ctx.arc(startX, beamY, r * 1.35, 0, Math.PI * 2);
   ctx.fill();
 
-  const tipG = ctx.createRadialGradient(orbX + r * 0.18, beamY, r * 0.08, orbX, beamY, r * 1.32);
+  const tipG = ctx.createRadialGradient(orbX + r * 0.18, beamY, r * 0.08, orbX, beamY, r * 1.4);
   tipG.addColorStop(0, '#ffffff');
-  tipG.addColorStop(0.45, coreTint);
-  tipG.addColorStop(0.75, `${color}aa`);
+  tipG.addColorStop(0.42, coreTint);
+  tipG.addColorStop(0.75, `${color}b8`);
   tipG.addColorStop(1, `${outer}00`);
   ctx.fillStyle = tipG;
   ctx.beginPath();
-  ctx.arc(orbX, beamY, r * 1.32, 0, Math.PI * 2);
+  ctx.arc(orbX, beamY, r * 1.4, 0, Math.PI * 2);
   ctx.fill();
+
+  // Dazzling anamorphic cross flares at launch origin & nosecone tip
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+  ctx.beginPath();
+  ctx.ellipse(startX, beamY, r * 0.12, r * 1.9, 0, 0, Math.PI * 2);
+  ctx.ellipse(orbX + r * 0.12, beamY, r * 1.55, r * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(orbX + r * 0.12, beamY, r * 0.14, r * 1.65, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 
   ctx.save();
   ctx.translate(startX, beamY);
@@ -1762,34 +2178,70 @@ function drawColossalHakiFist(
   // THE COLOSSAL HAKI FIST (full Hư Thức: Tử size!)
   drawCartoonFist(ctx, fistX, fistY, r * 1.02, !isBoxingGlove, false, 1, isBoxingGlove);
 
-  // Blinding front impact Mach crescent wall wrapping across the colossal knuckles
+  // Blinding front impact Mach crescent wall + anime knuckle impact starburst cross!
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(4, r * 0.055);
+  ctx.lineWidth = Math.max(4.5, r * 0.06);
   ctx.beginPath();
-  ctx.arc(fistX + r * 0.12, fistY, r * 1.08, -Math.PI * 0.44, Math.PI * 0.44);
+  ctx.arc(fistX + r * 0.12, fistY, r * 1.08, -Math.PI * 0.45, Math.PI * 0.45);
   ctx.stroke();
 
   ctx.strokeStyle = isBoxingGlove ? '#facc15' : '#ff1e42';
-  ctx.lineWidth = Math.max(3, r * 0.04);
+  ctx.lineWidth = Math.max(3.4, r * 0.044);
   ctx.beginPath();
-  ctx.arc(fistX + r * 0.24, fistY, r * 1.22, -Math.PI * 0.38, Math.PI * 0.38);
+  ctx.arc(fistX + r * 0.24, fistY, r * 1.24, -Math.PI * 0.4, Math.PI * 0.4);
   ctx.stroke();
 
-  // Iconic One Piece Conqueror's Haki (Haoshoku) BLACK-CORE / CRIMSON-RIMMED lightning bolts!
+  // Dazzling knuckle impact lens-flare cross & radial manga shock lines
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const hitX = fistX + r * 0.96;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.beginPath();
+  ctx.ellipse(hitX, fistY, r * 0.1, r * 1.35, 0, 0, Math.PI * 2);
+  ctx.ellipse(hitX, fistY, r * 0.92, r * 0.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Iconic One Piece Conqueror's Haki (Haoshoku) BLACK-CORE / CRIMSON-RIMMED lightning webs OR Brawler arcade lightning!
   if (!isBoxingGlove) {
-    for (let b = 0; b < 6; b++) {
-      const ang = time * (b % 2 === 0 ? 5 : -4) + (b * Math.PI * 2) / 6;
-      const sx = fistX + Math.cos(ang) * r * 0.78;
-      const sy = fistY + Math.sin(ang) * r * 0.78;
-      const ex = fistX + Math.cos(ang + 0.18) * r * 1.55;
-      const ey = fistY + Math.sin(ang + 0.18) * r * 1.55;
+    for (let b = 0; b < 8; b++) {
+      const ang = time * (b % 2 === 0 ? 5.2 : -4.4) + (b * Math.PI * 2) / 8;
+      const sx = fistX + Math.cos(ang) * r * 0.76;
+      const sy = fistY + Math.sin(ang) * r * 0.76;
+      const ex = fistX + Math.cos(ang + 0.18) * r * 1.65;
+      const ey = fistY + Math.sin(ang + 0.18) * r * 1.65;
       drawHakiLightning(ctx, sx, sy, ex, ey, time + b * 3.1, 6);
     }
     // Ground-slamming Haki bolts
     if (hp.phase === 'beam') {
-      drawHakiLightning(ctx, fistX + r * 0.35, fistY + r * 0.45, fistX + r * 0.6, 2, time * 1.4, 5);
+      drawHakiLightning(ctx, fistX + r * 0.35, fistY + r * 0.45, fistX + r * 0.65, 2, time * 1.4, 5);
       drawHakiLightning(ctx, fistX - r * 0.25, fistY + r * 0.55, fistX - r * 0.45, 2, time * 1.7 + 4, 5);
     }
+  } else {
+    // Võ Sĩ Phố: fiery golden arcade fighting-game impact starbursts & electric sparks!
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let s = 0; s < 5; s++) {
+      const sa = time * 6 + (s * Math.PI * 2) / 5;
+      const sx = fistX + Math.cos(sa) * r * 1.15;
+      const sy = fistY + Math.sin(sa) * r * 1.02;
+      const sr = r * (0.18 + (s % 2) * 0.08);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(time * 9 + s);
+      ctx.fillStyle = s % 2 === 0 ? '#fef08a' : '#fb923c';
+      ctx.beginPath();
+      for (let p = 0; p < 10; p++) {
+        const a = (p * Math.PI) / 5;
+        const rad = p % 2 === 0 ? sr : sr * 0.38;
+        if (p === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   // Massive shock-ring burst on fade
@@ -1856,18 +2308,27 @@ function drawSpiritBomb(
   ctx.globalAlpha = alpha;
   const r = Math.max(24, radius * (hp.phase === 'fade' ? fadeScale : 1));
 
-  if (hp.phase === 'charge') {
-    // Luminous blue-white genki spirit motes streaming in from sky & ground!
-    for (let i = 0; i < 18; i++) {
-      const a = (i * Math.PI * 2) / 18 + Math.sin(i * 3) * 0.2;
-      const p = (chargeT * 1.4 + (i % 5) * 0.2) % 1;
-      const d = (1 - p) * 210 + r * 0.5;
+  if (hp.phase === 'charge' || hp.phase === 'beam') {
+    // Luminous blue-white genki spirit ribbons & motes continuously streaming in from sky & ground!
+    const moteCount = hp.phase === 'charge' ? 22 : 14;
+    for (let i = 0; i < moteCount; i++) {
+      const a = (i * Math.PI * 2) / moteCount + Math.sin(i * 3) * 0.22 + (hp.phase === 'beam' ? time * 0.5 : 0);
+      const p = ((hp.phase === 'charge' ? chargeT * 1.4 : time * 1.6) + (i % 5) * 0.2) % 1;
+      const d = (1 - p) * (hp.phase === 'charge' ? 230 : r * 0.95) + r * 0.65;
       const mx = orbX + Math.cos(a) * d;
       const my = orbY + Math.sin(a) * d;
       ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? '#bae6fd' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(mx, my, 3 + (1 - p) * 4.5, 0, Math.PI * 2);
       ctx.fill();
+      if (i % 3 === 0) {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        ctx.lineTo(orbX + Math.cos(a) * (d * 0.72), orbY + Math.sin(a) * (d * 0.72));
+        ctx.stroke();
+      }
     }
   }
 
@@ -1875,15 +2336,30 @@ function drawSpiritBomb(
   ctx.translate(orbX, orbY);
 
   // Outer radiant azure atmospheric halo
-  const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.52);
-  halo.addColorStop(0, 'rgba(224, 242, 254, 0.92)');
-  halo.addColorStop(0.42, 'rgba(56, 189, 248, 0.68)');
-  halo.addColorStop(0.75, 'rgba(29, 78, 216, 0.34)');
+  const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.6);
+  halo.addColorStop(0, 'rgba(224, 242, 254, 0.94)');
+  halo.addColorStop(0.42, 'rgba(56, 189, 248, 0.72)');
+  halo.addColorStop(0.75, 'rgba(29, 78, 216, 0.36)');
   halo.addColorStop(1, 'rgba(29, 78, 216, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.52, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 1.6, 0, Math.PI * 2);
   ctx.fill();
+
+  // Dual tilted 3D-perspective orbital plasma rings encircling the Spirit Bomb!
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let o = 0; o < 2; o++) {
+    ctx.save();
+    ctx.rotate((o === 0 ? 0.36 : -0.44) + Math.sin(time * 2 + o) * 0.08);
+    ctx.strokeStyle = o === 0 ? 'rgba(255, 255, 255, 0.72)' : 'rgba(56, 189, 248, 0.78)';
+    ctx.lineWidth = Math.max(2.5, r * 0.032);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * (1.28 + o * 0.1), r * 0.34, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 
   // Solid luminous Spirit Bomb sphere
   const body = ctx.createRadialGradient(-r * 0.2, -r * 0.22, r * 0.08, 0, 0, r);
@@ -1990,16 +2466,25 @@ function drawColossalRasenshuriken(
     ctx.arc(0, 0, domeR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Crisscrossing wind-needle vortex rings
-    for (let k = 0; k < 4; k++) {
+    // Crisscrossing wind-needle vortex rings + micro-needle detonation rays
+    for (let k = 0; k < 5; k++) {
       ctx.save();
-      ctx.rotate(time * 8 + (k * Math.PI) / 4);
+      ctx.rotate(time * 8 + (k * Math.PI) / 5);
       ctx.strokeStyle = isShadow ? '#f5d0fe' : '#ffffff';
-      ctx.lineWidth = (1 - fadeT) * 5 + 1.5;
+      ctx.lineWidth = (1 - fadeT) * 5.5 + 1.5;
       ctx.beginPath();
-      ctx.ellipse(0, 0, domeR * 0.94, domeR * 0.34, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, domeR * 0.96, domeR * 0.34, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
+    }
+    ctx.strokeStyle = isShadow ? 'rgba(232, 121, 249, 0.85)' : 'rgba(255, 255, 255, 0.88)';
+    ctx.lineWidth = 2.6;
+    for (let n = 0; n < 12; n++) {
+      const na = (n * Math.PI * 2) / 12 + time * 3;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(na) * domeR * 0.35, Math.sin(na) * domeR * 0.35);
+      ctx.lineTo(Math.cos(na) * domeR * 1.08, Math.sin(na) * domeR * 1.08);
+      ctx.stroke();
     }
     ctx.restore();
     return;
@@ -2008,23 +2493,41 @@ function drawColossalRasenshuriken(
   ctx.globalAlpha = alpha;
 
   // Outer supersonic wind-blur halo
-  const halo = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.38);
-  halo.addColorStop(0, isShadow ? 'rgba(232, 121, 249, 0.6)' : 'rgba(224, 242, 254, 0.72)');
-  halo.addColorStop(0.6, isShadow ? 'rgba(109, 40, 217, 0.34)' : 'rgba(34, 211, 238, 0.38)');
+  const halo = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.46);
+  halo.addColorStop(0, isShadow ? 'rgba(232, 121, 249, 0.65)' : 'rgba(224, 242, 254, 0.78)');
+  halo.addColorStop(0.6, isShadow ? 'rgba(109, 40, 217, 0.38)' : 'rgba(34, 211, 238, 0.42)');
   halo.addColorStop(1, 'rgba(34, 211, 238, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 1.46, 0, Math.PI * 2);
   ctx.fill();
 
-  // High-speed motion-blur slicing ring
-  ctx.strokeStyle = isShadow ? 'rgba(216, 180, 254, 0.55)' : 'rgba(255, 255, 255, 0.65)';
-  ctx.lineWidth = Math.max(4, r * 0.08);
+  // High-speed motion-blur slicing rings + tangential howling razor wind-needles / shadow arcs!
+  ctx.strokeStyle = isShadow ? 'rgba(216, 180, 254, 0.65)' : 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = Math.max(4.5, r * 0.085);
   ctx.setLineDash([r * 0.55, r * 0.25]);
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.06, time * 24, time * 24 + Math.PI * 2);
+  ctx.arc(0, 0, r * 1.08, time * 24, time * 24 + Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
+
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let t = 0; t < 8; t++) {
+    const ta = time * 22 + (t * Math.PI * 2) / 8;
+    const rad = r * (1.14 + (t % 2) * 0.14);
+    const sx = Math.cos(ta) * rad;
+    const sy = Math.sin(ta) * rad;
+    const tx = -Math.sin(ta) * r * 0.42;
+    const ty = Math.cos(ta) * r * 0.42;
+    ctx.strokeStyle = isShadow ? (t % 2 === 0 ? '#f0abfc' : '#a855f7') : (t % 2 === 0 ? '#ffffff' : '#7dd3fc');
+    ctx.lineWidth = Math.max(2, r * 0.028);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + tx, sy + ty);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   // 4 COLOSSAL curved spinning shuriken blades!
   const bladeScale = hp.phase === 'charge' ? 0.35 + chargeT * 0.65 : 1;
@@ -2135,14 +2638,32 @@ function drawColossalMugetsu(
     return;
   }
 
-  // Dark eclipse slash wake trailing from launchX to the towering crescent front!
+  // Towering vertical pitch-black Mugetsu eclipse curtain rising behind the crescent cleave!
   const startX = Math.min(launchX, orbX - 40);
+  const veilGrad = ctx.createLinearGradient(orbX - r * 1.35, orbY, orbX + r * 0.45, orbY);
+  veilGrad.addColorStop(0, 'rgba(5, 2, 8, 0)');
+  veilGrad.addColorStop(0.55, 'rgba(7, 2, 12, 0.72)');
+  veilGrad.addColorStop(0.88, 'rgba(159, 18, 57, 0.52)');
+  veilGrad.addColorStop(1, 'rgba(225, 29, 72, 0)');
+  ctx.fillStyle = veilGrad;
+  ctx.fillRect(orbX - r * 1.35, orbY - r * 2.15, r * 1.8, r * 4.3);
+
+  // Dark eclipse slash wake trailing from launchX to the towering crescent front!
   const wg = ctx.createLinearGradient(startX, orbY, orbX + r, orbY);
   wg.addColorStop(0, 'rgba(5, 2, 8, 0)');
-  wg.addColorStop(0.6, 'rgba(15, 4, 18, 0.58)');
-  wg.addColorStop(1, 'rgba(225, 29, 72, 0.72)');
+  wg.addColorStop(0.6, 'rgba(15, 4, 18, 0.62)');
+  wg.addColorStop(1, 'rgba(225, 29, 72, 0.78)');
   ctx.fillStyle = wg;
-  ctx.fillRect(startX, orbY - r * 1.12, Math.max(10, orbX - startX), r * 2.24);
+  ctx.fillRect(startX, orbY - r * 1.15, Math.max(10, orbX - startX), r * 2.3);
+
+  // Vivid crimson reiatsu embers & void ash streaming horizontally across the Mugetsu wake
+  for (let e = 0; e < 14; e++) {
+    const ep = (time * 5.2 + e / 14) % 1;
+    const ex = startX + ep * Math.max(20, orbX - startX + r * 0.4);
+    const ey = orbY + Math.sin(e * 6.9 + time * 12) * r * 1.12;
+    ctx.fillStyle = e % 3 === 0 ? '#ffe4e6' : e % 2 === 0 ? '#ff1e56' : '#09030e';
+    ctx.fillRect(ex, ey, (10 + (e % 3) * 8) * fadeScale, 2.8);
+  }
 
   const drawGiantBlade = (tx: number, bh: number, thick: number, op: number) => {
     ctx.save();
@@ -2225,18 +2746,27 @@ function drawFireStarUltimate(
   ctx.save();
   ctx.translate(orbX, orbY);
 
-  const g = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.08, 0, 0, r * 1.42);
+  const g = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.08, 0, 0, r * 1.52);
   g.addColorStop(0, '#ffffff');
-  g.addColorStop(0.32, '#fef08a');
-  g.addColorStop(0.62, '#f97316');
-  g.addColorStop(0.84, '#dc2626');
+  g.addColorStop(0.3, '#fef08a');
+  g.addColorStop(0.58, '#f97316');
+  g.addColorStop(0.82, '#dc2626');
   g.addColorStop(1, 'rgba(185, 28, 28, 0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 1.42, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 1.52, 0, Math.PI * 2);
   ctx.fill();
 
-  // Solar flame petals
+  // Rainbow-gold Super Star arcade invincibility prism ring cycling around the fire orb!
+  const starPalette = ['#fef08a', '#fb923c', '#f43f5e', '#38bdf8', '#4ade80'];
+  const ringCol = starPalette[Math.floor(time * 12) % starPalette.length];
+  ctx.strokeStyle = ringCol;
+  ctx.lineWidth = Math.max(3, r * 0.045);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.16, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Solar flame petals + inner incandescent golden 4-point star flare
   ctx.save();
   ctx.rotate(time * 10);
   ctx.fillStyle = '#fb923c';
@@ -2244,19 +2774,25 @@ function drawFireStarUltimate(
     ctx.rotate(Math.PI / 4);
     ctx.beginPath();
     ctx.moveTo(r * 0.65, -r * 0.24);
-    ctx.lineTo(r * 1.24, 0);
+    ctx.lineTo(r * 1.28, 0);
     ctx.lineTo(r * 0.65, r * 0.24);
     ctx.closePath();
     ctx.fill();
   }
   ctx.restore();
 
-  // Bright orbiting Super Stars
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.72, r * 0.14, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, r * 0.14, r * 0.72, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Bright orbiting Super Stars + trailing golden arcade sparkles
   for (let s = 0; s < 5; s++) {
-    const a = -time * 5 + (s * Math.PI * 2) / 5;
-    const sx = Math.cos(a) * r * 1.05;
-    const sy = Math.sin(a) * r * 1.05;
-    const sr = Math.max(10, r * 0.18);
+    const a = -time * 5.6 + (s * Math.PI * 2) / 5;
+    const sx = Math.cos(a) * r * 1.08;
+    const sy = Math.sin(a) * r * 1.08;
+    const sr = Math.max(10, r * 0.19);
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(time * 6 + s);
@@ -2274,6 +2810,16 @@ function drawFireStarUltimate(
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+  }
+
+  for (let k = 0; k < 8; k++) {
+    const kp = (time * 4.5 + k / 8) % 1;
+    const kx = -r * (0.4 + kp * 1.5);
+    const ky = Math.sin(k * 5.2 + time * 8) * r * 0.95;
+    ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
+    ctx.beginPath();
+    ctx.arc(kx, ky, (1 - kp) * 6 + 2, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();
@@ -2312,6 +2858,36 @@ function drawDiamondQuakeUltimate(
   ctx.beginPath();
   ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2);
   ctx.fill();
+
+  // Icy-cyan atmospheric bow-shock crescent slicing ahead of the Diamond Meteor
+  ctx.strokeStyle = 'rgba(236, 254, 255, 0.9)';
+  ctx.lineWidth = Math.max(3.5, r * 0.045);
+  ctx.beginPath();
+  ctx.arc(r * 0.14, 0, r * 1.18, -Math.PI * 0.42, Math.PI * 0.42);
+  ctx.stroke();
+
+  // 6 orbiting faceted crystal satellite shards!
+  for (let s = 0; s < 6; s++) {
+    const a = -time * 4.4 + (s * Math.PI * 2) / 6;
+    const sx = Math.cos(a) * r * 1.24;
+    const sy = Math.sin(a) * r * 1.12;
+    const sr = Math.max(8, r * 0.15);
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(a + time * 6);
+    ctx.fillStyle = s % 2 === 0 ? '#a5f3fc' : '#22d3ee';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -sr);
+    ctx.lineTo(sr * 0.62, 0);
+    ctx.lineTo(0, sr);
+    ctx.lineTo(-sr * 0.62, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Giant faceted rotating diamond crystal
   ctx.rotate(time * 5.2);
@@ -2354,5 +2930,18 @@ function drawDiamondQuakeUltimate(
     ctx.beginPath();
     ctx.arc(orbX, orbY, radius * (0.75 + fadeT * 1.35), 0, Math.PI * 2);
     ctx.stroke();
+
+    // Shattering crystal starburst rays on detonation!
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, (1 - fadeT) * 5);
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4 + 0.2;
+      const r0 = radius * (0.55 + fadeT * 0.65);
+      const r1 = radius * (0.95 + fadeT * 1.45);
+      ctx.beginPath();
+      ctx.moveTo(orbX + Math.cos(a) * r0, orbY + Math.sin(a) * r0);
+      ctx.lineTo(orbX + Math.cos(a) * r1, orbY + Math.sin(a) * r1);
+      ctx.stroke();
+    }
   }
 }

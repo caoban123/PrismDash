@@ -2174,6 +2174,7 @@ export class PrismDashRenderer {
       // Draw Obstacles
       for (const obs of sim.obstacles) {
         if (obs.destroyed) continue;
+        if (sim.skillsDisabled && (obs.kind === 'ammo' || obs.kind === 'energy')) continue;
         if (obs.x + obs.w < worldViewLeft || obs.x > worldViewRight) continue;
         this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
       }
@@ -2716,15 +2717,15 @@ export class PrismDashRenderer {
     ctx.restore();
 
     // Lazily preload only the active hero's [Q] cut-in portrait so it snaps in instantaneously on press
-    if (!skin.skills || skin.skills.showGojoCutIn) {
+    if (skin.skills?.showGojoCutIn) {
       this.gojoCutIn.preload();
-    } else {
+    } else if (skin.skills) {
       this.heroCutIn.preloadSkin(skin.id, skin);
     }
 
     // Screen-anchored ultimate cut-in across the upper screen during [Q]
-    if (phase !== 'title' && sim.hollowPurple && sim.hollowPurple.active) {
-      if (!skin.skills || skin.skills.showGojoCutIn) {
+    if (phase !== 'title' && sim.hollowPurple && sim.hollowPurple.active && skin.skills) {
+      if (skin.skills.showGojoCutIn) {
         this.gojoCutIn.render(ctx, width, height, sim.hollowPurple, this.ambientTime);
       } else {
         this.heroCutIn.render(ctx, width, height, sim.hollowPurple, skin, this.ambientTime);
@@ -3847,18 +3848,20 @@ export class PrismDashRenderer {
     }
     ctx.globalAlpha = alpha;
 
-    // 8. Crackling jagged electric lightning arcs staying tight along beam flanks
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
-    for (let b = 0; b < 3; b++) {
-      const sign = b === 0 ? -1 : b === 1 ? 1 : 0;
+    // 8. Crackling jagged electric lightning arcs + Super Saiyan bio-sparks staying tight along beam flanks
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let b = 0; b < 4; b++) {
+      const sign = b === 0 ? -1 : b === 1 ? 1 : b === 2 ? -0.52 : 0.52;
+      ctx.strokeStyle = b < 2 ? '#ffffff' : '#7dd3fc';
+      ctx.lineWidth = b < 2 ? 2.4 : 1.7;
       ctx.beginPath();
-      const steps = 16;
+      const steps = 18;
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
         const bx = startX + shaftLen * t;
         const jitter =
-          Math.sin(i * 19.7 + Math.floor(time * 32) * 7.3 + b * 5.1) * 10 * fadeScale;
+          Math.sin(i * 19.7 + Math.floor(time * 34) * 7.3 + b * 5.1) * (b < 2 ? 12 : 8.5) * fadeScale;
         const by = centerY + sign * (midHalf * 0.94) + jitter;
         if (i === 0) ctx.moveTo(bx, by);
         else ctx.lineTo(bx, by);
@@ -3866,42 +3869,90 @@ export class PrismDashRenderer {
       ctx.stroke();
     }
 
-    // 9. Blazing origin charge sphere & starburst right in front of character
-    const orbR = 68 * fadeScale;
-    const orbGrad = ctx.createRadialGradient(startX, originY, 6, startX, originY, orbR * 1.35);
+    // Streaming incandescent plasma orbs peeling off the Kamehameha jacket
+    for (let s = 0; s < 12; s++) {
+      const sp = (time * 4.4 + s / 12) % 1;
+      const sx = startX + 24 + sp * Math.max(16, shaftLen);
+      const sy = centerY + Math.sin(s * 9.3 + time * 14) * (midHalf * 1.15);
+      const sr = (2.2 + (s % 3) * 1.3) * Math.max(0.35, fadeScale);
+      ctx.fillStyle = s % 3 === 0 ? '#ffffff' : beamOuter;
+      ctx.globalAlpha = alpha * (1 - sp * 0.6) * 0.9;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 9. Blazing palm charge sphere, 12-point starburst & anamorphic flare cross right in front of character
+    const orbR = 72 * fadeScale;
+    const orbGrad = ctx.createRadialGradient(startX, originY, 6, startX, originY, orbR * 1.48);
     orbGrad.addColorStop(0, '#ffffff');
-    orbGrad.addColorStop(0.38, beamBody);
-    orbGrad.addColorStop(0.68, `rgba(${beamRgb}, 0.85)`);
+    orbGrad.addColorStop(0.32, '#e0f2fe');
+    orbGrad.addColorStop(0.56, beamBody);
+    orbGrad.addColorStop(0.78, `rgba(${beamRgb}, 0.72)`);
     orbGrad.addColorStop(1, `rgba(${beamRgb}, 0)`);
     ctx.fillStyle = orbGrad;
     ctx.beginPath();
-    ctx.arc(startX, originY, orbR * 1.35, 0, Math.PI * 2);
+    ctx.arc(startX, originY, orbR * 1.48, 0, Math.PI * 2);
     ctx.fill();
 
+    // Counter-rotating palm containment rings
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(224, 242, 254, 0.85)';
+    ctx.lineWidth = 2.6 * Math.max(0.4, fadeScale);
+    ctx.beginPath();
+    ctx.ellipse(startX + 4, originY, orbR * 0.34, orbR * 0.96, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Vertical & horizontal anime lens-flare cross at launch origin
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.beginPath();
+    ctx.ellipse(startX, originY, orbR * 0.14, orbR * 1.75, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(startX + orbR * 0.2, originY, orbR * 1.35, orbR * 0.14, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.translate(startX, originY);
-    ctx.rotate(time * 9.5);
+    ctx.rotate(time * 10.5);
     ctx.fillStyle = '#ffffff';
-    for (let i = 0; i < 8; i++) {
-      ctx.rotate(Math.PI / 4);
+    for (let i = 0; i < 10; i++) {
+      ctx.rotate(Math.PI / 5);
+      const rayL = i % 2 === 0 ? orbR * 1.24 : orbR * 0.82;
       ctx.beginPath();
-      ctx.moveTo(0, -5 * fadeScale);
-      ctx.lineTo(orbR * 1.05, 0);
-      ctx.lineTo(0, 5 * fadeScale);
+      ctx.moveTo(0, -4.5 * fadeScale);
+      ctx.lineTo(rayL, 0);
+      ctx.lineTo(0, 4.5 * fadeScale);
       ctx.closePath();
       ctx.fill();
     }
     ctx.restore();
 
-    // 10. Crisp nosecone glow centered strictly inside the rounded tip (midArcX)
-    const tipGrad = ctx.createRadialGradient(midArcX + midHalf * 0.35, centerY, 6, midArcX + midHalf * 0.25, centerY, midHalf * 1.15);
+    // 10. Crisp nosecone glow + forward shockwave ripple centered strictly inside the rounded tip (midArcX)
+    const tipX = midArcX + midHalf * 0.25;
+    const tipGrad = ctx.createRadialGradient(midArcX + midHalf * 0.35, centerY, 6, tipX, centerY, midHalf * 1.22);
     tipGrad.addColorStop(0, '#ffffff');
-    tipGrad.addColorStop(0.55, `rgba(${beamRgb}, 0.68)`);
+    tipGrad.addColorStop(0.5, `rgba(${beamRgb}, 0.74)`);
     tipGrad.addColorStop(1, `rgba(${beamRgb}, 0)`);
     ctx.fillStyle = tipGrad;
     ctx.beginPath();
-    ctx.arc(midArcX + midHalf * 0.25, centerY, midHalf * 1.15, 0, Math.PI * 2);
+    ctx.arc(tipX, centerY, midHalf * 1.22, 0, Math.PI * 2);
     ctx.fill();
+
+    // Pulsing nosecone compression arcs
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let w = 0; w < 2; w++) {
+      const wp = (time * 6.5 + w * 0.5) % 1;
+      ctx.strokeStyle = w === 0 ? 'rgba(255, 255, 255, 0.82)' : `rgba(${beamRgb}, 0.72)`;
+      ctx.globalAlpha = alpha * (1 - wp) * 0.85;
+      ctx.lineWidth = 3 * (1 - wp * 0.5);
+      ctx.beginPath();
+      ctx.arc(midArcX, centerY, midHalf * (0.94 + wp * 0.34), -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
 
     // Ground-scraping plasma rail glow clamped strictly to [startX, endX]
     if (beam.y < 140) {

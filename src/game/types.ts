@@ -369,6 +369,8 @@ export interface SimulationState {
   levelIndex: number;
   isEndless: boolean;
   isTraining?: boolean;
+  /** True when the equipped skin has no skill kit (e.g. default Adam & Eva) */
+  skillsDisabled?: boolean;
   /** True when the equipped skin uses a constant full-size [Q] ultimate instead of Gojo's expanding sphere */
   uniformUltimate?: boolean;
   /** True strictly when Eren Yeager skin is equipped (isolates Titan Tiến Công & Titan Thủy Tổ mechanics) */

@@ -304,15 +304,29 @@ export function drawErenOdmSlash(
   });
   ctx.restore();
 
-  // Front X-cross detonation flash during the peak whirlwind slice!
+  // Front X-cross detonation flash + emerald sonic wind-ring & electric sparks during peak whirlwind slice!
   if (phase === 'spin') {
     const burst = Math.sin(localT * Math.PI);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(reachX, centerY);
-    const cr = halfH * (0.95 + burst * 0.45);
+    const cr = halfH * (0.98 + burst * 0.5);
+
+    // Expanding emerald-white shockwave ring
+    ctx.strokeStyle = `rgba(52, 211, 153, ${(0.82 * burst).toFixed(3)})`;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, cr * 0.92, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Jagged steel-spark lightning arcs bursting off the Beyblade spin
+    ctx.strokeStyle = `rgba(224, 242, 254, ${(0.88 * burst).toFixed(3)})`;
+    ctx.lineWidth = 2.4;
+    drawJaggedLightning(ctx, -cr * 0.95, -cr * 0.3, cr * 0.95, cr * 0.3, 6, 12, time * 16);
+    drawJaggedLightning(ctx, -cr * 0.4, cr * 0.9, cr * 0.4, -cr * 0.9, 6, 12, time * 19 + 3);
+
     ctx.strokeStyle = `rgba(255, 255, 255, ${(0.95 * burst).toFixed(3)})`;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 4.8;
     ctx.beginPath();
     ctx.moveTo(-cr * 0.85, -cr * 0.72);
     ctx.lineTo(cr * 0.85, cr * 0.72);

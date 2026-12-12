@@ -1503,6 +1503,7 @@ export function stepSimulation(
 
     if (obs.kind === 'ammo' && !obs.consumed) {
       if (
+        !state.skillsDisabled &&
         rectsOverlap(p.x - 6, p.y - 6, p.size + 12, p.height + 12, obs.x, obsY, obs.w, obs.h)
       ) {
         obs.consumed = true;
@@ -1520,6 +1521,7 @@ export function stepSimulation(
 
     if (obs.kind === 'energy' && !obs.consumed) {
       if (
+        !state.skillsDisabled &&
         !isInvincible &&
         state.energy < state.maxEnergy &&
         rectsOverlap(p.x - 6, p.y - 6, p.size + 12, p.height + 12, obs.x, obsY, obs.w, obs.h)

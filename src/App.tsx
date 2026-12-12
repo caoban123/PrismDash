@@ -308,11 +308,23 @@ export default function App() {
     setSelectedSkinId(skinId);
   }, []);
 
-  // Inside Phòng Luyện Tập, allow trying ANY of the 15 skins freely without modifying owned selection
+  // Inside Phòng Luyện Tập, allow trying ANY of the 17 skins freely without modifying owned selection
   const handleSelectTrainingSkin = useCallback((skinId: string) => {
-    if (!CUBE_SKINS.some((s) => s.id === skinId)) return;
+    const nextSkin = CUBE_SKINS.find((s) => s.id === skinId);
+    if (!nextSkin) return;
     trainingSkinIdRef.current = skinId;
     setTrainingSkinId(skinId);
+    if (!nextSkin.skills) {
+      const s = simRef.current;
+      s.kamehameha = null;
+      s.hollowPurple = null;
+      s.invincibleTimer = 0;
+      s.titanFormTimer = 0;
+      setKamehamehaActive(false);
+      setHollowPurpleActive(false);
+      setInvincibleActive(false);
+      setTitanFormActive(false);
+    }
     canvasRef.current?.focus();
   }, []);
 
@@ -557,26 +569,34 @@ export default function App() {
     inputRef.current.setContinuousSkillHold(enabled);
   }, []);
 
+  const isActiveSkinSkillCapable = useCallback((): boolean => {
+    const activeId =
+      isTrainingRef.current && trainingSkinIdRef.current
+        ? trainingSkinIdRef.current
+        : skinIdRef.current;
+    return Boolean(SKIN_BY_ID.get(activeId)?.skills);
+  }, []);
+
   const handleFireKamehameha = useCallback(() => {
-    if (phaseRef.current !== 'playing') return;
+    if (phaseRef.current !== 'playing' || !isActiveSkinSkillCapable()) return;
     audioRef.current.unlock();
     inputRef.current.triggerFire();
     canvasRef.current?.focus();
-  }, []);
+  }, [isActiveSkinSkillCapable]);
 
   const handleFireHollowPurple = useCallback(() => {
-    if (phaseRef.current !== 'playing') return;
+    if (phaseRef.current !== 'playing' || !isActiveSkinSkillCapable()) return;
     audioRef.current.unlock();
     inputRef.current.triggerHollowPurple();
     canvasRef.current?.focus();
-  }, []);
+  }, [isActiveSkinSkillCapable]);
 
   const handleActivateInvincible = useCallback(() => {
-    if (phaseRef.current !== 'playing') return;
+    if (phaseRef.current !== 'playing' || !isActiveSkinSkillCapable()) return;
     audioRef.current.unlock();
     inputRef.current.triggerInvincible();
     canvasRef.current?.focus();
-  }, []);
+  }, [isActiveSkinSkillCapable]);
 
   const startCameraEngine = useCallback(async (deviceId?: string) => {
     setAiError(null);
@@ -953,10 +973,21 @@ export default function App() {
       const activeLevel = level;
       if (curPhase === 'playing' && !justTransitionedRun) {
         const prevStatus = sim.status;
+        const hasSkills = Boolean(skin.skills);
+        sim.skillsDisabled = !hasSkills;
         sim.uniformUltimate = (skin.skills?.ultStyle ?? 'hollow_purple') !== 'hollow_purple';
         sim.isErenSkin = skin.variant === 'eren';
         sim.isArminSkin = skin.variant === 'armin';
-        const cmd = inputRef.current.consumeFrameCommand();
+        const rawCmd = inputRef.current.consumeFrameCommand();
+        const cmd = hasSkills
+          ? rawCmd
+          : {
+              ...rawCmd,
+              firePressed: false,
+              hollowPurplePressed: false,
+              hollowPurpleHeld: false,
+              invinciblePressed: false,
+            };
         const events = stepSimulation(sim, rawDt, cmd);
 
         if (events.length > 0) {

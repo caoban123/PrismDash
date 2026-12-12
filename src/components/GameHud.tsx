@@ -351,6 +351,7 @@ export const GameHud = memo(function GameHud({
   const aiBusy = cameraStage === 'requesting_camera' || cameraStage === 'loading_ai';
 
   const kit = equippedSkin.skills;
+  const hasSkills = Boolean(kit);
   const isArminColossalNow = equippedSkin.variant === 'armin' && (invincibleActive || titanFormActive);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
   const isErenAttackNow = equippedSkin.variant === 'eren' && !invincibleActive && titanFormActive;
@@ -544,8 +545,9 @@ export const GameHud = memo(function GameHud({
         </div>
       </div>
 
-      {/* Right-Side Compact Mecha Reactor Energy Bar (10s Bất Tử) */}
+      {/* Right-Side Compact Mecha Reactor Energy Bar (10s Bất Tử — only for skins with skills) */}
       <div className="flex justify-end my-auto py-2">
+        {hasSkills && (
         <button
           type="button"
           tabIndex={-1}
@@ -650,12 +652,15 @@ export const GameHud = memo(function GameHud({
             {invincibleActive ? '10S KHIÊN' : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
           </span>
         </button>
+        )}
       </div>
 
       {/* Bottom Row: Left Angular Ki Magazine + Kinetic Skill Triggers · Right AI Vision Dock */}
       <div className="flex items-end justify-between gap-2">
         <div className="flex flex-col gap-2">
           <div className="pointer-events-auto flex flex-wrap items-stretch gap-2">
+            {hasSkills ? (
+              <>
             {/* Ki Magazine Block */}
             <div
               data-testid="hud-ammo"
@@ -868,6 +873,14 @@ export const GameHud = memo(function GameHud({
                 </span>
               </div>
             </button>
+              </>
+            ) : (
+              isTraining && (
+                <div className="arcade-cut-xs bg-[#060d1f]/90 border border-white/20 px-3 py-1.5 font-mono-num text-[11px] font-bold text-[#9fb3d1] flex items-center">
+                  MẶC ĐỊNH // KHÔNG CÓ SKILL · CHỌN SKIN KHÁC ĐỂ TEST CHIÊU
+                </div>
+              )
+            )}
 
             {isTraining && onSelectTrainingSkin && (
               <button
@@ -924,7 +937,7 @@ export const GameHud = memo(function GameHud({
                     title={
                       sk.skills
                         ? `${sk.name} — [F] ${sk.skills.beamName} · [Q] ${sk.skills.orbName}${owned ? '' : ' (Dùng thử miễn phí)'}`
-                        : `${sk.name} — [F] Kamehameha · [Q] Hư Thức: Tử`
+                        : `${sk.name} — Nhân vật mặc định (chạy thuần túy, không có skill)`
                     }
                     className={`relative flex items-center gap-1.5 px-2 py-1 border text-[10.5px] font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
                       active
@@ -943,10 +956,16 @@ export const GameHud = memo(function GameHud({
 
           <div className="hidden sm:block text-[10.5px] font-mono-num text-[#cbd5e1]/85 hud-stroke">
             {isTraining
-              ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} 10s (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
+              ? hasSkills
+                ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} 10s (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
+                : `PHÒNG LUYỆN // NHÂN VẬT MẶC ĐỊNH CHƯA CÓ SKILL · CHỌN SKIN PHÍA TRÊN ĐỂ TEST CHIÊU · SPACE: Nhảy · ↓: Lép · P: Dừng`
               : aiReady
-                ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử`
-                : `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử 10s · P: Dừng`}
+                ? hasSkills
+                  ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử`
+                  : `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · P: Dừng (Mở khóa skin để có Skill)`
+                : hasSkills
+                  ? `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử 10s · P: Dừng`
+                  : `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · P: Dừng · (Mở khóa nhân vật trong Cửa Hàng để dùng Skill)`}
           </div>
         </div>
 

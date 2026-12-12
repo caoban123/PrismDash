@@ -129,7 +129,9 @@ export function InventoryModal({
             <div className="flex items-center gap-4 min-w-0">
               <div
                 className={`relative flex h-[98px] w-[108px] shrink-0 flex-col items-center justify-end bg-[#070f24] border-2 pb-2 overflow-hidden ${
-                  previewForm ? 'border-[#ffe600] shadow-[4px_4px_0_rgba(255,230,0,0.45)]' : 'border-white/25'
+                  previewSkin.skills && previewForm
+                    ? 'border-[#ffe600] shadow-[4px_4px_0_rgba(255,230,0,0.45)]'
+                    : 'border-white/25'
                 }`}
               >
                 <span
@@ -147,7 +149,7 @@ export function InventoryModal({
                     skin={previewSkin}
                     size={50}
                     pose={pose}
-                    invincible={previewForm}
+                    invincible={Boolean(previewSkin.skills && previewForm)}
                     animated
                   />
                 </div>
@@ -196,18 +198,20 @@ export function InventoryModal({
                       </button>
                     );
                   })}
-                  <button
-                    type="button"
-                    onClick={() => setPreviewForm((v) => !v)}
-                    className={`flex items-center gap-1 px-2.5 py-1 text-[10.5px] font-mono-num font-black uppercase border cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
-                      previewForm
-                        ? 'bg-[#ffe600] border-[#ffe600] text-[#040814]'
-                        : 'bg-[#070f22] border-white/20 text-[#94a3b8] hover:border-[#ffe600] hover:text-[#ffe600]'
-                    }`}
-                  >
-                    <Shield className="h-3 w-3" />
-                    {previewSkin.skills ? `Dạng ${previewSkin.skills.formShort}` : 'Dạng Bất Tử'}
-                  </button>
+                  {previewSkin.skills && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewForm((v) => !v)}
+                      className={`flex items-center gap-1 px-2.5 py-1 text-[10.5px] font-mono-num font-black uppercase border cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                        previewForm
+                          ? 'bg-[#ffe600] border-[#ffe600] text-[#040814]'
+                          : 'bg-[#070f22] border-white/20 text-[#94a3b8] hover:border-[#ffe600] hover:text-[#ffe600]'
+                      }`}
+                    >
+                      <Shield className="h-3 w-3" />
+                      {`Dạng ${previewSkin.skills.formShort}`}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -318,7 +322,7 @@ export function InventoryModal({
                           {skin.description}
                         </p>
 
-                        {skin.skills && (
+                        {skin.skills ? (
                           <div className="mt-3 bg-[#040814] border border-white/12 px-2.5 py-2 space-y-1 font-mono-num text-[11px]">
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[#647a9e] font-bold">[F]</span>
@@ -338,6 +342,10 @@ export function InventoryModal({
                                 {skin.skills.formName}
                               </span>
                             </div>
+                          </div>
+                        ) : (
+                          <div className="mt-3 bg-[#040814] border border-white/10 px-2.5 py-2 font-mono-num text-[10.5px] text-[#7c93b8]">
+                            CHẠY THUẦN TÚY · KHÔNG CÓ BỘ KỸ NĂNG
                           </div>
                         )}
                       </div>
