@@ -1,3 +1,4 @@
+import { drawCharacterDomainBackdrop, drawCharacterFormOverlay } from './characterFormVfx';
 import {
   drawCustomBeamSkill,
   drawCustomUltimateSkill,
@@ -1234,23 +1235,105 @@ export class PrismDashRenderer {
               : ev.color ?? '#00f0ff';
           const bw = ev.w ?? 52;
           const bh = ev.h ?? 52;
+          const impactStyle = skin.skills?.impactStyle ?? 'shockwave';
           this.spawnShockwave(ev.x, ev.y, Math.max(85, Math.min(210, Math.max(bw, bh) * 1.35)), beamAccent, 0.38);
           this.spawnShockwave(ev.x, ev.y, 68, isGoldenSmash ? '#fef08a' : '#ffffff', 0.24);
-          for (let i = 0; i < (isGoldenSmash ? 18 : 22); i++) {
-            const ox = ev.x + (Math.random() - 0.5) * Math.min(bw, 140);
-            const oy = ev.y + (Math.random() - 0.5) * Math.min(bh, 90);
-            const vx = 180 + Math.random() * 480;
-            const vy = (Math.random() - 0.32) * 460 + 110;
-            this.spawnParticle(
-              ox,
-              oy,
-              vx,
-              vy,
-              5 + Math.random() * 7,
-              0.42 + Math.random() * 0.3,
-              i % 4 === 0 ? '#ffffff' : i % 3 === 0 ? beamAccent : primaryColor,
-              isGoldenSmash ? 'diamond' : 'shard'
-            );
+
+          if (impactStyle === 'slice') {
+            // Swordsman diagonal cleave burst: crisp opposing top/bottom half-split shards + razor sparks!
+            for (let i = 0; i < 18; i++) {
+              const upper = i % 2 === 0;
+              const along = (Math.random() - 0.5) * 90;
+              this.spawnParticle(
+                ev.x + along,
+                ev.y + along * 0.55,
+                220 + (upper ? 140 : -40) + Math.random() * 240,
+                (upper ? 260 : -180) + Math.random() * 140,
+                5 + Math.random() * 7,
+                0.42 + Math.random() * 0.22,
+                i % 3 === 0 ? '#ffffff' : beamAccent,
+                'shard'
+              );
+            }
+          } else if (impactStyle === 'burn') {
+            // Rising fiery ember plume & warm smoke puff!
+            for (let i = 0; i < 20; i++) {
+              this.spawnParticle(
+                ev.x + (Math.random() - 0.5) * Math.min(bw, 110),
+                ev.y + (Math.random() - 0.5) * Math.min(bh, 70),
+                60 + Math.random() * 220,
+                220 + Math.random() * 440,
+                5 + Math.random() * 7,
+                0.46 + Math.random() * 0.28,
+                i % 3 === 0 ? '#fef08a' : i % 2 === 0 ? '#f97316' : '#ef4444',
+                'diamond'
+              );
+            }
+            this.spawnDust(ev.x, ev.y + 12, 80, 140, 14, 48, 0.45, 'rgba(249, 115, 22, 0.34)');
+          } else if (impactStyle === 'lightning') {
+            // High-voltage jagged spark shower shooting radially at ultra speed!
+            for (let i = 0; i < 20; i++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 280 + Math.random() * 480;
+              this.spawnParticle(
+                ev.x,
+                ev.y,
+                Math.cos(ang) * spd,
+                Math.sin(ang) * spd,
+                4.5 + Math.random() * 5,
+                0.28 + Math.random() * 0.2,
+                i % 2 === 0 ? '#ffffff' : beamAccent,
+                'diamond'
+              );
+            }
+          } else if (impactStyle === 'void') {
+            // Dark cursed/shadow erasure embers swirling inward & exploding into obsidian ash!
+            for (let i = 0; i < 20; i++) {
+              const ang = (Math.PI * 2 * i) / 20;
+              const spd = 140 + Math.random() * 340;
+              this.spawnParticle(
+                ev.x + Math.cos(ang) * 18,
+                ev.y + Math.sin(ang) * 18,
+                Math.cos(ang) * spd + 120,
+                Math.sin(ang) * spd + 80,
+                5 + Math.random() * 6,
+                0.46 + Math.random() * 0.24,
+                i % 3 === 0 ? '#090517' : i % 2 === 0 ? beamAccent : '#ffffff',
+                'square'
+              );
+            }
+          } else if (impactStyle === 'shatter') {
+            // Glittering pixel/crystal prismatic shards!
+            for (let i = 0; i < 22; i++) {
+              this.spawnParticle(
+                ev.x + (Math.random() - 0.5) * Math.min(bw, 130),
+                ev.y + (Math.random() - 0.5) * Math.min(bh, 80),
+                160 + Math.random() * 420,
+                140 + Math.random() * 420,
+                6 + Math.random() * 6,
+                0.45 + Math.random() * 0.25,
+                i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? beamAccent : '#a5f3fc',
+                'square'
+              );
+            }
+          } else {
+            // Shockwave kinetic smash burst!
+            for (let i = 0; i < (isGoldenSmash ? 18 : 22); i++) {
+              const ox = ev.x + (Math.random() - 0.5) * Math.min(bw, 140);
+              const oy = ev.y + (Math.random() - 0.5) * Math.min(bh, 90);
+              const vx = 180 + Math.random() * 480;
+              const vy = (Math.random() - 0.32) * 460 + 110;
+              this.spawnParticle(
+                ox,
+                oy,
+                vx,
+                vy,
+                5 + Math.random() * 7,
+                0.42 + Math.random() * 0.3,
+                i % 4 === 0 ? '#ffffff' : i % 3 === 0 ? beamAccent : primaryColor,
+                isGoldenSmash ? 'diamond' : 'shard'
+              );
+            }
           }
           const isTitanLaunch =
             ev.color === '#bae6fd' || ev.color === '#fb923c' || ev.color === '#4ade80';
@@ -2270,53 +2353,19 @@ export class PrismDashRenderer {
 
         const syCenter = -(p.y + p.height * 0.5);
 
-        // Star-Power / Anime Transformation 10-second invincibility halo & shield ring (giant Titan forms draw their own epic aura)
+        // Star-Power / Bespoke Character [B] 10-second transformation entity overlay (giant Titan forms draw their own epic aura)
         if (isInvincible && !isTitanGiant) {
-          const isWarn = sim.invincibleTimer < 2.5;
-          const ringAlpha = isWarn && Math.floor(this.ambientTime * 16) % 2 === 0 ? 0.3 : 0.85;
-          const formRingColor = skin.skills?.formAuraHex ?? '#facc15';
-          ctx.save();
-          ctx.translate(sx, syCenter);
-          const starR = p.size * 0.96 + beatPulse * 5;
-          // Lightweight 2-layer glow discs (zero per-frame createRadialGradient allocation)
-          ctx.fillStyle = formRingColor;
-          ctx.globalAlpha = ringAlpha * 0.16;
-          ctx.beginPath();
-          ctx.arc(0, 0, starR * 1.24, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.globalAlpha = ringAlpha * 0.22;
-          ctx.beginPath();
-          ctx.arc(0, 0, starR * 0.72, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.strokeStyle = isWarn ? '#fef08a' : formRingColor;
-          ctx.globalAlpha = ringAlpha * 0.86;
-          ctx.lineWidth = 2.5;
-          ctx.setLineDash(DASH_8_5);
-          ctx.beginPath();
-          ctx.arc(0, 0, starR * 0.84, -this.ambientTime * 6, -this.ambientTime * 6 + Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash(DASH_EMPTY);
-
-          // Naruto Sage Mode: subtle second warm amber-orange inner Senjutsu ring + 3 nature-energy orbs
-          if (skin.variant === 'naruto') {
-            ctx.strokeStyle = 'rgba(251, 146, 60, 0.78)';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(0, 0, starR * 0.68, this.ambientTime * 4.5, this.ambientTime * 4.5 + Math.PI * 1.45);
-            ctx.stroke();
-            for (let k = 0; k < 3; k++) {
-              const ang = this.ambientTime * 5.2 + (k * Math.PI * 2) / 3;
-              const ox = Math.cos(ang) * starR * 0.86;
-              const oy = Math.sin(ang) * starR * 0.86;
-              ctx.fillStyle = k === 0 ? '#fde047' : '#ef4444';
-              ctx.beginPath();
-              ctx.arc(ox, oy, 2.8, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-          ctx.restore();
+          drawCharacterFormOverlay(
+            ctx,
+            skin,
+            sx,
+            syCenter,
+            p.y,
+            p.size,
+            this.ambientTime,
+            beatPulse,
+            sim.invincibleTimer
+          );
         }
 
         // Diegetic ki aura: beam color (>=3 bullets) or ultimate orb color (>=5 bullets / active [Q])
@@ -2718,6 +2767,11 @@ export class PrismDashRenderer {
     }
 
     ctx.restore();
+
+    // Character-specific screen-space Domain / Manga / Thunderclap atmospheric overlays
+    if (phase !== 'title' && skin.skills) {
+      drawCharacterDomainBackdrop(ctx, width, height, skin, sim, this.ambientTime);
+    }
 
     // Lazily preload only the active hero's [Q] cut-in portrait so it snaps in instantaneously on press
     if (skin.skills?.showGojoCutIn) {

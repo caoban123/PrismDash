@@ -23,6 +23,14 @@ import {
   drawZoroKingOfHell,
   drawZoroThreeSwordSlash,
 } from './newHeroesSkillVfx';
+import {
+  drawDiamondQuakeEruption,
+  drawExcaliburSkyCleave,
+  drawHolyLances,
+  drawOrbitalIonStrike,
+  drawShadowFumaSwarm,
+  drawShoryukenDragon,
+} from './signatureReworkVfx';
 import { getHollowPurpleSphere, getKamehamehaCapsule } from './physics';
 import type {
   CubeSkin,
@@ -111,6 +119,9 @@ export function drawCustomBeamSkill(
       break;
     case 'crescent_slash':
       drawCrescentSlash(ctx, startX, endX, centerY, halfH, midArcX, len, time, fadeScale, skin.variant === 'ichigo', sk.beamColor, sk.beamOuter, sk.beamGlowRgba);
+      break;
+    case 'holy_lances':
+      drawHolyLances(ctx, startX, endX, centerY, halfH, len, time, fadeScale);
       break;
     case 'pickaxe_spin':
       drawSpinningPickaxeWave(ctx, startX, endX, centerY, halfH, midArcX, len, time, fadeScale);
@@ -865,12 +876,13 @@ function drawBrawlerPunchFlurry(
     drawCartoonFist(ctx, px, py, r, false, false, 0, true);
     ctx.restore();
 
-    // Jagged arcade comic starburst impact flash right as punches connect!
+    // Jagged arcade comic starburst impact flash + POW!/KO! burst right as punches connect!
     if (p > 0.76) {
       const pop = (p - 0.76) / 0.24;
       const sr = r * (0.95 + pop * 1.35);
+      const hitX = Math.min(endX - 8, px + r * 0.65);
       ctx.save();
-      ctx.translate(Math.min(endX - 8, px + r * 0.65), py);
+      ctx.translate(hitX, py);
       ctx.rotate(i * 0.9 + time * 10);
       ctx.fillStyle = pop < 0.5 ? '#fef08a' : '#fb923c';
       ctx.strokeStyle = '#ffffff';
@@ -886,6 +898,20 @@ function drawBrawlerPunchFlurry(
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+
+      if (i % 3 === 0 && pop < 0.72) {
+        ctx.save();
+        ctx.font = `900 ${Math.round(13 * fadeScale)}px "Arial Black", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = '#140505';
+        ctx.lineWidth = 3.5;
+        const tag = i % 2 === 0 ? 'POW!' : 'KO!';
+        ctx.strokeText(tag, hitX, py);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText(tag, hitX, py);
+        ctx.restore();
+      }
     }
   }
 }
@@ -1583,7 +1609,37 @@ function drawPrismRainbowBeam(
   ctx.fill();
   ctx.restore();
 
-  // Royal golden starburst origin
+  // Royal golden starburst origin + Rotating Triangular Crystal Prism refracting 3 RGB spectrum beams!
+  ctx.save();
+  ctx.translate(startX + 18, originY);
+  ctx.rotate(time * 3.5);
+  const pr = halfH * 0.58;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.34)';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3 * fadeScale;
+  ctx.beginPath();
+  for (let v = 0; v < 3; v++) {
+    const a = (v * Math.PI * 2) / 3;
+    if (v === 0) ctx.moveTo(Math.cos(a) * pr, Math.sin(a) * pr);
+    else ctx.lineTo(Math.cos(a) * pr, Math.sin(a) * pr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // 3 Refracted RGB spectrum beams fanning out from the crystal prism and converging at midArcX!
+  const rgbCols = ['rgba(244, 63, 94, 0.78)', 'rgba(52, 211, 153, 0.78)', 'rgba(56, 189, 248, 0.85)'];
+  for (let b = 0; b < 3; b++) {
+    const midY = centerY + (b - 1) * halfH * 0.82;
+    ctx.strokeStyle = rgbCols[b];
+    ctx.lineWidth = 4.5 * fadeScale;
+    ctx.beginPath();
+    ctx.moveTo(startX + 18, originY);
+    ctx.quadraticCurveTo((startX + midArcX) * 0.5, midY, midArcX, centerY);
+    ctx.stroke();
+  }
+
   ctx.save();
   ctx.translate(startX, originY);
   ctx.rotate(time * 8);
@@ -1729,6 +1785,15 @@ export function drawCustomUltimateSkill(
         style === 'prism_mega_beam'
       );
       break;
+    case 'orbital_ion_strike':
+      drawOrbitalIonStrike(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'excalibur_sky_cleave':
+      drawExcaliburSkyCleave(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
+    case 'shoryuken_dragon':
+      drawShoryukenDragon(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      break;
     case 'haki_fist':
     case 'brawler_fist':
       drawColossalHakiFist(
@@ -1750,7 +1815,6 @@ export function drawCustomUltimateSkill(
       drawSpiritBomb(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
       break;
     case 'rasenshuriken':
-    case 'shadow_shuriken':
       drawColossalRasenshuriken(
         ctx,
         hp,
@@ -1762,8 +1826,11 @@ export function drawCustomUltimateSkill(
         fadeScale,
         alpha,
         time,
-        style === 'shadow_shuriken'
+        false
       );
+      break;
+    case 'shadow_shuriken':
+      drawShadowFumaSwarm(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
       break;
     case 'mugetsu_slash':
       drawColossalMugetsu(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
@@ -1772,7 +1839,7 @@ export function drawCustomUltimateSkill(
       drawFireStarUltimate(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
       break;
     case 'diamond_quake':
-      drawDiamondQuakeUltimate(ctx, hp, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
+      drawDiamondQuakeEruption(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time);
       break;
     case 'titan_explosion':
       drawErenTitanExplosion(ctx, hp, launchX, orbX, orbY, sp.radius, chargeT, fadeT, fadeScale, alpha, time, skin.variant === 'armin');
@@ -2373,16 +2440,24 @@ function drawSpiritBomb(
 ): void {
   ctx.globalAlpha = alpha;
   const r = Math.max(24, radius * (hp.phase === 'fade' ? fadeScale : 1));
+  // Iconic Dragon Ball Sky-Descent: charges high overhead in the sky, then slams diagonally down into the track!
+  const skyLift =
+    hp.phase === 'charge'
+      ? -135 - chargeT * 45
+      : hp.phase === 'beam'
+        ? -Math.max(0, 1 - (hp.elapsed - hp.chargeDuration) / 0.34) * 180
+        : 0;
+  const drawY = orbY + skyLift;
 
   if (hp.phase === 'charge' || hp.phase === 'beam') {
     // Luminous blue-white genki spirit ribbons & motes continuously streaming in from sky & ground!
-    const moteCount = hp.phase === 'charge' ? 22 : 14;
+    const moteCount = hp.phase === 'charge' ? 24 : 14;
     for (let i = 0; i < moteCount; i++) {
       const a = (i * Math.PI * 2) / moteCount + Math.sin(i * 3) * 0.22 + (hp.phase === 'beam' ? time * 0.5 : 0);
       const p = ((hp.phase === 'charge' ? chargeT * 1.4 : time * 1.6) + (i % 5) * 0.2) % 1;
-      const d = (1 - p) * (hp.phase === 'charge' ? 230 : r * 0.95) + r * 0.65;
+      const d = (1 - p) * (hp.phase === 'charge' ? 240 : r * 0.95) + r * 0.65;
       const mx = orbX + Math.cos(a) * d;
-      const my = orbY + Math.sin(a) * d;
+      const my = drawY + Math.sin(a) * d;
       ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 2 === 0 ? '#bae6fd' : '#38bdf8';
       ctx.beginPath();
       ctx.arc(mx, my, 3 + (1 - p) * 4.5, 0, Math.PI * 2);
@@ -2392,14 +2467,14 @@ function drawSpiritBomb(
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(mx, my);
-        ctx.lineTo(orbX + Math.cos(a) * (d * 0.72), orbY + Math.sin(a) * (d * 0.72));
+        ctx.lineTo(orbX + Math.cos(a) * (d * 0.72), drawY + Math.sin(a) * (d * 0.72));
         ctx.stroke();
       }
     }
   }
 
   ctx.save();
-  ctx.translate(orbX, orbY);
+  ctx.translate(orbX, drawY);
 
   // Outer radiant azure atmospheric halo
   const halo = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r * 1.6);

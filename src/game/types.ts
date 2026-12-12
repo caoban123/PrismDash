@@ -100,6 +100,7 @@ export type BeamVfxStyle =
   | 'brawler_flurry'
   | 'rasengan_stream'
   | 'crescent_slash'
+  | 'holy_lances'
   | 'pickaxe_spin'
   | 'shuriken_volley'
   | 'red_reversal'
@@ -117,7 +118,10 @@ export type UltVfxStyle =
   | 'hollow_purple'
   | 'mega_beam'
   | 'prism_mega_beam'
+  | 'orbital_ion_strike'
+  | 'excalibur_sky_cleave'
   | 'haki_fist'
+  | 'shoryuken_dragon'
   | 'brawler_fist'
   | 'spirit_bomb'
   | 'rasenshuriken'
@@ -134,6 +138,16 @@ export type UltVfxStyle =
   | 'serious_punch'
   | 'fuga_arrow'
   | 'shadow_arise';
+
+export type SkillImpactStyle = 'slice' | 'shatter' | 'burn' | 'shockwave' | 'lightning' | 'void';
+
+export type SkillSfxCategory =
+  | 'blade_slash'
+  | 'thunder_crack'
+  | 'heavy_punch'
+  | 'void_domain'
+  | 'ki_cannon'
+  | 'arcade_element';
 
 export interface SkinSkillKit {
   /** [F] 3-bullet 20m skill name & procedural visual style */
@@ -158,6 +172,10 @@ export interface SkinSkillKit {
   formShort: string;
   formColor: string;
   formAuraHex: string;
+  /** Obstacle destruction visual material style */
+  impactStyle?: SkillImpactStyle;
+  /** Procedural Web Audio sound category for [F] & [Q] */
+  sfxCategory?: SkillSfxCategory;
 }
 
 export interface CubeSkin {

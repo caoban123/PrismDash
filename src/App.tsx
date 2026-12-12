@@ -994,7 +994,7 @@ export default function App() {
           const biomeIdx = ((sim.biomeIndex % BIOMES.length) + BIOMES.length) % BIOMES.length;
           rendererRef.current.emitEvents(events, skin, BIOMES[biomeIdx]);
           for (const ev of events) {
-            audioRef.current.playEvent(ev.type);
+            audioRef.current.playEvent(ev.type, skin.skills?.sfxCategory);
           }
         }
 

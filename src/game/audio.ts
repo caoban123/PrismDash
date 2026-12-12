@@ -1,4 +1,4 @@
-import type { GameEventType } from './types';
+import type { GameEventType, SkillSfxCategory } from './types';
 
 const SCALE_NOTES = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
 const BASS_PATTERN = [130.81, 130.81, 146.83, 164.81, 196.0, 164.81, 146.83, 130.81];
@@ -191,13 +191,14 @@ export class GameAudioEngine {
     src.stop(startTime + duration + 0.02);
   }
 
-  public playEvent(type: GameEventType): void {
+  public playEvent(type: GameEventType, sfxCategory?: SkillSfxCategory): void {
     if (this.muted) return;
     this.unlock();
     if (!this.ctx || this.ctx.state !== 'running') return;
 
     const now = this.ctx.currentTime;
     const jitter = 0.94 + Math.random() * 0.12;
+    const cat = sfxCategory ?? 'ki_cannon';
 
     switch (type) {
       case 'jump':
@@ -246,30 +247,100 @@ export class GameAudioEngine {
         this.playTone(1174.66 * jitter, 'triangle', now + 0.04, 0.13, 0.09, 1567.98);
         break;
       case 'kamehameha':
-        // Iconic energy charge spike + massive sub boom + roaring plasma beam
-        this.playTone(260, 'sine', now, 0.09, 0.15, 1180);
-        this.playKick(now + 0.02, 0.28);
-        this.playTone(125, 'sawtooth', now + 0.02, 0.52, 0.14, 52);
-        this.playTone(246.94, 'sawtooth', now + 0.03, 0.48, 0.08, 196);
-        this.playTone(493.88, 'triangle', now + 0.03, 0.46, 0.08, 740);
-        this.playNoiseBurst(now + 0.02, 0.52, 0.18, 2200, 620, 0.9);
+        if (cat === 'blade_slash') {
+          // Sharp metallic katana unsheathe ring + high-speed air slice
+          this.playTone(1860 * jitter, 'sine', now, 0.14, 0.11, 2940);
+          this.playTone(940, 'triangle', now + 0.02, 0.22, 0.12, 260);
+          this.playNoiseBurst(now, 0.32, 0.2, 5200, 1100, 2.4);
+          this.playNoiseBurst(now + 0.08, 0.24, 0.14, 3800, 820, 1.8);
+        } else if (cat === 'thunder_crack') {
+          // High-voltage lightning snap + rolling thunder crackle
+          this.playKick(now, 0.28);
+          this.playTone(1600, 'sawtooth', now, 0.12, 0.11, 220);
+          this.playTone(88, 'sawtooth', now + 0.02, 0.44, 0.15, 36);
+          this.playNoiseBurst(now, 0.42, 0.24, 4800, 420, 1.1);
+        } else if (cat === 'heavy_punch') {
+          // Colossal sub-bass impact thud + compressed Mach shockwave
+          this.playKick(now, 0.36);
+          this.playTone(150, 'sine', now, 0.34, 0.22, 34);
+          this.playTone(95, 'triangle', now + 0.03, 0.28, 0.14, 42);
+          this.playNoiseBurst(now + 0.01, 0.28, 0.2, 1600, 280, 0.8);
+        } else if (cat === 'void_domain') {
+          // Eerie spatial distortion sweep + dark cursed slash chime
+          this.playTone(540, 'sine', now, 0.26, 0.12, 190);
+          this.playTone(112, 'sawtooth', now + 0.01, 0.48, 0.13, 46);
+          this.playTone(880, 'triangle', now + 0.04, 0.24, 0.08, 440);
+          this.playNoiseBurst(now, 0.42, 0.16, 2600, 380, 1.6);
+        } else if (cat === 'arcade_element') {
+          // Crisp retro-arcade rising arpeggio + fiery/crystal burst
+          this.playTone(523.25, 'square', now, 0.08, 0.08, 784);
+          this.playTone(784, 'triangle', now + 0.06, 0.16, 0.11, 1318.5);
+          this.playNoiseBurst(now + 0.02, 0.3, 0.15, 3400, 900, 1.4);
+        } else {
+          // Iconic Dragon Ball ki charge spike + massive sub boom + roaring plasma beam
+          this.playTone(260, 'sine', now, 0.09, 0.15, 1180);
+          this.playKick(now + 0.02, 0.28);
+          this.playTone(125, 'sawtooth', now + 0.02, 0.52, 0.14, 52);
+          this.playTone(246.94, 'sawtooth', now + 0.03, 0.48, 0.08, 196);
+          this.playTone(493.88, 'triangle', now + 0.03, 0.46, 0.08, 740);
+          this.playNoiseBurst(now + 0.02, 0.52, 0.18, 2200, 620, 0.9);
+        }
         break;
       case 'hollow_purple_charge':
-        // Blue (Thương) + Red (Hách) converging harmonic tension before singularity snap
-        this.playTone(740, 'sine', now, 0.34, 0.1, 440);
-        this.playTone(165, 'sawtooth', now, 0.34, 0.09, 330);
-        this.playTone(1108, 'triangle', now + 0.06, 0.28, 0.07, 660);
-        this.playNoiseBurst(now, 0.34, 0.09, 520, 3400, 2.2);
+        if (cat === 'blade_slash') {
+          this.playTone(1320, 'sine', now, 0.3, 0.1, 2200);
+          this.playTone(220, 'triangle', now, 0.32, 0.09, 440);
+          this.playNoiseBurst(now, 0.3, 0.08, 1200, 4800, 2.6);
+        } else if (cat === 'thunder_crack') {
+          this.playTone(880, 'sawtooth', now, 0.3, 0.09, 1760);
+          this.playNoiseBurst(now, 0.32, 0.12, 1600, 5200, 2.0);
+        } else if (cat === 'heavy_punch') {
+          this.playTone(110, 'sine', now, 0.32, 0.16, 60);
+          this.playNoiseBurst(now, 0.28, 0.1, 900, 240, 1.2);
+        } else {
+          // Converging harmonic tension before singularity snap
+          this.playTone(740, 'sine', now, 0.34, 0.1, 440);
+          this.playTone(165, 'sawtooth', now, 0.34, 0.09, 330);
+          this.playTone(1108, 'triangle', now + 0.06, 0.28, 0.07, 660);
+          this.playNoiseBurst(now, 0.34, 0.09, 520, 3400, 2.2);
+        }
         break;
       case 'hollow_purple':
-        // Colossal spatial erasure bass drop + resonant purple void chord + roaring crackle
-        this.playKick(now, 0.36);
-        this.playTone(96, 'sine', now, 1.05, 0.24, 28);
-        this.playTone(73.42, 'sawtooth', now + 0.01, 1.0, 0.14, 41.2);
-        this.playTone(146.83, 'sawtooth', now + 0.02, 0.95, 0.09, 110);
-        this.playTone(220, 'triangle', now + 0.02, 0.9, 0.08, 185);
-        this.playTone(587.33, 'sine', now + 0.03, 0.72, 0.07, 293.66);
-        this.playNoiseBurst(now, 1.05, 0.24, 2800, 320, 0.75);
+        if (cat === 'blade_slash') {
+          // Colossal dimensional katana cleave + resonant steel echo
+          this.playKick(now, 0.34);
+          this.playTone(2093, 'sine', now, 0.28, 0.12, 880);
+          this.playTone(110, 'sawtooth', now + 0.01, 0.85, 0.16, 38);
+          this.playNoiseBurst(now, 0.78, 0.25, 5800, 520, 1.4);
+        } else if (cat === 'thunder_crack') {
+          // Cataclysmic sky-splitting thunderbolt roar
+          this.playKick(now, 0.38);
+          this.playTone(92, 'sawtooth', now, 1.05, 0.2, 28);
+          this.playTone(1760, 'sawtooth', now, 0.18, 0.1, 240);
+          this.playNoiseBurst(now, 1.0, 0.28, 6200, 260, 0.9);
+        } else if (cat === 'heavy_punch') {
+          // Serious Punch / King Kong Gun earth-shattering shockwave drop!
+          this.playKick(now, 0.44);
+          this.playTone(78, 'sine', now, 1.05, 0.28, 22);
+          this.playTone(130, 'triangle', now + 0.02, 0.75, 0.16, 32);
+          this.playNoiseBurst(now, 0.9, 0.26, 2200, 180, 0.7);
+        } else if (cat === 'arcade_element') {
+          // Super Star / Diamond Quake heroic fanfare + crystal rumble
+          this.playKick(now, 0.32);
+          this.playTone(523.25, 'triangle', now, 0.24, 0.12, 1046.5);
+          this.playTone(783.99, 'triangle', now + 0.08, 0.28, 0.11, 1567.98);
+          this.playTone(110, 'sawtooth', now, 0.78, 0.14, 48);
+          this.playNoiseBurst(now, 0.75, 0.18, 3200, 440, 1.1);
+        } else {
+          // Colossal spatial erasure / mega cannon bass drop + resonant chord
+          this.playKick(now, 0.36);
+          this.playTone(96, 'sine', now, 1.05, 0.24, 28);
+          this.playTone(73.42, 'sawtooth', now + 0.01, 1.0, 0.14, 41.2);
+          this.playTone(146.83, 'sawtooth', now + 0.02, 0.95, 0.09, 110);
+          this.playTone(220, 'triangle', now + 0.02, 0.9, 0.08, 185);
+          this.playTone(587.33, 'sine', now + 0.03, 0.72, 0.07, 293.66);
+          this.playNoiseBurst(now, 1.05, 0.24, 2800, 320, 0.75);
+        }
         break;
       case 'obstacle_destroy':
         if (now - this.lastDestroySfxAt < 0.045) break;

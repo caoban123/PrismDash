@@ -124,12 +124,30 @@ export function drawZenitsuThunderFlash(
   ctx.fillStyle = g;
   ctx.fillRect(startX, centerY - outerH, len, outerH * 2);
 
-  // Blinding jagged golden-white thunderclap bolt cutting straight across 20m!
+  // Blinding jagged golden-white Z-shaped Thunderclap bolt + flash-step speed silhouettes cutting across 20m!
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  drawBolt(ctx, startX, originY, endX - 6, centerY, 16, halfH * 0.42 * fadeScale, time * 1.6, '#facc15', 14 * fadeScale, '#ffffff', 6 * fadeScale);
-  drawBolt(ctx, startX, centerY - halfH * 0.45, endX - 12, centerY + halfH * 0.3, 14, halfH * 0.55 * fadeScale, time * 2.1 + 3, '#38bdf8', 5.5 * fadeScale, '#fef9c3', 2.4 * fadeScale);
-  drawBolt(ctx, startX, centerY + halfH * 0.45, endX - 12, centerY - halfH * 0.3, 14, halfH * 0.55 * fadeScale, time * 2.4 + 7, '#f59e0b', 5.5 * fadeScale, '#ffffff', 2.4 * fadeScale);
+  const z1x = startX + len * 0.34;
+  const z1y = centerY - halfH * 0.62;
+  const z2x = startX + len * 0.68;
+  const z2y = centerY + halfH * 0.56;
+  // Iconic Z-path thunderclap flash!
+  drawBolt(ctx, startX, originY, z1x, z1y, 8, 12 * fadeScale, time * 2.0, '#facc15', 14 * fadeScale, '#ffffff', 6 * fadeScale);
+  drawBolt(ctx, z1x, z1y, z2x, z2y, 8, 12 * fadeScale, time * 2.2 + 2, '#fde047', 14 * fadeScale, '#ffffff', 6 * fadeScale);
+  drawBolt(ctx, z2x, z2y, endX - 6, centerY, 8, 12 * fadeScale, time * 2.4 + 4, '#facc15', 14 * fadeScale, '#ffffff', 6 * fadeScale);
+  drawBolt(ctx, startX, centerY, endX - 8, centerY, 16, halfH * 0.36 * fadeScale, time * 1.9 + 6, '#38bdf8', 5.5 * fadeScale, '#fef9c3', 2.4 * fadeScale);
+
+  // 3 golden flash-step afterimage streaks along the Z-vertices
+  for (const [ax, ay] of [
+    [z1x, z1y],
+    [z2x, z2y],
+    [endX - 16, centerY],
+  ]) {
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(ax, ay, 24 * fadeScale, 10 * fadeScale, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Sonic boom thunderclap shock-rings bursting along the flash line
   for (let i = 0; i < 4; i++) {
@@ -893,6 +911,37 @@ export function drawZoroKingOfHell(
   ctx.fillStyle = wg;
   ctx.fillRect(startX, orbY - r * 1.15, Math.max(10, orbX - startX), r * 2.3);
 
+  // Looming translucent 3-headed 6-armed ASURA Demon Aura silhouette behind Zoro's slashes!
+  ctx.save();
+  ctx.translate(orbX - r * 0.42, orbY - r * 0.15);
+  ctx.globalAlpha *= 0.45;
+  ctx.fillStyle = '#052e16';
+  ctx.strokeStyle = '#4ade80';
+  ctx.lineWidth = 4;
+  // Center + left/right demon heads & horned halo
+  for (const hx of [-r * 0.42, 0, r * 0.42]) {
+    ctx.beginPath();
+    ctx.arc(hx, -r * 0.62 + Math.abs(hx) * 0.25, r * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Piercing glowing crimson-emerald demon eyes
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(hx - 10, -r * 0.64 + Math.abs(hx) * 0.25, 20, 6);
+    ctx.fillStyle = '#052e16';
+  }
+  // 6 fanning demon arms holding spectral emerald swords!
+  for (let a = -2; a <= 2; a++) {
+    if (a === 0) continue;
+    const ang = a * 0.34;
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 0.1);
+    ctx.lineTo(Math.cos(ang) * r * 1.15, Math.sin(ang) * r * 0.95);
+    ctx.stroke();
+  }
+  ctx.restore();
+
   // 3 COLOSSAL intersecting emerald-black Haki Demon Slash crescents!
   const tilts = [-0.42, 0, 0.42];
   for (let i = 0; i < 3; i++) {
@@ -989,6 +1038,35 @@ export function drawSasukeIndraArrow(
 
   const startX = Math.min(launchX, orbX - r * 0.8);
   const shaft = Math.max(40, orbX - startX);
+
+  // Towering translucent ROYAL-VIOLET SUSANOO ARMORED GIANT looming at launchX drawing its celestial bow!
+  ctx.save();
+  ctx.translate(startX - 18, orbY - r * 0.48);
+  ctx.globalAlpha *= 0.55;
+  ctx.fillStyle = 'rgba(76, 29, 149, 0.58)';
+  ctx.strokeStyle = '#c084fc';
+  ctx.lineWidth = 5;
+  // Susanoo horned tengu-samurai helmet & towering shoulders
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.65, r * 0.95);
+  ctx.lineTo(-r * 0.45, -r * 0.35);
+  ctx.lineTo(-r * 0.12, -r * 0.85);
+  ctx.lineTo(r * 0.22, -r * 0.55);
+  ctx.lineTo(r * 0.58, r * 0.25);
+  ctx.lineTo(r * 0.42, r * 0.95);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Glowing yellow Susanoo eyes
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(r * 0.04, -r * 0.58, r * 0.18, r * 0.07);
+  // Giant violet energy bow arc
+  ctx.strokeStyle = '#e9d5ff';
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.arc(r * 0.15, r * 0.25, r * 1.05, -Math.PI * 0.42, Math.PI * 0.42);
+  ctx.stroke();
+  ctx.restore();
 
   // Colossal violet-azure Indra's Arrow shaft blasting 60m!
   ctx.save();
@@ -1166,6 +1244,22 @@ export function drawSaitamaSeriousPunch(
   ctx.closePath();
   ctx.fill();
 
+  // Iconic One Punch Man SKY-SPLITTING PARTED CLOUD WALLS pushed violently above & below the Serious Punch!
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 3.5;
+  for (const dir of [-1, 1]) {
+    for (let c = 0; c < 6; c++) {
+      const cx = startX + ((c + 0.5) / 6) * span;
+      const cy = orbY + dir * (r * (1.28 + (c % 2) * 0.14));
+      const cr = r * (0.28 + (c % 3) * 0.08);
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
   // Sharp jagged manga speed-lines ripping horizontally across the shockwave
   for (let i = 0; i < 14; i++) {
     const offY = ((i - 6.5) / 6.5) * r * 1.15;
@@ -1249,6 +1343,24 @@ export function drawSukunaFugaArrow(
 
   const startX = Math.min(launchX, orbX - r * 0.6);
   const span = Math.max(40, orbX - startX);
+
+  // Towering ominous Malevolent Shrine (Phục Ma Ngự Trù Tử) silhouette rising behind the Furnace fire pillar!
+  ctx.save();
+  ctx.translate(orbX - r * 0.3, 4);
+  ctx.fillStyle = 'rgba(15, 2, 8, 0.72)';
+  ctx.strokeStyle = '#ff1e56';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-r * 1.45, -r * 1.65);
+  ctx.quadraticCurveTo(0, -r * 2.15, r * 1.45, -r * 1.65);
+  ctx.lineTo(r * 1.15, -r * 1.35);
+  ctx.lineTo(-r * 1.15, -r * 1.35);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(-r * 0.82, -r * 1.35, r * 0.2, r * 1.35);
+  ctx.fillRect(r * 0.62, -r * 1.35, r * 0.2, r * 1.35);
+  ctx.restore();
 
   // Towering vertical thermobaric Furnace fire-pillar erupting around the arrow head!
   const pillar = ctx.createLinearGradient(orbX - r * 1.15, orbY, orbX + r * 1.15, orbY);
@@ -1341,7 +1453,7 @@ export function drawJinwooShadowArise(
   const startX = Math.min(launchX, orbX - r * 0.6);
   const span = Math.max(40, orbX - startX);
 
-  // Dark obsidian-violet Shadow Army surge blanket across [startX, orbX]
+  // Dark obsidian-violet Shadow Army surge blanket + cracked Shadow Monarch ground portal across [startX, orbX]!
   const surge = ctx.createLinearGradient(startX, orbY, orbX + r, orbY);
   surge.addColorStop(0, 'rgba(9, 5, 24, 0)');
   surge.addColorStop(0.45, 'rgba(30, 27, 75, 0.72)');
@@ -1349,6 +1461,33 @@ export function drawJinwooShadowArise(
   surge.addColorStop(1, 'rgba(56, 189, 248, 0.55)');
   ctx.fillStyle = surge;
   ctx.fillRect(startX, orbY - r * 1.15, span + r * 0.5, r * 2.3);
+
+  // Cracked ground Shadow Portal + grasping obsidian shadow hands erupting along the 60m track!
+  ctx.fillStyle = 'rgba(9, 5, 24, 0.92)';
+  ctx.fillRect(startX, -14, span + r * 0.6, 18);
+  ctx.strokeStyle = '#a855f7';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(startX, -14);
+  ctx.lineTo(startX + span + r * 0.6, -14);
+  ctx.stroke();
+
+  for (let h = 0; h < 6; h++) {
+    const hx = startX + ((h + 0.5) / 6) * span;
+    const hh = r * (0.48 + (h % 2) * 0.24) + Math.sin(time * 12 + h) * 14;
+    ctx.fillStyle = '#090517';
+    ctx.strokeStyle = h % 2 === 0 ? '#7c3aed' : '#38bdf8';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(hx - 14, 0);
+    ctx.lineTo(hx - 8, -hh);
+    ctx.lineTo(hx, -hh - 18);
+    ctx.lineTo(hx + 10, -hh);
+    ctx.lineTo(hx + 16, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
 
   // Billowing dark-violet shadow aura sphere at vanguard
   ctx.save();
