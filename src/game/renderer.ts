@@ -15,7 +15,8 @@ import {
 import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
 import { drawLuffyGear } from './luffyVfx';
-import { drawTanjiroMark } from './tanjiroVfx';
+import { drawTanjiroEmbers } from './tanjiroVfx';
+import { TANJIRO } from './tanjiro';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -575,8 +576,7 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
-        case 'tanjiro_mark':
-          this.spawnCallout(ev.x, ev.y + 58, 'ẤN DIỆT QUỶ', '#ffdd99');
+        case 'tanjiro_dawn_charge':
           this.spawnShockwave(ev.x, ev.y, 76, '#df5c3e', 0.30);
           break;
         case 'zenitsu_focus':
@@ -2186,7 +2186,14 @@ export class PrismDashRenderer {
     const biome = BIOMES[sim.biomeIndex % BIOMES.length];
     const signatureUltimate = sim.signature?.cast?.slot === 'Q' ? sim.signature.cast : null;
     const legacyUltimate = sim.hollowPurple?.active ? sim.hollowPurple : null;
-    const ultimateCutIn = signatureUltimate ?? legacyUltimate;
+    const dawn = sim.signature?.effects.find((effect) => effect.material === 'tanjiro-dawn');
+    const dawnCutIn = dawn && {
+      elapsed: dawn.age,
+      chargeDuration: dawn.delay,
+      duration: dawn.delay + dawn.duration,
+      phase: dawn.stage === 'warning' ? 'charge' as const : 'beam' as const,
+    };
+    const ultimateCutIn = dawnCutIn ?? signatureUltimate ?? legacyUltimate;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2383,7 +2390,7 @@ export class PrismDashRenderer {
         if (isInvincible && skin.id === 'luffy') {
           drawLuffyGear(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'tanjiro') {
-          drawTanjiroMark(ctx, sim, cameraX);
+          drawTanjiroEmbers(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2829,7 +2836,10 @@ export class PrismDashRenderer {
       } else {
         const gearPunch = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
           effect.gear && (effect.material === 'haki' || effect.material === 'luffy-impact'));
-        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, gearPunch ? {
+        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawnCutIn ? {
+          chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
+          sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
+        } : gearPunch ? {
           chargeMain: 'GEAR 5 · TỤ LỰC', chargeSub: 'LUFFY MŨ RƠM', main: 'ĐẠI QUYỀN BÌNH MINH',
           sub: `GEAR 5 · ${ULTIMATE_SHOWCASE.luffy.reach}M + SÓNG ${ULTIMATE_SHOWCASE.luffy.wave}M`,
         } : undefined);

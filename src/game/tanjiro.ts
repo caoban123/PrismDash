@@ -1,5 +1,5 @@
 export const TANJIRO = {
-  water: { reach: 9, radius: 24, charge: 0.055, duration: 0.38 },
-  sun: { reach: 16, charge: 0.32, wheelDuration: 0.27, riseDelay: 0.22, riseDuration: 0.30 },
-  mark: { duration: 7, link: 0.60, inputBuffer: 0.14, reach: 12, radius: 31 },
+  water: { reach: 20, radius: 29, charge: 0.055, duration: 0.62 },
+  sun: { reach: 32, charge: 0.32, wheelDuration: 0.49, riseDelay: 0.25, riseDuration: 0.57 },
+  dawn: { reach: 42, radius: 82, charge: 0.44, duration: 1.10, travelFraction: 0.75 },
 } as const;

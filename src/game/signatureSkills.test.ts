@@ -13,7 +13,7 @@ import { drawLuffyGear, drawLuffySkill } from './luffyVfx';
 import { ZENITSU } from './zenitsu';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { TANJIRO } from './tanjiro';
-import { drawTanjiroMark, drawTanjiroSkill } from './tanjiroVfx';
+import { drawTanjiroEmbers, drawTanjiroSkill } from './tanjiroVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -229,20 +229,6 @@ test('Zenitsu strikes a swept dash at high speed, reaching separate heights on Q
   const ultimateDash = fixture('zenitsu');
   advance(ultimateDash, 0.61, ultimate);
   assert.ok(ultimateDash.player.y > 55);
-});
-
-test('Tanjiro can link F at the end of Q only while marked', () => {
-  const normal = fixture('tanjiro');
-  const marked = fixture('tanjiro');
-  advance(marked, 0, form);
-  for (const state of [normal, marked]) {
-    advance(state, 0.74, ultimate);
-    advance(state, 0, fire);
-    advance(state, 0.21);
-  }
-  assert.equal(normal.ammo, 10);
-  assert.equal(marked.ammo, 7);
-  assert.ok(marked.signature?.effects.some((effect) => effect.material === 'tanjiro-dawn'));
 });
 
 test('Naruto clones strike distinct lanes without moving the real player', () => {
@@ -625,47 +611,45 @@ test('Zenitsu VFX draws charge, traces and form without leaking Canvas state', (
 });
 
 test('Tanjiro water stays low while the second Sun cut reaches a higher lane', () => {
-  const waterLow = target('water-target', 182);
-  const waterHigh = target('water-above', 182, 104, 'sawblade');
+  const waterLow = target('water-target', 494);
+  const waterHigh = target('water-above', 494, 104, 'sawblade');
   const waterFar = target('water-far', 44 + TANJIRO.water.reach * 24 + 6);
   const water = fixture('tanjiro', waterLow, waterHigh, waterFar);
-  advance(water, 0.5, fire);
+  advance(water, 0.75, fire);
   assert.ok(waterLow.destroyed && !waterHigh.destroyed && !waterFar.destroyed);
 
-  const low = target('under-wheel', 260);
-  const high = target('rising-lane', 306, 106, 'sawblade');
-  const far = target('past-edge', 44 + TANJIRO.sun.reach * 24 + 4, 121);
+  const low = target('under-wheel', 746);
+  const high = target('rising-lane', 716, 164, 'sawblade');
+  const far = target('past-edge', 44 + TANJIRO.sun.reach * 24 + 4, 187);
   const sun = fixture('tanjiro', low, high, far);
   const events = stepSimulation(sun, 1 / 120, ultimate);
-  for (let i = 0; i < 62; i += 1) events.push(...stepSimulation(sun, 1 / 120, idle));
+  for (let i = 0; i < 98; i += 1) events.push(...stepSimulation(sun, 1 / 120, idle));
   assert.ok(low.destroyed && !high.destroyed);
   for (let i = 0; i < 48; i += 1) events.push(...stepSimulation(sun, 1 / 120, idle));
   assert.ok(high.destroyed && !far.destroyed);
   assert.deepEqual(events.filter((event) => event.type === 'tanjiro_sword').map((event) => event.detail), ['tanjiro-wheel', 'tanjiro-rise']);
 });
 
-test('The Demon Slayer Mark grants one Dawn Cut and expires back to Water Dragon', () => {
-  const marked = fixture('tanjiro');
-  advance(marked, 0, form);
-  advance(marked, 0.9, ultimate);
-  assert.ok(marked.signature!.tanjiroLinkUntil! > marked.time);
-  advance(marked, 0, fire);
-  const dawn = marked.signature!.effects.find((effect) => effect.material === 'tanjiro-dawn');
-  assert.ok(dawn);
-  assert.equal(dawn.shape.to.x + dawn.shape.radius - dawn.shape.from.x, TANJIRO.mark.reach * 24);
-  assert.equal(marked.signature?.tanjiroLinkUntil, 0);
-  advance(marked, 0.65);
-  advance(marked, 0, fire);
-  assert.equal(marked.signature!.effects[0].material, 'tanjiro-water');
-
-  const expired = fixture('tanjiro');
-  advance(expired, 0, form);
-  advance(expired, 0.85 + TANJIRO.mark.link + 0.12, ultimate);
-  advance(expired, 0, fire);
-  assert.equal(expired.signature!.effects[0].material, 'tanjiro-water');
+test('Tanjiro B spends energy for a charged crescent that sweeps low and high up to 42m', () => {
+  const near = target('first', 150);
+  const high = target('above', 514, 148, 'sawblade');
+  const edge = target('dawn-edge', 44 + TANJIRO.dawn.reach * 24 - 4, 28, 'sawblade');
+  const far = target('past-edge', 44 + TANJIRO.dawn.reach * 24 + 4, 28, 'sawblade');
+  const state = fixture('tanjiro', near, high, edge, far);
+  const events = stepSimulation(state, 1 / 120, form);
+  assert.equal(state.energy, 0);
+  assert.equal(state.ammo, 15);
+  assert.equal(state.signature?.effects[0].stage, 'warning');
+  advance(state, TANJIRO.dawn.charge - 0.07, form);
+  assert.equal(state.signature?.effects.length, 1);
+  assert.ok(!near.destroyed && !high.destroyed && !edge.destroyed);
+  for (let i = 0; i < 165; i += 1) events.push(...stepSimulation(state, 1 / 120, idle));
+  assert.ok(near.destroyed && high.destroyed && edge.destroyed && !far.destroyed);
+  assert.equal(events.filter((event) => event.type === 'tanjiro_sword' && event.detail === 'tanjiro-dawn').length, 1);
+  assert.equal(state.invincibleTimer, 0);
 });
 
-test('Tanjiro water, sun and marked follow-up produce finite balanced Canvas paths', () => {
+test('Tanjiro water, sun and dawn produce finite balanced Canvas paths', () => {
   let saves = 0;
   const ctx = new Proxy({}, {
     get(_target, name) {
@@ -679,15 +663,14 @@ test('Tanjiro water, sun and marked follow-up produce finite balanced Canvas pat
   }) as CanvasRenderingContext2D;
   const state = fixture('tanjiro');
   const rendered = new Set<string>();
-  advance(state, 0, form);
-  for (const [command, frames] of [[fire, 63], [ultimate, 111], [fire, 64]] as const) {
+  for (const [command, frames] of [[fire, 90], [ultimate, 143], [form, 188]] as const) {
     stepSimulation(state, 1 / 120, command);
     for (let i = 0; i < frames; i += 1) {
       for (const effect of state.signature!.effects) {
         assert.equal(drawTanjiroSkill(ctx, state, effect, 9), true);
         if (effect.stage === 'active' && effect.material) rendered.add(effect.material);
       }
-      drawTanjiroMark(ctx, state, 9);
+      drawTanjiroEmbers(ctx, state, 9);
       assert.equal(saves, 0);
       stepSimulation(state, 1 / 120, idle);
     }

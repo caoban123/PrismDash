@@ -26,7 +26,7 @@ function sample(effect: SkillEffect, sim: SimulationState, t: number, camera: nu
 }
 
 function ribbon(ctx: CanvasRenderingContext2D, effect: SkillEffect, sim: SimulationState, camera: number, phase: number, water: boolean): void {
-  const depth = effect.material === 'tanjiro-rise' ? 0.42 : 0.53;
+  const depth = water ? 0.80 : 0.74;
   const head = sample(effect, sim, phase, camera);
   const tail = sample(effect, sim, Math.max(0, phase - depth), camera);
   const r = effect.shape.radius;
@@ -37,8 +37,8 @@ function ribbon(ctx: CanvasRenderingContext2D, effect: SkillEffect, sim: Simulat
   light.addColorStop(0.93, water ? '#aaf0fa' : '#ffcd63');
   light.addColorStop(1, water ? '#eafdff' : '#ffefb5');
   const points: Point[] = [];
-  for (let i = 0; i <= 20; i += 1) {
-    const time = Math.max(0, phase - depth * (1 - i / 20));
+  for (let i = 0; i <= 36; i += 1) {
+    const time = Math.max(0, phase - depth * (1 - i / 36));
     points.push(sample(effect, sim, time, camera));
   }
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -53,7 +53,7 @@ function ribbon(ctx: CanvasRenderingContext2D, effect: SkillEffect, sim: Simulat
   ctx.lineWidth = 2.8;
   ctx.strokeStyle = water ? '#edfaff' : '#fff5bc';
   trail(ctx, points.map((point, i) => ({
-    x: point.x, y: point.y - r * Math.sin((i / 20) * Math.PI) * 0.26,
+    x: point.x, y: point.y - r * Math.sin((i / 36) * Math.PI) * 0.26,
   })));
   drawMaterialDust(ctx, tail.x, tail.y + r * 0.48, Math.max(16, head.x - tail.x), r * 0.63, phase * 0.36, water ? 0.25 : 0.39);
   ctx.globalAlpha = 1;
@@ -98,7 +98,7 @@ function waterCrest(ctx: CanvasRenderingContext2D, p: Point, r: number, phase: n
   ctx.restore();
 }
 
-function sunEdge(ctx: CanvasRenderingContext2D, p: Point, radius: number, t: number, rise: boolean, dawn: boolean): void {
+function sunEdge(ctx: CanvasRenderingContext2D, p: Point, radius: number, t: number, rise: boolean): void {
   ctx.save();
   ctx.translate(p.x, p.y);
   ctx.rotate(rise ? -0.54 : -0.17);
@@ -108,7 +108,7 @@ function sunEdge(ctx: CanvasRenderingContext2D, p: Point, radius: number, t: num
   ctx.fillRect(-radius * 2, -radius * 2, radius * 4, radius * 4);
   const start = -Math.PI * (rise ? 0.94 : 0.26) + t * (rise ? 0.72 : 2.5);
   const sweep = rise ? Math.PI * 1.22 : TAU * 0.83;
-  for (const [width, tint, alpha] of [[12, '#c6322c', 0.68], [6, '#ff8032', 0.96], [2.5, dawn ? '#fff8df' : '#ffdd87', 0.98]] as const) {
+  for (const [width, tint, alpha] of [[12, '#c6322c', 0.68], [6, '#ff8032', 0.96], [2.5, '#fff2ad', 0.98]] as const) {
     ctx.globalAlpha = alpha;
     ctx.lineWidth = width;
     ctx.strokeStyle = tint;
@@ -131,13 +131,89 @@ function sunEdge(ctx: CanvasRenderingContext2D, p: Point, radius: number, t: num
   ctx.restore();
 }
 
+function drawDawn(ctx: CanvasRenderingContext2D, sim: SimulationState, effect: SkillEffect, camera: number): void {
+  const { travelFraction, radius } = TANJIRO.dawn;
+  const start = sample(effect, sim, 0, camera);
+  if (effect.stage === 'warning') {
+    const charge = clamp(effect.age / effect.delay);
+    const sunRadius = radius * (0.40 + charge * 0.82);
+    const glow = ctx.createRadialGradient(start.x, start.y, 0, start.x, start.y, sunRadius * 1.8);
+    glow.addColorStop(0, '#fff0b993');
+    glow.addColorStop(0.43, '#ff922c50');
+    glow.addColorStop(1, '#b91e1700');
+    ctx.globalAlpha = charge;
+    ctx.fillStyle = glow;
+    ctx.fillRect(start.x - sunRadius * 1.8, start.y - sunRadius * 1.8, sunRadius * 3.6, sunRadius * 3.6);
+    ctx.lineWidth = 2 + 2 * charge;
+    ctx.strokeStyle = '#ffc56a';
+    ctx.beginPath();
+    ctx.arc(start.x, start.y, sunRadius, -Math.PI / 2, -Math.PI / 2 + charge * TAU);
+    ctx.stroke();
+    return;
+  }
+
+  const t = clamp((effect.age - effect.delay) / effect.duration);
+  const tip = sample(effect, sim, t, camera);
+  const fade = 1 - clamp((t - travelFraction) / (1 - travelFraction));
+  const wake = Array.from({ length: 41 }, (_, i) => sample(effect, sim, Math.min(t, travelFraction) * i / 40, camera));
+  const light = ctx.createLinearGradient(start.x, start.y, tip.x + 1, tip.y);
+  light.addColorStop(0, '#6e1a1900');
+  light.addColorStop(0.45, '#c94520');
+  light.addColorStop(0.82, '#f69337');
+  light.addColorStop(1, '#ffe6a3');
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [width, opacity] of [[88, 0.14], [45, 0.28], [14, 0.72], [2, 0.94]] as const) {
+    ctx.globalAlpha = fade * opacity;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = width === 2 ? '#fff0bf' : light;
+    trail(ctx, wake);
+  }
+
+  for (let i = 0; i < 46; i += 1) {
+    const seed = grain(i * 7);
+    const p = wake[Math.floor(seed * 40)];
+    const x = p.x - 64 * t * grain(i + 40);
+    const y = p.y - (9 + grain(i + 71) * 126) * (0.24 + t);
+    ctx.globalAlpha = (0.26 + seed * 0.61) * (1 - t);
+    ctx.strokeStyle = i % 4 ? '#ff8034' : '#fff3ca';
+    ctx.lineWidth = 0.8 + seed * 2.4;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x - (4 + seed * 27), y + 5 + seed * 10);
+    ctx.stroke();
+  }
+
+  ctx.translate(tip.x, tip.y);
+  const corona = ctx.createRadialGradient(0, 0, 0, 0, 0, radius * 1.45);
+  corona.addColorStop(0, '#ffe8aba0');
+  corona.addColorStop(0.46, '#f5813949');
+  corona.addColorStop(1, '#c72d1900');
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = corona;
+  ctx.fillRect(-radius * 1.45, -radius * 1.45, radius * 2.9, radius * 2.9);
+  const edge = ctx.createLinearGradient(0, -radius, 0, radius);
+  edge.addColorStop(0, '#87192200');
+  edge.addColorStop(0.16, '#e9542a');
+  edge.addColorStop(0.49, '#fff5c9');
+  edge.addColorStop(0.79, '#ffb847');
+  edge.addColorStop(1, '#a8251600');
+  ctx.fillStyle = edge;
+  ctx.beginPath();
+  ctx.moveTo(-radius * 0.75, -radius);
+  ctx.bezierCurveTo(radius * 1.32, -radius * 0.77, radius * 1.24, radius * 0.77, -radius * 0.74, radius);
+  ctx.bezierCurveTo(radius * 0.57, radius * 0.59, radius * 0.57, -radius * 0.55, -radius * 0.75, -radius);
+  ctx.fill();
+}
+
 export function drawTanjiroSkill(ctx: CanvasRenderingContext2D, sim: SimulationState, effect: SkillEffect, camera: number): boolean {
   const material = effect.material;
   if (sim.signature?.skinId !== 'tanjiro' || !material?.startsWith('tanjiro-')) return false;
   const water = material === 'tanjiro-water';
   const rise = material === 'tanjiro-rise';
   ctx.save();
-  if (effect.stage === 'warning') {
+  if (material === 'tanjiro-dawn') {
+    drawDawn(ctx, sim, effect, camera);
+  } else if (effect.stage === 'warning') {
     const guide = Array.from({ length: 15 }, (_, i) => sample(effect, sim, i / 14, camera));
     ctx.globalAlpha = rise && effect.age < TANJIRO.sun.charge ? 0.33 : 0.73;
     ctx.strokeStyle = water ? '#a5edff' : rise ? '#ffbd78' : '#ff8554';
@@ -149,19 +225,18 @@ export function drawTanjiroSkill(ctx: CanvasRenderingContext2D, sim: SimulationS
     const tip = { x: effect.shape.to.x - camera, y: -effect.shape.to.y };
     ribbon(ctx, effect, sim, camera, t, water);
     if (water) waterCrest(ctx, tip, effect.shape.radius, t);
-    else sunEdge(ctx, tip, effect.shape.radius, t, rise, material === 'tanjiro-dawn');
+    else sunEdge(ctx, tip, effect.shape.radius, t, rise);
   }
   ctx.restore();
   return true;
 }
 
-export function drawTanjiroMark(ctx: CanvasRenderingContext2D, sim: SimulationState, camera: number): void {
+export function drawTanjiroEmbers(ctx: CanvasRenderingContext2D, sim: SimulationState, camera: number): void {
   const runtime = sim.signature;
   if (runtime?.skinId !== 'tanjiro' || sim.invincibleTimer <= 0) return;
   const p = sim.player;
   const x = p.x + p.size * 0.55 - camera;
   const y = -p.y - p.height * 0.64;
-  const ready = (runtime.tanjiroLinkUntil ?? 0) > sim.time;
   const time = sim.time;
   ctx.save();
   ctx.translate(x, y);
@@ -169,20 +244,10 @@ export function drawTanjiroMark(ctx: CanvasRenderingContext2D, sim: SimulationSt
     const cycle = (time * (0.68 + grain(i) * 0.24) + grain(i * 13)) % 1;
     const dx = Math.sin(i * 2.21 + time * 1.9) * (22 + cycle * 10);
     const dy = 17 - cycle * 45;
-    const r = 1.1 + grain(i + 17) * (ready ? 3.1 : 1.55);
-    ctx.globalAlpha = Math.sin(cycle * Math.PI) * (ready ? 0.89 : 0.41);
+    const r = 1.1 + grain(i + 17) * 1.8;
+    ctx.globalAlpha = Math.sin(cycle * Math.PI) * 0.56;
     ctx.fillStyle = i % 4 ? '#ff8850' : '#fff0ad';
     ctx.beginPath(); ctx.ellipse(dx, dy, r * 0.68, r, -0.3, 0, TAU); ctx.fill();
-  }
-  if (ready) {
-    ctx.globalAlpha = 0.8;
-    ctx.strokeStyle = '#ffde8d';
-    ctx.lineWidth = 2.0;
-    ctx.beginPath();
-    ctx.moveTo(-35, 12);
-    ctx.quadraticCurveTo(-30, 21, -12, 21);
-    ctx.quadraticCurveTo(15, 22, 36, 10);
-    ctx.stroke();
   }
   ctx.restore();
 }

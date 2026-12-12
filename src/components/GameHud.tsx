@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { SIGNATURE_KITS } from '../game/signatureSkills';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from '../game/ultimateShowcase';
 import { LUFFY } from '../game/luffy';
+import { TANJIRO } from '../game/tanjiro';
 import {
   Camera,
   CameraOff,
@@ -363,6 +364,7 @@ export const GameHud = memo(function GameHud({
   const ultimateRange = signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
+  const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m` : undefined;
   const hasSkills = Boolean(kit);
   const isArminColossalNow = equippedSkin.variant === 'armin' && (invincibleActive || titanFormActive);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
@@ -580,9 +582,9 @@ export const GameHud = memo(function GameHud({
             invincibleActive
               ? gearFive ? `Gear 5 · Nhảy từ sàn tạo xung ${LUFFY.gear.bounceReach}m`
                 : equippedSkin.id === 'zenitsu' ? 'Cúi để lướt né, rồi bấm F phản kích. Hồi lượt né khi đáp đất.'
-                  : equippedSkin.id === 'tanjiro' ? 'Tung Q rồi bấm F khi vòng lửa thứ hai kết thúc để nối Kiếm Bình Minh.' : `Đang kích hoạt ${formName}`
+                  : `Đang kích hoạt ${formName}`
               : energyReady
-                ? `Kích hoạt ${formName} (${formDuration}s) bằng phím B`
+                ? `Kích hoạt ${formName} (${formRange ?? `${formDuration}s`}) bằng phím B`
                 : `Nhặt năng lượng (${energyOrbs}/5) để kích hoạt ${formName}`
           }
           aria-label={
@@ -664,9 +666,9 @@ export const GameHud = memo(function GameHud({
             }`}
           >
             {invincibleActive
-              ? equippedSkin.id === 'zenitsu' ? '↓ NÉ · F CHÉM' : equippedSkin.id === 'tanjiro' ? 'Q → F NỐI CHIÊU'
+              ? equippedSkin.id === 'zenitsu' ? '↓ NÉ · F CHÉM'
                 : signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN'
-              : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
+              : energyReady ? (formRange ? `[B] · ${formRange.toUpperCase()}` : 'BẤM [B]') : `${energyOrbs}/5 CỤC`}
           </span>
         </button>
         )}
@@ -974,14 +976,14 @@ export const GameHud = memo(function GameHud({
           <div className="hidden sm:block text-[10.5px] font-mono-num text-[#cbd5e1]/85 hud-stroke">
             {isTraining
               ? hasSkills
-                ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} ${formDuration}s (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
+                ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} ${formRange ?? `${formDuration}s`} (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
                 : `PHÒNG LUYỆN // NHÂN VẬT MẶC ĐỊNH CHƯA CÓ SKILL · CHỌN SKIN PHÍA TRÊN ĐỂ TEST CHIÊU · SPACE: Nhảy · ↓: Lép · P: Dừng`
               : aiReady
                 ? hasSkills
                   ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel}`
                   : `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · P: Dừng (Mở khóa skin để có Skill)`
                 : hasSkills
-                  ? `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel} ${formDuration}s · P: Dừng`
+                  ? `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel} ${formRange ?? `${formDuration}s`} · P: Dừng`
                   : `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · P: Dừng · (Mở khóa nhân vật trong Cửa Hàng để dùng Skill)`}
           </div>
         </div>

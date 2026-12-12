@@ -17,7 +17,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   luffy: { fire: `${LUFFY.jet.reach}m · Gear 5 ${LUFFY.jet.gearReach}m`, ultimate: `${ULTIMATE_SHOWCASE.luffy.reach}m + ${ULTIMATE_SHOWCASE.luffy.wave}m sóng`, form: LUFFY.gear.duration },
   'cyber-agent': { fire: '18m · đánh dấu', ultimate: `${ULTIMATE_SHOWCASE['cyber-agent'].reach}m · pháo từ trên`, form: 8 },
   zenitsu: { fire: `${ZENITSU.flash.reach}m · phản kích ${ZENITSU.flash.counterReach}m`, ultimate: `${ZENITSU.dragon.reach}m · ba nhịp lướt`, form: ZENITSU.form.duration },
-  tanjiro: { fire: `${TANJIRO.water.reach}m · nối chiêu ${TANJIRO.mark.reach}m`, ultimate: `${TANJIRO.sun.reach}m · hai vòng`, form: TANJIRO.mark.duration },
+  tanjiro: { fire: `${TANJIRO.water.reach}m · rồng xuyên`, ultimate: `${TANJIRO.sun.reach}m · hai đường chém`, form: TANJIRO.dawn.charge + TANJIRO.dawn.duration },
   naruto: { fire: '12m · phân thân', ultimate: `${ULTIMATE_SHOWCASE.naruto.reach}m · vùng xoáy`, form: 8 },
   'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: `${ULTIMATE_SHOWCASE['shadow-ninja'].reach}m · quay về`, form: 7 },
   zoro: { fire: '10m · ba cao độ', ultimate: `${ULTIMATE_SHOWCASE.zoro.reach}m · Tam Thiên`, form: 7 },
@@ -101,8 +101,6 @@ export interface SignatureRuntime {
   zenitsuTraces?: ZenitsuTrace[];
   zenitsuCounterReady?: boolean;
   zenitsuDodgeAt?: number;
-  tanjiroLinkUntil?: number;
-  tanjiroBufferedFire?: boolean;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -533,32 +531,25 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
       return ZENITSU.dragon.durationPerCut * 3 + ZENITSU.dragon.gap * 2;
     case 'tanjiro':
       if (isF) {
-        const linked = powered && (runtime.tanjiroLinkUntil ?? 0) > sim.time;
-        runtime.tanjiroLinkUntil = 0;
-        const radius = linked ? TANJIRO.mark.radius : TANJIRO.water.radius;
-        const reach = linked ? TANJIRO.mark.reach : TANJIRO.water.reach;
-        const floor = Math.max(13, origin.y - 11);
+        const { radius, reach, charge, duration } = TANJIRO.water;
+        const floor = Math.max(13, origin.y - 14);
         const end = point(aim(reach - radius / PIXELS_PER_METER).x, floor);
-        addEffect(runtime, linked ? 'fire' : 'water', shape(origin, end, radius), TANJIRO.water.charge, TANJIRO.water.duration,
-          (t) => circle(point(mix(origin, end, t).x, floor + Math.sin(t * Math.PI) * (linked ? 41 : 30)), radius),
-          { material: linked ? 'tanjiro-dawn' : 'tanjiro-water' });
-        return TANJIRO.water.charge + TANJIRO.water.duration;
+        addEffect(runtime, 'water', shape(origin, end, radius), charge, duration,
+          (t) => circle(point(mix(origin, end, t).x, floor + Math.abs(Math.sin(t * Math.PI * 2)) * 28), radius),
+          { material: 'tanjiro-water' });
+        return charge + duration;
       }
       {
-        runtime.tanjiroLinkUntil = 0;
+        const { reach, wheelDuration, riseDelay, riseDuration } = TANJIRO.sun;
         const low = point(origin.x, Math.max(19, origin.y - 14));
-        const wheelEnd = point(aim(TANJIRO.sun.reach - 29 / PIXELS_PER_METER).x, low.y);
-        addEffect(runtime, 'fire', shape(low, wheelEnd, 29), delay, TANJIRO.sun.wheelDuration, (t) =>
-          circle(point(mix(low, wheelEnd, t).x, low.y + Math.sin(t * Math.PI) * 21), 29), { material: 'tanjiro-wheel' });
-        const riser = point(aim(TANJIRO.sun.reach - 28 / PIXELS_PER_METER).x, origin.y + 117);
-        addEffect(runtime, 'fire', shape(low, riser, 28), delay + TANJIRO.sun.riseDelay, TANJIRO.sun.riseDuration, (t) =>
-          circle(point(mix(low, riser, t).x, low.y + (riser.y - low.y) * t ** 1.35), 28), {
-            material: 'tanjiro-rise',
-            onEnd: (_at, state) => {
-              if (state.invincibleTimer > 0) runtime.tanjiroLinkUntil = state.time + TANJIRO.mark.link;
-            },
-          });
-        return TANJIRO.sun.riseDelay + TANJIRO.sun.riseDuration;
+        const wheelEnd = point(aim(reach - 36 / PIXELS_PER_METER).x, low.y);
+        addEffect(runtime, 'fire', shape(low, wheelEnd, 36), delay, wheelDuration, (t) =>
+          circle(point(mix(low, wheelEnd, t).x, low.y + Math.sin(t * Math.PI) * 25), 36), { material: 'tanjiro-wheel' });
+        const riser = point(aim(reach - 42 / PIXELS_PER_METER).x, origin.y + 168);
+        addEffect(runtime, 'fire', shape(low, riser, 42), delay + riseDelay, riseDuration, (t) =>
+          circle(point(mix(low, riser, t).x, low.y + (riser.y - low.y) * Math.sin(t * Math.PI / 2)), 42),
+          { material: 'tanjiro-rise' });
+        return riseDelay + riseDuration;
       }
     case 'naruto':
       if (isF) {
@@ -763,8 +754,6 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       runtime.dodgeReady = false;
       runtime.luffyBounceReady = false;
       runtime.zenitsuCounterReady = false;
-      runtime.tanjiroLinkUntil = 0;
-      runtime.tanjiroBufferedFire = false;
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
@@ -778,8 +767,19 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
     if (skinId === 'luffy') runtime.luffyBounceAt = sim.time;
+    if (skinId === 'tanjiro') {
+      const { reach, radius, charge, duration, travelFraction } = TANJIRO.dawn;
+      const left = sim.player.x + sim.player.size;
+      const low = Math.max(32, sim.player.y + 27);
+      const start = point(left, low);
+      const end = point(left + meters(reach) - radius, low);
+      addEffect(runtime, 'fire', shape(start, end, radius), charge, duration, (t) => {
+        const travel = Math.min(1, t / travelFraction);
+        return circle(point(mix(start, end, travel).x, low + 66 * Math.sin(Math.PI * travel)), radius);
+      }, { material: 'tanjiro-dawn' });
+    }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
-      : skinId === 'tanjiro' ? 'tanjiro_mark' : 'invincible_start';
+      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -804,13 +804,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     if (runtime.cast.elapsed >= runtime.cast.duration && !runtime.movement) runtime.cast = null;
   }
   const wantsUltimate = input.hollowPurplePressed || input.hollowPurpleHeld;
-  const tanjiroLink = skinId === 'tanjiro' && sim.invincibleTimer > 0 && (runtime.tanjiroLinkUntil ?? 0) > sim.time;
-  if (skinId === 'tanjiro' && sim.invincibleTimer > 0 && input.firePressed && runtime.cast?.slot === 'Q' &&
-      runtime.cast.duration - runtime.cast.elapsed <= TANJIRO.mark.inputBuffer) runtime.tanjiroBufferedFire = true;
-  if ((!runtime.cast || (tanjiroLink && runtime.cast.slot === 'Q')) && !runtime.movement && !sim.kamehameha) {
-    const follow = tanjiroLink && (input.firePressed || runtime.tanjiroBufferedFire) && sim.ammo >= 3;
-    if (tanjiroLink || !runtime.cast) runtime.tanjiroBufferedFire = false;
-    const slot = follow ? 'F' : wantsUltimate && !runtime.cast && sim.ammo >= 5 ? 'Q'
+  if (!runtime.cast && !runtime.movement && !sim.kamehameha) {
+    const slot = wantsUltimate && sim.ammo >= 5 ? 'Q'
       : !legacyControls && input.firePressed && sim.ammo >= 3 ? 'F' : null;
     if (slot && castSkill(sim, runtime, slot)) {
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
