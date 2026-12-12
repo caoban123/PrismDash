@@ -1,6 +1,7 @@
 ﻿import { PIXELS_PER_METER } from './physics';
 import type { CubeSkin, SimulationState } from './types';
 import type { SkillEffect } from './signatureSkills';
+import { drawUltimateWorldAccent, type UltimateTiming } from './ultimateEffects';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -75,7 +76,9 @@ function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX:
   ctx.restore();
 }
 
-export function drawSignatureSkills(ctx: CanvasRenderingContext2D, sim: SimulationState, skin: CubeSkin, cameraX: number): void {
+export function drawSignatureSkills(
+  ctx: CanvasRenderingContext2D, sim: SimulationState, skin: CubeSkin, cameraX: number, ultimate: UltimateTiming | null,
+): void {
   const runtime = sim.signature;
   const kit = skin.skills;
   if (!runtime || !kit) return;
@@ -84,7 +87,18 @@ export function drawSignatureSkills(ctx: CanvasRenderingContext2D, sim: Simulati
   const centerY = -(p.y + p.height / 2);
   const accent = runtime.cast?.slot === 'F' ? kit.beamColor : kit.orbColor;
   const core = runtime.cast?.slot === 'F' ? '#eafbff' : kit.orbCoreTint;
-  for (const effect of runtime.effects) drawEffect(ctx, effect, cameraX, accent, core);
+  for (const effect of runtime.effects) {
+    drawEffect(ctx, effect, cameraX, accent, core);
+    if (ultimate && effect.style !== 'bolt') drawUltimateWorldAccent(ctx, skin, ultimate, effect.shape, cameraX);
+  }
+  if (ultimate && runtime.movement) {
+    const target = runtime.movement.points[runtime.movement.leg];
+    drawUltimateWorldAccent(ctx, skin, ultimate, {
+      from: { x: p.x + p.size * 0.5, y: p.y + p.height * 0.5 },
+      to: target,
+      radius: runtime.movement.strikeRadius ?? 26,
+    }, cameraX);
+  }
 
   ctx.save();
   if (runtime.movement?.style === 'rope') {

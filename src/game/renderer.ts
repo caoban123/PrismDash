@@ -14,6 +14,7 @@ import {
 } from './erenVfx';
 import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
+import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { HeroCutInEffect } from './heroCutIn';
 import { BIOMES, CUBE_SKINS, TILE } from './levels';
 import { drawPixelCharacter, type PixelAnimState } from './pixelCharacter';
@@ -2167,6 +2168,9 @@ export class PrismDashRenderer {
   ): void {
     const skin = SKIN_BY_ID.get(skinId) ?? CUBE_SKINS[0];
     const biome = BIOMES[sim.biomeIndex % BIOMES.length];
+    const signatureUltimate = sim.signature?.cast?.slot === 'Q' ? sim.signature.cast : null;
+    const legacyUltimate = sim.hollowPurple?.active ? sim.hollowPurple : null;
+    const ultimateCutIn = signatureUltimate ?? legacyUltimate;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2193,6 +2197,9 @@ export class PrismDashRenderer {
 
     // 1. Sky backdrop & beat-reactive horizon aura
     this.drawSkyAndParallax(ctx, width, height, groundScreenY, cameraX, biome, beatPulse);
+    if (phase !== 'title' && ultimateCutIn) {
+      drawUltimateAtmosphere(ctx, width, groundScreenY, skin, ultimateCutIn);
+    }
 
     // 1b. Eren Yeager [B] Founding Titan Rumbling sky, Paths Tree of Light & March of Wall Titans
     if (phase !== 'title' && skin.variant === 'eren' && sim.invincibleTimer > 0) {
@@ -2544,7 +2551,7 @@ export class PrismDashRenderer {
         }
       }
 
-      if (sim.signature) drawSignatureSkills(ctx, sim, skin, cameraX);
+      if (sim.signature) drawSignatureSkills(ctx, sim, skin, cameraX, signatureUltimate);
 
       // Draw Active [F] Signature Skill (exact 1:1 20m capsule, custom procedural VFX per character!)
       if (sim.kamehameha && sim.kamehameha.active) {
@@ -2568,10 +2575,14 @@ export class PrismDashRenderer {
       ctx.globalAlpha = 1;
 
       // Draw Active [Q] Colossal Ultimate (dedicated movie-accurate VFX per character, exact 1:1 60m scale!)
-      if (sim.hollowPurple && sim.hollowPurple.active) {
-        if (!drawCustomUltimateSkill(ctx, sim.hollowPurple, cameraX, this.ambientTime, skin)) {
-          this.drawHollowPurple(ctx, sim.hollowPurple, cameraX, this.ambientTime);
+      if (legacyUltimate) {
+        if (!drawCustomUltimateSkill(ctx, legacyUltimate, cameraX, this.ambientTime, skin)) {
+          this.drawHollowPurple(ctx, legacyUltimate, cameraX, this.ambientTime);
         }
+        const { cx, cy, radius } = getHollowPurpleSphere(legacyUltimate);
+        const focus = { x: cx, y: cy };
+        const top = legacyUltimate.isVerticalBlast ? { x: cx, y: cy + legacyUltimate.halfHeightPx * 0.65 } : focus;
+        drawUltimateWorldAccent(ctx, skin, legacyUltimate, { from: focus, to: top, radius }, cameraX);
       }
 
       // Draw Eren-only [B] Founding Titan [Q]-style vertical Titan lightning explosion pillar
@@ -2785,8 +2796,6 @@ export class PrismDashRenderer {
     }
 
     // Screen-anchored ultimate cut-in across the upper screen during [Q]
-    const signatureUltimate = sim.signature?.cast?.slot === 'Q' ? sim.signature.cast : null;
-    const ultimateCutIn = signatureUltimate ?? (sim.hollowPurple?.active ? sim.hollowPurple : null);
     if (phase !== 'title' && ultimateCutIn && skin.skills) {
       if (skin.skills.showGojoCutIn) {
         this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);

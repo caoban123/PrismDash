@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import type { InputCommand } from './gestureController';
 import { createSimulation, stepSimulation } from './physics';
+import { CUBE_SKINS } from './levels';
 import { selectSignatureSkin, SIGNATURE_KITS } from './signatureSkills';
 import type { Obstacle, SimulationState } from './types';
+import { drawUltimateAtmosphere, drawUltimateWorldAccent, hasUltimateArt, ultimateEnvelope } from './ultimateEffects';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -261,4 +263,39 @@ test('Zoro reaches a high third lane that early strikes miss', () => {
   assert.ok(!high.destroyed);
   advance(zoro, 0.14);
   assert.equal(high.destroyed, true);
+});
+
+test('Every playable ultimate draws its own atmosphere and impact at wide and compact sizes', () => {
+  const visuals = new Set<string>();
+  const timing = { elapsed: 0.54, chargeDuration: 0.32, duration: 1.2, phase: 'beam' as const };
+  const activeSkins = CUBE_SKINS.filter((skin) => skin.skills);
+  assert.equal(activeSkins.length, 23);
+  for (const skin of CUBE_SKINS) assert.equal(hasUltimateArt(skin.id), Boolean(skin.skills));
+  for (const skin of activeSkins) {
+    for (const width of [450, 1280]) {
+      const strokes: string[] = [];
+      let saves = 0;
+      const ctx = new Proxy({}, {
+        get(_target, name) {
+          return (...args: unknown[]) => {
+            if (name === 'save') saves += 1;
+            if (name === 'restore') saves -= 1;
+            if (name === 'createRadialGradient' || name === 'createLinearGradient') return { addColorStop() {} };
+            assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), `${skin.id} ${String(name)}`);
+            if (name === 'lineTo' || name === 'ellipse' || name === 'bezierCurveTo') strokes.push(`${String(name)}:${args.join(',')}`);
+          };
+        },
+      }) as CanvasRenderingContext2D;
+      const position = { x: 280, y: 42 };
+      drawUltimateAtmosphere(ctx, width, 320, skin, timing);
+      drawUltimateWorldAccent(ctx, skin, timing, { from: position, to: position, radius: 70 }, 90);
+      assert.equal(saves, 0, skin.id);
+      assert.ok(strokes.length > 20, skin.id);
+      if (width === 1280) visuals.add(strokes.join('|'));
+    }
+  }
+  assert.equal(visuals.size, activeSkins.length);
+  assert.equal(ultimateEnvelope({ ...timing, phase: 'charge', elapsed: 0 }).body, 0);
+  assert.ok(ultimateEnvelope(timing).release > 0);
+  assert.equal(ultimateEnvelope({ ...timing, phase: 'fade', elapsed: timing.duration }).body, 0);
 });
