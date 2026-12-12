@@ -4,6 +4,7 @@ import type { GameEvent, Obstacle, SimulationState } from './types';
 import { elasticJetProgress, LUFFY } from './luffy';
 import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
 import { TANJIRO } from './tanjiro';
+import { NARUTO } from './naruto';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -18,7 +19,11 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   'cyber-agent': { fire: '18m · đánh dấu', ultimate: `${ULTIMATE_SHOWCASE['cyber-agent'].reach}m · pháo từ trên`, form: 8 },
   zenitsu: { fire: `${ZENITSU.flash.reach}m · phản kích ${ZENITSU.flash.counterReach}m`, ultimate: `${ZENITSU.dragon.reach}m · ba nhịp lướt`, form: ZENITSU.form.duration },
   tanjiro: { fire: `${TANJIRO.water.reach}m · rồng xuyên`, ultimate: `${TANJIRO.sun.reach}m · hai đường chém`, form: TANJIRO.dawn.charge + TANJIRO.dawn.duration },
-  naruto: { fire: '12m · phân thân', ultimate: `${ULTIMATE_SHOWCASE.naruto.reach}m · vùng xoáy`, form: 8 },
+  naruto: {
+    fire: `${NARUTO.clones.reach}m · 2 phân thân`,
+    ultimate: `${NARUTO.wind.reach}m + xoáy ${NARUTO.wind.blastRadius}m`,
+    form: NARUTO.cloak.duration,
+  },
   'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: `${ULTIMATE_SHOWCASE['shadow-ninja'].reach}m · quay về`, form: 7 },
   zoro: { fire: '10m · ba cao độ', ultimate: `${ULTIMATE_SHOWCASE.zoro.reach}m · Tam Thiên`, form: 7 },
   ichigo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.ichigo.reach}m · vết chém`, form: 10 },
@@ -252,6 +257,9 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (!next) { effect.remaining = 0; continue; }
     if (!wasActive && effect.material?.startsWith('tanjiro-')) {
       events.push({ type: 'tanjiro_sword', ...next.from, detail: effect.material });
+    }
+    if (!wasActive && effect.material?.startsWith('naruto-')) {
+      events.push({ type: 'naruto_chakra', ...next.from, detail: effect.material });
     }
     const previous = wasActive ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
@@ -553,14 +561,31 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
       }
     case 'naruto':
       if (isF) {
-        shot(runtime, 'shadow', origin, aim(12), 23, 0, 0.36);
-        if (powered) shot(runtime, 'shadow', point(origin.x, origin.y + 60), aim(12, 60), 23, 0.25, 0.36);
-        return powered ? 0.61 : 0.36;
+        const { reach, radius, charge, stagger, travel } = NARUTO.clones;
+        const low = point(origin.x, Math.max(19, origin.y - 14));
+        const landings = powered ? [0, 67, 125] : [0, 67];
+        landings.forEach((lift, index) => {
+          const end = point(aim(reach - radius / PIXELS_PER_METER).x, low.y + lift);
+          addEffect(runtime, 'shadow', shape(low, end, radius), charge + index * stagger, travel, (t) => {
+            const p = mix(low, end, t);
+            return circle(point(p.x, p.y + lift * 0.62 * Math.sin(Math.PI * t)), radius);
+          }, { material: 'naruto-clone' });
+        });
+        return charge + (landings.length - 1) * stagger + travel;
       }
-      shot(runtime, 'arc', origin, aim(ULTIMATE_SHOWCASE.naruto.reach), 32, delay, 0.48, {
-        material: 'wind', onEnd: (at) => addEffect(runtime, 'water', circle(at, meters(ULTIMATE_SHOWCASE.naruto.radius)), 0, 0.45, undefined, { material: 'wind' }),
-      });
-      return 0.93;
+      {
+        const { reach, travel, radius, blastRadius, chakraBlastRadius, blastDuration } = NARUTO.wind;
+        const epicenter = aim(reach, -3);
+        const blast = meters(powered ? chakraBlastRadius : blastRadius);
+        addEffect(runtime, 'arc', shape(origin, epicenter, radius), delay, travel, (t) => {
+          const p = mix(origin, epicenter, t);
+          return circle(point(p.x, p.y + 49 * Math.sin(Math.PI * t)), radius);
+        }, { material: powered ? 'naruto-chakra-wind' : 'naruto-wind' });
+        addEffect(runtime, 'water', circle(epicenter, blast), delay + travel, blastDuration,
+          (t) => circle(epicenter, blast * (0.23 + 0.77 * Math.sin(Math.PI / 2 * Math.min(1, t * 2.6)))),
+          { material: powered ? 'naruto-chakra-vortex' : 'naruto-vortex' });
+        return travel + blastDuration;
+      }
     case 'shadow-ninja':
       if (isF) {
         runtime.mark = null;
@@ -778,6 +803,15 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
         return circle(point(mix(start, end, travel).x, low + 66 * Math.sin(Math.PI * travel)), radius);
       }, { material: 'tanjiro-dawn' });
     }
+    if (skinId === 'naruto') {
+      const { reach, radius, charge, travel } = NARUTO.cloak;
+      const start = playerCenter(sim);
+      const end = point(start.x + meters(reach) - radius, start.y);
+      addEffect(runtime, 'fire', shape(start, end, radius), charge, travel, (t) => {
+        const p = mix(start, end, t);
+        return circle(point(p.x, p.y + 36 * Math.sin(Math.PI * t)), radius);
+      }, { material: 'naruto-fox' });
+    }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
@@ -811,12 +845,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }

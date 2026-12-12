@@ -17,6 +17,8 @@ import { drawSignatureSkills } from './signatureSkillVfx';
 import { drawLuffyGear } from './luffyVfx';
 import { drawTanjiroEmbers } from './tanjiroVfx';
 import { TANJIRO } from './tanjiro';
+import { NARUTO } from './naruto';
+import { drawNarutoCloak } from './narutoVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -31,6 +33,7 @@ import {
   HOLLOW_PURPLE_HALF_HEIGHT_PX,
   HOLLOW_PURPLE_RANGE_PX,
   HOLLOW_PURPLE_START_SCALE,
+  PIXELS_PER_METER,
 } from './physics';
 import type {
   BiomePalette,
@@ -576,6 +579,13 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'naruto_chakra':
+          if (ev.detail?.endsWith('vortex')) {
+            const powered = ev.detail === 'naruto-chakra-vortex';
+            this.spawnShockwave(ev.x, ev.y, (powered ? NARUTO.wind.chakraBlastRadius : NARUTO.wind.blastRadius) * PIXELS_PER_METER,
+              powered ? '#ffe09b' : '#9ef8ff', 0.52);
+          }
+          break;
         case 'tanjiro_dawn_charge':
           this.spawnShockwave(ev.x, ev.y, 76, '#df5c3e', 0.30);
           break;
@@ -727,14 +737,14 @@ export class PrismDashRenderer {
           const isErenFounding = skin.variant === 'eren';
           const isArminColossal = skin.variant === 'armin';
           const isTitanBurst = isErenFounding || isArminColossal;
-          const isNarutoSage = skin.variant === 'naruto';
+          const isNarutoCloak = skin.variant === 'naruto';
           const formAura = skin.skills?.formAuraHex ?? '#facc15';
           const formLabel = isErenFounding
             ? 'RUNG CHẤN · TITAN THỦY TỔ!'
             : isArminColossal
               ? 'TITAN ĐẠI HÌNH!'
-              : isNarutoSage
-                ? 'TRẠNG THÁI HIỀN NHÂN!'
+              : isNarutoCloak
+                ? 'KURAMA · CỬU VĨ!'
                 : skin.skills
                   ? `${skin.skills.formShort.toUpperCase()}!`
                   : 'BẤT TỬ 10 GIÂY!';
@@ -743,7 +753,7 @@ export class PrismDashRenderer {
             ev.x,
             ev.y,
             isErenFounding ? 240 : isArminColossal ? 215 : 165,
-            isNarutoSage || isArminColossal ? '#fb923c' : skin.skills ? skin.glow : '#34d399',
+            isNarutoCloak || isArminColossal ? '#fb923c' : skin.skills ? skin.glow : '#34d399',
             0.48
           );
           if (isTitanBurst) {
@@ -756,8 +766,8 @@ export class PrismDashRenderer {
             formLabel,
             skin.skills?.formColor ?? '#fef08a'
           );
-          if (isNarutoSage) {
-            // Iconic Mount Myoboku white Summoning Smoke Poof + warm crimson-orange Senjutsu dust!
+          if (isNarutoCloak) {
+            // White smoke catches the light from the chakra cloak.
             for (let i = 0; i < 14; i++) {
               const ang = (Math.PI * 2 * i) / 14;
               const spd = 80 + Math.random() * 140;
@@ -2391,6 +2401,8 @@ export class PrismDashRenderer {
           drawLuffyGear(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'tanjiro') {
           drawTanjiroEmbers(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'naruto') {
+          drawNarutoCloak(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2836,9 +2848,13 @@ export class PrismDashRenderer {
       } else {
         const gearPunch = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
           effect.gear && (effect.material === 'haki' || effect.material === 'luffy-impact'));
+        const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
         this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawnCutIn ? {
           chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
           sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
+        } : kuramaWind ? {
+          chargeMain: 'KURAMA · TỤ CHAKRA', chargeSub: 'NARUTO UZUMAKI', main: 'RASENSHURIKEN CỬU VĨ',
+          sub: `ĐIỂM NỔ ${NARUTO.wind.reach}M · XOÁY ${NARUTO.wind.chakraBlastRadius}M`,
         } : gearPunch ? {
           chargeMain: 'GEAR 5 · TỤ LỰC', chargeSub: 'LUFFY MŨ RƠM', main: 'ĐẠI QUYỀN BÌNH MINH',
           sub: `GEAR 5 · ${ULTIMATE_SHOWCASE.luffy.reach}M + SÓNG ${ULTIMATE_SHOWCASE.luffy.wave}M`,

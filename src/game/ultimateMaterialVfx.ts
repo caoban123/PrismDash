@@ -35,6 +35,12 @@ const PALETTES = {
   'tanjiro-wheel': ['#fff1ad', '#ff9442', '#7a201d'],
   'tanjiro-rise': ['#fff6d6', '#fa6a38', '#7d232d'],
   'tanjiro-dawn': ['#fff9d1', '#ffbf52', '#933827'],
+  'naruto-clone': ['#eaffff', '#64edff', '#115fb2'],
+  'naruto-wind': ['#eaffff', '#64edff', '#115fb2'],
+  'naruto-vortex': ['#eaffff', '#64edff', '#115fb2'],
+  'naruto-chakra-wind': ['#fff6c9', '#ffb239', '#b83916'],
+  'naruto-chakra-vortex': ['#fff6c9', '#ffb239', '#b83916'],
+  'naruto-fox': ['#fff6c9', '#ffb239', '#b83916'],
 } as const;
 
 type Palette = readonly [string, string, string];

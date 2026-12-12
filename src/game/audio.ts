@@ -216,6 +216,18 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'naruto_chakra':
+        if (detail === 'naruto-clone') {
+          this.playNoiseBurst(now, 0.14, 0.09, 1270, 380);
+          this.playTone(280, 'sine', now + 0.03, 0.13, 0.08, 650);
+        } else if (detail === 'naruto-fox' || detail?.endsWith('vortex')) {
+          this.playTone(102, 'sine', now, 0.44, 0.18, 36);
+          this.playNoiseBurst(now, 0.54, 0.14, 1350, 310);
+        } else {
+          this.playNoiseBurst(now, 0.34, 0.12, 3400, 920);
+          this.playTone(940, 'triangle', now, 0.39, 0.07, 470);
+        }
+        break;
       case 'zenitsu_focus':
         this.playTone(82, 'sine', now, 0.27, 0.17, 46);
         this.playTone(540, 'sine', now + 0.095, 0.32, 0.09, 1120);

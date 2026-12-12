@@ -145,17 +145,16 @@ function resolvePalette(skin: CubeSkin, transformed: boolean): EffectivePalette 
       p.prop = '#fde047';
       break;
     case 'naruto':
-      // Trạng Thái Hiền Nhân Áo Đỏ (Pain Arc Sage Mode: Crimson Cloak + Black Flame Hem + Golden Sage Eyes)
       p.hair = '#facc15';
       p.hairShade = '#ca8a04';
-      p.top = '#dc2626';
-      p.topShade = '#991b1b';
-      p.bottom = '#ea580c';
-      p.bottomShade = '#9a3412';
+      p.top = '#fbbf24';
+      p.topShade = '#d97706';
+      p.bottom = '#f59e0b';
+      p.bottomShade = '#a95014';
       p.accent = '#09090b';
       p.eye = '#facc15';
       p.prop = '#f8fafc';
-      p.prop2 = '#b91c1c';
+      p.prop2 = '#d97706';
       break;
     case 'ichigo':
       // Bankai: Tensa Zangetsu
@@ -325,7 +324,7 @@ function getOrBuildCachedSprite(
       }
     }
 
-    // Naruto Sage Mode Senjutsu nature-chakra sparks (crimson-orange-gold)
+    // Kurama chakra sparks.
     if (variant === 'naruto' && isTransformed && anim !== 'duck') {
       const sageYOff = wave > 0 ? 0 : -1;
       fxPx(4, 7 + sageYOff, '#fb923c');
@@ -963,20 +962,13 @@ function drawBackAccessories(
     px(7, hy + 2, '#1e3a8a');
     px(6, hy + 3 + (wave > 0 ? 1 : 0), '#1d4ed8');
     if (isTransformed) {
-      // Flowing Crimson Red Sage Cloak tail with black flame hem + giant Mount Myoboku Scroll on back!
-      rect(6, ty, 3, 6, '#dc2626');
-      rect(3, ty + 1 + Math.min(1, cOff), 4, 5, '#b91c1c');
-      rect(1, ty + 2 + Math.min(1, cOff), 3, 4, '#991b1b');
+      rect(6, ty, 3, 6, '#fbbf24');
+      rect(3, ty + 1 + Math.min(1, cOff), 4, 5, '#f59e0b');
+      rect(1, ty + 2 + Math.min(1, cOff), 3, 4, '#d97706');
       // Black flame pattern motifs along cloak tail hem
       px(2, ty + 5 + Math.min(1, cOff), '#09090b');
       px(4, ty + 5 + Math.min(1, cOff), '#09090b');
       px(6, ty + 5, '#09090b');
-      // Giant white-and-red Summoning Scroll strapped diagonally across back
-      rect(4, hy + 3, 2, 4, '#f8fafc');
-      px(4, hy + 2, '#b91c1c');
-      px(5, hy + 2, '#09090b');
-      px(4, ty + 1, '#b91c1c');
-      px(5, ty, '#09090b');
     }
   } else if (variant === 'luffy' && isTransformed) {
     // White Gear 5 flowing sash tails
@@ -1233,12 +1225,11 @@ function drawTorso(
     }
     case 'naruto': {
       if (isTransformed) {
-        // Iconic Sage Mode Crimson Red Cloak with high collar, orange shirt peek & black flame hem!
-        rect(x - 1, y, 8, 5, '#dc2626');
-        rect(x - 1, y, 2, 5, '#991b1b');
-        // High upturned crimson collar
-        rect(x, y - 1, 2, 1, '#b91c1c');
-        px(x + 5, y - 1, '#dc2626');
+        // Golden chakra cloak with dark markings and a bright collar.
+        rect(x - 1, y, 8, 5, '#fbbf24');
+        rect(x - 1, y, 2, 5, '#d97706');
+        rect(x, y - 1, 2, 1, '#fff0a2');
+        px(x + 5, y - 1, '#fde68a');
         // Subtle peek of Naruto's black/orange jacket at upper chest
         px(x + 3, y, '#f97316');
         px(x + 3, y + 1, '#18181b');
@@ -1942,12 +1933,12 @@ function buildDuckSprite(
   } else if (variant === 'eva') {
     rect(3, hy + 2, 4, 4, p.hairShade);
   } else if (variant === 'naruto' && isTransformed) {
-    // Flowing red Sage cloak & summoning scroll trailing cleanly while sliding!
-    rect(1, ty, 6, 3, '#dc2626');
+    // Chakra cloak trails while sliding.
+    rect(1, ty, 6, 3, '#fbbf24');
     px(2, ty + 2 + (wave > 0 ? 1 : 0), '#09090b');
     px(4, ty + 2, '#09090b');
-    rect(3, hy + 3, 3, 2, '#f8fafc');
-    px(3, hy + 3, '#b91c1c');
+    rect(3, hy + 3, 3, 2, '#fff0a2');
+    px(3, hy + 3, '#d97706');
   } else if (variant === 'saitama') {
     rect(1, ty + (wave > 0 ? 0 : 1), 6, 3, '#f8fafc');
   } else if (variant === 'jinwoo') {

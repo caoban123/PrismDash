@@ -14,6 +14,8 @@ import { ZENITSU } from './zenitsu';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { TANJIRO } from './tanjiro';
 import { drawTanjiroEmbers, drawTanjiroSkill } from './tanjiroVfx';
+import { NARUTO } from './naruto';
+import { drawNarutoCloak, drawNarutoSkill } from './narutoVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -232,14 +234,73 @@ test('Zenitsu strikes a swept dash at high speed, reaching separate heights on Q
 });
 
 test('Naruto clones strike distinct lanes without moving the real player', () => {
-  const low = target('low', 210);
-  const high = target('high', 200, 68);
+  const low = target('low', 486);
+  const high = target('high', 480, 88, 'sawblade');
   const naruto = fixture('naruto', low, high);
-  advance(naruto, 0, form);
-  advance(naruto, 0.65, fire);
+  advance(naruto, 0.77, fire);
   assert.equal(low.destroyed, true);
   assert.equal(high.destroyed, true);
   assert.equal(naruto.player.x, 0);
+});
+
+test('Kurama spends energy for a separate wave, grants a third clone and expands the vortex', () => {
+  const edge = target('within-wave', 935, 20);
+  const far = target('past-wave', 987, 20);
+  const state = fixture('naruto', edge, far);
+  advance(state, 0.25, form);
+  assert.equal(state.energy, 0);
+  assert.ok(!edge.destroyed);
+  advance(state, 0.92);
+  assert.ok(edge.destroyed && !far.destroyed);
+  advance(state, 0, fire);
+  assert.equal(state.signature?.effects.filter((effect) => effect.material === 'naruto-clone').length, 3);
+  advance(state, 1.05);
+
+  const epicenter = 44 + NARUTO.wind.reach * 24;
+  const inside = target('normal-edge', epicenter + 106, 26);
+  const outside = target('outside-normal', epicenter + 148, 26);
+  const normal = fixture('naruto', inside, outside);
+  advance(normal, 1.04, ultimate);
+  assert.ok(!inside.destroyed);
+  advance(normal, 0.49);
+  assert.ok(inside.destroyed && !outside.destroyed);
+  const boosted = target('chakra-edge', epicenter + 148, 26);
+  state.obstacles = [boosted];
+  advance(state, 1.55, ultimate);
+  assert.ok(boosted.destroyed);
+  advance(state, NARUTO.cloak.duration);
+  advance(state, 0, fire);
+  assert.equal(state.signature?.effects.filter((effect) => effect.material === 'naruto-clone').length, 2);
+});
+
+test('Naruto effects and cloak draw finite and balanced Canvas paths', () => {
+  const skin = CUBE_SKINS.find(({ id }) => id === 'naruto')!;
+  const state = fixture(skin.id);
+  const materials = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth += 1;
+        if (name === 'restore') depth -= 1;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, ultimate]) {
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 224; i += 1) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawNarutoSkill(ctx, state, skin, effect, 25), true);
+        if (effect.stage === 'active' && effect.material) materials.add(effect.material);
+      }
+      if (state.invincibleTimer > 0) drawNarutoCloak(ctx, state, 25);
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['naruto-chakra-vortex', 'naruto-chakra-wind', 'naruto-clone', 'naruto-fox', 'naruto-vortex', 'naruto-wind']);
 });
 
 test('Shadow Ninja consumes its mark and the double absorbs a single front hit', () => {
@@ -376,7 +437,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin'].includes(id)) continue; // Movement and Titan fields use drawShowcaseRegion.
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -403,7 +464,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion', 'jade',
-    'luffy-impact', 'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void', 'wind']);
+    'luffy-impact', 'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;

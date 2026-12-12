@@ -6,6 +6,7 @@ import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { drawLuffySkill } from './luffyVfx';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { drawTanjiroSkill } from './tanjiroVfx';
+import { drawNarutoSkill } from './narutoVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -94,6 +95,7 @@ export function drawSignatureSkills(
   for (const effect of runtime.effects) {
     if (drawLuffySkill(ctx, sim, effect, cameraX)) continue;
     if (drawTanjiroSkill(ctx, sim, effect, cameraX)) continue;
+    if (drawNarutoSkill(ctx, sim, skin, effect, cameraX)) continue;
     if (drawShowcaseEffect(ctx, effect, cameraX)) continue;
     drawEffect(ctx, effect, cameraX, accent, core);
     if (ultimate && effect.style !== 'bolt') drawUltimateWorldAccent(ctx, skin, ultimate, effect.shape, cameraX);

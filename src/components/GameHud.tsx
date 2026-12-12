@@ -3,6 +3,7 @@ import { SIGNATURE_KITS } from '../game/signatureSkills';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from '../game/ultimateShowcase';
 import { LUFFY } from '../game/luffy';
 import { TANJIRO } from '../game/tanjiro';
+import { NARUTO } from '../game/naruto';
 import {
   Camera,
   CameraOff,
@@ -364,7 +365,8 @@ export const GameHud = memo(function GameHud({
   const ultimateRange = signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
-  const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m` : undefined;
+  const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m`
+    : equippedSkin.id === 'naruto' ? `${NARUTO.cloak.reach}m` : undefined;
   const hasSkills = Boolean(kit);
   const isArminColossalNow = equippedSkin.variant === 'armin' && (invincibleActive || titanFormActive);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
@@ -582,6 +584,7 @@ export const GameHud = memo(function GameHud({
             invincibleActive
               ? gearFive ? `Gear 5 · Nhảy từ sàn tạo xung ${LUFFY.gear.bounceReach}m`
                 : equippedSkin.id === 'zenitsu' ? 'Cúi để lướt né, rồi bấm F phản kích. Hồi lượt né khi đáp đất.'
+                : equippedSkin.id === 'naruto' ? `F thêm một phân thân trên cao. Q mở rộng bán kính xoáy lên ${NARUTO.wind.chakraBlastRadius}m.`
                   : `Đang kích hoạt ${formName}`
               : energyReady
                 ? `Kích hoạt ${formName} (${formRange ?? `${formDuration}s`}) bằng phím B`
@@ -667,6 +670,7 @@ export const GameHud = memo(function GameHud({
           >
             {invincibleActive
               ? equippedSkin.id === 'zenitsu' ? '↓ NÉ · F CHÉM'
+                : equippedSkin.id === 'naruto' ? 'F ×3 · Q+'
                 : signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN'
               : energyReady ? (formRange ? `[B] · ${formRange.toUpperCase()}` : 'BẤM [B]') : `${energyOrbs}/5 CỤC`}
           </span>
