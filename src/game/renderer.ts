@@ -15,6 +15,7 @@ import {
 import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
 import { drawLuffyGear } from './luffyVfx';
+import { drawTanjiroMark } from './tanjiroVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -574,6 +575,10 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'tanjiro_mark':
+          this.spawnCallout(ev.x, ev.y + 58, 'ẤN DIỆT QUỶ', '#ffdd99');
+          this.spawnShockwave(ev.x, ev.y, 76, '#df5c3e', 0.30);
+          break;
         case 'zenitsu_focus':
           this.spawnCallout(ev.x, ev.y + 58, 'THẦN TỐC · LÔI QUANG', '#ffecac');
           this.spawnShockwave(ev.x, ev.y, 95, '#f2cd57', 0.36);
@@ -2377,6 +2382,8 @@ export class PrismDashRenderer {
         // Star-Power / Bespoke Character [B] 10-second transformation entity overlay (giant Titan forms draw their own epic aura)
         if (isInvincible && skin.id === 'luffy') {
           drawLuffyGear(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'tanjiro') {
+          drawTanjiroMark(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,

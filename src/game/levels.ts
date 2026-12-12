@@ -448,7 +448,7 @@ export const CUBE_SKINS: CubeSkin[] = [
       orbColor: '#f97316',
       orbOuter: '#dc2626',
       orbCoreTint: '#fef08a',
-      formName: 'Ấn Diệt Quỷ 10s',
+      formName: 'Ấn Diệt Quỷ',
       formShort: 'ẤN DIỆT QUỶ',
       formColor: '#fb923c',
       formAuraHex: '#ef4444',

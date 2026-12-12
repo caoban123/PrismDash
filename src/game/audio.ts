@@ -201,6 +201,20 @@ export class GameAudioEngine {
     const cat = sfxCategory ?? 'ki_cannon';
 
     switch (type) {
+      case 'tanjiro_mark':
+        this.playTone(114, 'sine', now, 0.31, 0.14, 61);
+        this.playNoiseBurst(now + 0.05, 0.22, 0.08, 420, 1650);
+        this.playTone(576, 'triangle', now + 0.11, 0.29, 0.08, 846);
+        break;
+      case 'tanjiro_sword': {
+        const water = detail === 'tanjiro-water';
+        const dawn = detail === 'tanjiro-dawn';
+        const rising = detail === 'tanjiro-rise';
+        this.playNoiseBurst(now, water ? 0.24 : 0.20, dawn ? 0.15 : 0.10, water ? 1750 : 2700, water ? 690 : 520);
+        this.playTone(rising ? 540 : water ? 465 : 310, 'triangle', now + 0.02, 0.13, 0.088, rising ? 845 : 188);
+        if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
+        break;
+      }
       case 'zenitsu_focus':
         this.playTone(82, 'sine', now, 0.27, 0.17, 46);
         this.playTone(540, 'sine', now + 0.095, 0.32, 0.09, 1120);

@@ -31,6 +31,10 @@ const PALETTES = {
   rubber: ['#ffe6c5', '#f4824b', '#8e392c'],
   'luffy-impact': ['#fff1e5', '#fd4e65', '#561322'],
   'luffy-bounce': ['#fffef6', '#dde7ff', '#6c7ba6'],
+  'tanjiro-water': ['#e6ffff', '#62d7ec', '#1b538f'],
+  'tanjiro-wheel': ['#fff1ad', '#ff9442', '#7a201d'],
+  'tanjiro-rise': ['#fff6d6', '#fa6a38', '#7d232d'],
+  'tanjiro-dawn': ['#fff9d1', '#ffbf52', '#933827'],
 } as const;
 
 type Palette = readonly [string, string, string];

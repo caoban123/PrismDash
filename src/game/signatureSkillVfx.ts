@@ -5,6 +5,7 @@ import { drawUltimateWorldAccent, type UltimateTiming } from './ultimateEffects'
 import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { drawLuffySkill } from './luffyVfx';
 import { drawZenitsuSkills } from './zenitsuVfx';
+import { drawTanjiroSkill } from './tanjiroVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -92,6 +93,7 @@ export function drawSignatureSkills(
   const core = runtime.cast?.slot === 'F' ? '#eafbff' : kit.orbCoreTint;
   for (const effect of runtime.effects) {
     if (drawLuffySkill(ctx, sim, effect, cameraX)) continue;
+    if (drawTanjiroSkill(ctx, sim, effect, cameraX)) continue;
     if (drawShowcaseEffect(ctx, effect, cameraX)) continue;
     drawEffect(ctx, effect, cameraX, accent, core);
     if (ultimate && effect.style !== 'bolt') drawUltimateWorldAccent(ctx, skin, ultimate, effect.shape, cameraX);

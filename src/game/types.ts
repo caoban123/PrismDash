@@ -380,6 +380,8 @@ export interface PlayerState {
 }
 
 export type GameEventType =
+  | 'tanjiro_sword'
+  | 'tanjiro_mark'
   | 'zenitsu_cut'
   | 'zenitsu_focus'
   | 'rubber_release'
