@@ -1,23 +1,30 @@
 ﻿import type { InputCommand } from './gestureController';
 import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER } from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
-import { isUltimateShowcase, ULTIMATE_SHOWCASE, type ShowcaseMaterial } from './ultimateShowcase';
+import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
   'steve-miner': { fire: '12m · quay về', ultimate: `${ULTIMATE_SHOWCASE['steve-miner'].reach}m · điểm rơi`, form: 8 },
   'plumber-hero': { fire: '16m · nảy sàn', ultimate: `${ULTIMATE_SHOWCASE['plumber-hero'].reach}m · vùng lửa`, form: 6 },
-  levi: { fire: '12m · cần điểm móc', ultimate: '24m · tối đa 3 móc', form: 7 },
+  levi: { fire: '12m · cần điểm móc', ultimate: `${ULTIMATE_SHOWCASE.levi.reach}m · tối đa 3 móc`, form: 7 },
   gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
-  goku: { fire: '20m · tia xuyên', ultimate: '24m · điểm rơi', form: 7 },
+  goku: { fire: '20m · tia xuyên', ultimate: `${ULTIMATE_SHOWCASE.goku.reach}m · điểm rơi`, form: 7 },
   vegeta: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.vegeta.reach}m · tia xuyên`, form: 10 },
-  'dan-brawler': { fire: '4m · ba cú đấm', ultimate: '7m · thăng quyền', form: 7 },
-  luffy: { fire: '16m · tay cao su', ultimate: '18m · sóng nén', form: 7 },
-  'cyber-agent': { fire: '18m · đánh dấu', ultimate: '22m · pháo từ trên', form: 8 },
-  zenitsu: { fire: '10m · lướt ngang', ultimate: '26m · ba nhịp lướt', form: 6 },
-  tanjiro: { fire: '9m · kiếm thấp', ultimate: '12m · hai vòng', form: 7 },
-  naruto: { fire: '12m · phân thân', ultimate: '24m · vùng xoáy', form: 8 },
-  'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: '22m · quay về', form: 7 },
-  zoro: { fire: '10m · ba cao độ', ultimate: '16m · Tam Thiên', form: 7 },
+  'dan-brawler': { fire: '4m · ba cú đấm', ultimate: `${ULTIMATE_SHOWCASE['dan-brawler'].reach}m · thăng quyền`, form: 7 },
+  luffy: { fire: '16m · tay cao su', ultimate: `${ULTIMATE_SHOWCASE.luffy.reach}m · sóng nén`, form: 7 },
+  'cyber-agent': { fire: '18m · đánh dấu', ultimate: `${ULTIMATE_SHOWCASE['cyber-agent'].reach}m · pháo từ trên`, form: 8 },
+  zenitsu: { fire: '10m · lướt ngang', ultimate: `${ULTIMATE_SHOWCASE.zenitsu.reach}m · ba nhịp lướt`, form: 6 },
+  tanjiro: { fire: '9m · kiếm thấp', ultimate: `${ULTIMATE_SHOWCASE.tanjiro.reach}m · hai vòng`, form: 7 },
+  naruto: { fire: '12m · phân thân', ultimate: `${ULTIMATE_SHOWCASE.naruto.reach}m · vùng xoáy`, form: 8 },
+  'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: `${ULTIMATE_SHOWCASE['shadow-ninja'].reach}m · quay về`, form: 7 },
+  zoro: { fire: '10m · ba cao độ', ultimate: `${ULTIMATE_SHOWCASE.zoro.reach}m · Tam Thiên`, form: 7 },
+  ichigo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.ichigo.reach}m · vết chém`, form: 10 },
+  sasuke: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sasuke.reach}m · mũi tên`, form: 10 },
+  'gold-knight': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['gold-knight'].reach}m · cung quét`, form: 10 },
+  saitama: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.saitama.reach}m · sóng nén`, form: 10 },
+  sukuna: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sukuna.reach}m · tên lửa`, form: 10 },
+  jinwoo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.jinwoo.reach}m · quân bóng`, form: 10 },
+  'prism-king': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['prism-king'].reach}m · ba dải`, form: 10 },
 };
 
 interface Point { x: number; y: number }
@@ -46,6 +53,7 @@ export interface SkillEffect {
   pitSweep?: boolean;
   targetable?: (obstacle: Obstacle) => boolean;
   material?: ShowcaseMaterial;
+  travelAngle?: number;
 }
 
 interface Movement {
@@ -98,6 +106,7 @@ function positionOf(obstacle: Obstacle, sim: SimulationState): Point {
 }
 
 export function selectSignatureSkin(sim: SimulationState, skinId: string): void {
+  sim.titanUltimate = skinId === 'eren' || skinId === 'armin' ? ULTIMATE_SHOWCASE[skinId] : undefined;
   if (sim.signature?.skinId === skinId) return;
   if (!SIGNATURE_KITS[skinId] && !sim.signature) return;
   sim.signature = SIGNATURE_KITS[skinId]
@@ -232,6 +241,9 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     const previous = wasActive ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
     const sweep = moving ? shape(previous, next.to, next.radius) : next;
+    if (moving && (previous.x !== next.to.x || previous.y !== next.to.y)) {
+      effect.travelAngle = Math.atan2(previous.y - next.to.y, next.to.x - previous.x);
+    }
     effect.shape = next;
     if (effect.pitSweep) fillTouchedPits(sim, sweep, events);
     const contacts: { obstacle: Obstacle; at: number }[] = [];
@@ -269,7 +281,7 @@ function chooseAnchors(sim: SimulationState, origin: Point, range: number, maxim
 }
 
 function startRope(sim: SimulationState, runtime: SignatureRuntime, origin: Point, slot: SkillSlot): boolean {
-  const anchors = chooseAnchors(sim, origin, meters(slot === 'Q' ? 24 : 12), slot === 'Q' ? 3 : 1);
+  const anchors = chooseAnchors(sim, origin, meters(slot === 'Q' ? ULTIMATE_SHOWCASE.levi.reach : 12), slot === 'Q' ? 3 : 1);
   if (!anchors.length) return false;
   const delay = slot === 'Q' ? 0.32 : 0;
   const hero = sim.player;
@@ -353,7 +365,7 @@ export function signatureLanded(sim: SimulationState): void {
   if (!runtime.landingImpact) return;
   runtime.landingImpact = false;
   const center = point(playerCenter(sim).x, sim.player.y);
-  addEffect(runtime, 'impact', circle(center, meters(3)), 0, 0.16);
+  addEffect(runtime, 'impact', circle(center, meters(ULTIMATE_SHOWCASE['dan-brawler'].radius)), 0, 0.22, undefined, { material: 'heat' });
 }
 
 function shot(
@@ -374,8 +386,8 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
   const isF = slot === 'F';
   const powered = sim.invincibleTimer > 0;
   const aim = (distance: number, dy = 0) => point(origin.x + meters(distance), origin.y + dy);
-  const band = (style: EffectStyle, end: Point, at: number, radius = 14, start = origin, targetable?: (o: Obstacle) => boolean) =>
-    addEffect(runtime, style, shape(start, end, radius), at, 0.14, undefined, { targetable });
+  const band = (style: EffectStyle, end: Point, at: number, radius = 14, start = origin, targetable?: (o: Obstacle) => boolean, material?: ShowcaseMaterial) =>
+    addEffect(runtime, style, shape(start, end, radius), at, 0.14, undefined, { targetable, material });
   const markHit = (target: Obstacle, state: SimulationState, at: Point, events: GameEvent[]) => {
     runtime.mark ??= { ...at, expires: state.time + 6 };
     breakObstacle(state, target, events);
@@ -384,7 +396,7 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
   switch (runtime.skinId) {
     case 'dan-brawler':
       if (!isF) {
-        const end = point(meters(7), 35);
+        const end = point(meters(ULTIMATE_SHOWCASE['dan-brawler'].reach) - 30, 35);
         dash(sim, runtime, [end], delay, 0.32, 105, 30, true);
         return 0.58;
       }
@@ -400,11 +412,12 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
           (t) => circle(mix(origin, end, t < 0.5 ? 2 * t : 2 * (1 - t)), 22));
         return 0.46;
       }
-      shot(runtime, 'fist', origin, aim(18), 40, delay, 0.36, {
+      shot(runtime, 'fist', origin, aim(ULTIMATE_SHOWCASE.luffy.reach - 40 / 24), 40, delay, 0.36, {
+        material: 'haki',
         onHit: (target, state, at, events) => {
           breakObstacle(state, target, events);
           const ground = point(at.x, 14);
-          shot(runtime, 'impact', ground, point(at.x + meters(12), 14), 27, 0, 0.34, { pierces: true });
+          shot(runtime, 'impact', ground, point(at.x + meters(ULTIMATE_SHOWCASE.luffy.wave) - 27, 14), 27, 0, 0.34, { pierces: true, material: 'pressure' });
         },
       });
       return 0.72;
@@ -420,12 +433,14 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         return 0.65;
       }
       {
-        const at = takeMark(runtime) ?? point(aim(22).x, 0);
-        band('beam', point(at.x, 0), delay, 38, point(at.x, Math.max(270, at.y + 180)));
+        const mark = takeMark(runtime);
+        const limit = aim(ULTIMATE_SHOWCASE['cyber-agent'].reach).x;
+        const at = mark && mark.x >= origin.x && mark.x <= limit ? mark : point(limit, 0);
+        band('beam', point(at.x, 0), delay, meters(ULTIMATE_SHOWCASE['cyber-agent'].radius), point(at.x, Math.max(270, at.y + 180)), undefined, 'ion');
         return 0.4;
       }
     case 'zenitsu':
-      dash(sim, runtime, isF ? [point(meters(10), 0)] : [point(meters(8), 0), point(meters(17), 95), point(meters(26), 0)],
+      dash(sim, runtime, isF ? [point(meters(10), 0)] : [point(meters(11), 0), point(meters(22), 95), point(meters(ULTIMATE_SHOWCASE.zenitsu.reach) - 17, 0)],
         delay, 0.18, isF ? 0 : 16, 17);
       return isF ? 0.18 : 0.54;
     case 'tanjiro':
@@ -436,8 +451,8 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
           (t) => circle(point(aim(9 * t).x, floor + Math.sin(Math.PI * t) * 32), 24));
         return 0.38;
       }
-      band('fire', aim(12), delay, 28);
-      band('fire', aim(12, 103), delay + 0.23, 26, point(origin.x, origin.y - 21));
+      band('fire', aim(ULTIMATE_SHOWCASE.tanjiro.reach - 28 / 24), delay, 28, origin, undefined, 'sun');
+      band('fire', aim(ULTIMATE_SHOWCASE.tanjiro.reach - 26 / 24, 103), delay + 0.23, 26, point(origin.x, origin.y - 21), undefined, 'sun');
       return 0.53;
     case 'naruto':
       if (isF) {
@@ -445,8 +460,8 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         if (powered) shot(runtime, 'shadow', point(origin.x, origin.y + 60), aim(12, 60), 23, 0.25, 0.36);
         return powered ? 0.61 : 0.36;
       }
-      shot(runtime, 'arc', origin, aim(24), 32, delay, 0.48, {
-        onEnd: (at) => addEffect(runtime, 'water', circle(at, meters(4)), 0, 0.45),
+      shot(runtime, 'arc', origin, aim(ULTIMATE_SHOWCASE.naruto.reach), 32, delay, 0.48, {
+        material: 'wind', onEnd: (at) => addEffect(runtime, 'water', circle(at, meters(ULTIMATE_SHOWCASE.naruto.radius)), 0, 0.45, undefined, { material: 'wind' }),
       });
       return 0.93;
     case 'shadow-ninja':
@@ -456,25 +471,86 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         return 0.35;
       }
       {
-        const end = aim(22);
+        const end = aim(ULTIMATE_SHOWCASE['shadow-ninja'].reach);
         const mark = takeMark(runtime) ?? point(aim(10).x, origin.y + 90);
         addEffect(runtime, 'arc', shape(origin, end, 24), delay, 0.82, (t, state) => {
           const result = t < 0.5 ? mix(origin, end, t * 2)
             : t < 0.75 ? mix(end, mark, (t - 0.5) * 4) : mix(mark, playerCenter(state), (t - 0.75) * 4);
           return circle(result, 24);
-        });
+        }, { material: 'steel' });
         return 0.82;
       }
     case 'zoro': {
-      const distance = isF ? 10 : 16;
+      const distance = isF ? 10 : ULTIMATE_SHOWCASE.zoro.reach - 16 / 24;
       const levels = [-20, 0, 95];
       if (powered && isF) levels.push(112);
       levels.forEach((dy, i) => band('slash', aim(distance, dy), delay + i * 0.15, 16,
-        point(origin.x, origin.y + Math.min(0, dy)), (o) => isF || i === 2 || o.kind !== 'block'));
+        point(origin.x, origin.y + Math.min(0, dy)), (o) => isF || i === 2 || o.kind !== 'block', isF ? undefined : 'jade'));
       return levels.length * 0.15;
     }
     default:
       return 0;
+  }
+}
+
+function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime, origin: Point, delay: number): number {
+  const aim = (m: number, y = origin.y) => point(origin.x + meters(m), y);
+  switch (runtime.skinId) {
+    case 'ichigo': {
+      const { reach, radius } = ULTIMATE_SHOWCASE.ichigo;
+      addEffect(runtime, 'slash', shape(origin, aim(reach - radius), meters(radius)), delay, 0.37, undefined, { material: 'ink' });
+      return 0.37;
+    }
+    case 'sasuke': {
+      const { reach, radius } = ULTIMATE_SHOWCASE.sasuke;
+      const start = point(origin.x, origin.y + 182);
+      shot(runtime, 'lightning', start, aim(reach - radius, Math.max(24, origin.y - 20)), meters(radius), delay, 0.55,
+        { pierces: true, material: 'indra' });
+      return 0.55;
+    }
+    case 'gold-knight': {
+      const { reach, radius } = ULTIMATE_SHOWCASE['gold-knight'];
+      const tip = aim(reach - radius, origin.y + 240);
+      addEffect(runtime, 'slash', shape(origin, tip, meters(radius)), delay, 0.62,
+        (t) => shape(origin, point(tip.x, origin.y + 240 - t * 300), meters(radius)), { material: 'gold' });
+      return 0.62;
+    }
+    case 'saitama': {
+      const { reach, radius } = ULTIMATE_SHOWCASE.saitama;
+      const end = aim(reach - radius);
+      shot(runtime, 'impact', origin, end, meters(radius), delay, 0.52, { pierces: true, material: 'pressure' });
+      return 0.52;
+    }
+    case 'sukuna': {
+      const { reach, radius } = ULTIMATE_SHOWCASE.sukuna;
+      shot(runtime, 'fire', origin, aim(reach - radius), 24, delay, 0.57, {
+        material: 'fuga', onEnd: (at) => addEffect(runtime, 'fire', circle(at, meters(radius)), 0, 0.44, undefined, { material: 'embers' }),
+      });
+      return 1.01;
+    }
+    case 'jinwoo': {
+      const limit = aim(ULTIMATE_SHOWCASE.jinwoo.reach).x;
+      const marks = sim.obstacles.filter((target) => target.destroyed && target.x >= origin.x && target.x < limit)
+        .sort((a, b) => a.x - b.x).slice(0, 3);
+      const starts = marks.length ? marks.map((target) => point(target.x, 24)) : [point(origin.x, 24)];
+      for (let i = 0; i < starts.length; i += 1) {
+        const start = starts[i];
+        // A mark near the boundary still summons a shadow whose leading edge stops at the limit.
+        start.x = Math.min(start.x, limit - 31);
+        shot(runtime, 'shadow', start, point(limit - 31, 24 + i * 24), 31, delay + i * 0.14, 0.72, { material: 'shadows' });
+      }
+      return 0.72 + (starts.length - 1) * 0.14;
+    }
+    case 'prism-king': {
+      const { reach } = ULTIMATE_SHOWCASE['prism-king'];
+      for (let i = 0; i < 3; i += 1) {
+        const y = Math.max(24, origin.y + i * 82);
+        const start = point(origin.x + i * 46, y);
+        addEffect(runtime, 'beam', shape(start, aim(reach - 18 / 24, y), 18), delay + i * 0.16, 0.29, undefined, { material: 'prism' });
+      }
+      return 0.61;
+    }
+    default: return 0;
   }
 }
 
@@ -500,15 +576,16 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     });
   } else if ((skinId === 'steve-miner' || skinId === 'goku') && slot === 'Q') {
     const isMiner = skinId === 'steve-miner';
-    const landing = point(horizontal(isMiner ? ULTIMATE_SHOWCASE['steve-miner'].reach : 24).x, 0);
-    const radius = meters(isMiner ? ULTIMATE_SHOWCASE['steve-miner'].radius : 7);
+    const spec = ULTIMATE_SHOWCASE[isMiner ? 'steve-miner' : 'goku'];
+    const landing = point(horizontal(spec.reach).x, 0);
+    const radius = meters(spec.radius);
     const style = skinId === 'goku' ? 'sphere' : 'crystal';
     const fallTime = 0.28;
     duration = fallTime + 0.35;
     addEffect(runtime, style, circle(landing, radius), delay, fallTime,
-      (t) => circle(point(landing.x, 310 * (1 - t * t)), 22), { onHit: () => {}, material: isMiner ? 'meteor' : undefined });
+      (t) => circle(point(landing.x, 310 * (1 - t * t)), isMiner ? 22 : 62), { onHit: () => {}, material: isMiner ? 'meteor' : 'genki' });
     addEffect(runtime, 'impact', circle(landing, radius), delay + fallTime, 0.35,
-      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)), { material: isMiner ? 'shards' : undefined });
+      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)), { material: isMiner ? 'shards' : 'genki' });
   } else if (skinId === 'plumber-hero' && slot === 'F') {
     duration = 0.82;
     for (let n = 0; n < 3; n += 1) {
@@ -553,6 +630,10 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     addEffect(runtime, 'beam', corridor, delay, duration, undefined, { material: 'flash' });
   } else if (skinId === 'goku') {
     addEffect(runtime, 'beam', shape(origin, horizontal(20), 40), 0, 0.45);
+  } else if (usesLegacyFireAndForm(skinId)) {
+    if (slot !== 'Q') return false;
+    duration = castLegacyHeroUltimate(sim, runtime, origin, delay);
+    if (!duration) return false;
   } else {
     duration = castSecondWave(sim, runtime, slot, origin, delay);
     if (!duration) return false;
@@ -567,7 +648,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   const { skinId } = runtime;
   const kit = SIGNATURE_KITS[skinId];
   if (runtime.mark && runtime.mark.expires <= sim.time) runtime.mark = null;
-  if (skinId !== 'vegeta' && sim.invincibleTimer > 0) {
+  const legacyControls = usesLegacyFireAndForm(skinId);
+  if (!legacyControls && sim.invincibleTimer > 0) {
     sim.invincibleTimer = Math.max(0, sim.invincibleTimer - dt);
     if (sim.invincibleTimer === 0) {
       runtime.charges = 0;
@@ -575,7 +657,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
-  if (skinId !== 'vegeta' && input.invinciblePressed && sim.energy >= sim.maxEnergy && sim.invincibleTimer === 0) {
+  if (!legacyControls && input.invinciblePressed && sim.energy >= sim.maxEnergy && sim.invincibleTimer === 0) {
     sim.energy = 0;
     sim.invincibleDuration = kit.form;
     sim.invincibleTimer = kit.form;
@@ -610,7 +692,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.cast.elapsed >= runtime.cast.chargeDuration + 0.37;
   if ((!runtime.cast || tanjiroLink) && !runtime.movement && !sim.kamehameha) {
     const slot = wantsUltimate && !runtime.cast && sim.ammo >= 5 ? 'Q'
-      : skinId !== 'vegeta' && input.firePressed && sim.ammo >= 3 ? 'F' : null;
+      : !legacyControls && input.firePressed && sim.ammo >= 3 ? 'F' : null;
     if (slot && castSkill(sim, runtime, slot)) {
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;

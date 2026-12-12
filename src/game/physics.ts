@@ -8,6 +8,7 @@ import {
 } from './levels';
 import type { InputCommand } from './gestureController';
 import { absorbSignatureHit, advanceSignatureMovement, signatureLanded, stepSignatureSkills } from './signatureSkills';
+import { usesLegacyFireAndForm } from './ultimateShowcase';
 import type {
   GameEvent,
   HollowPurpleState,
@@ -170,7 +171,7 @@ export function getHollowPurpleSphere(hp: HollowPurpleState): HollowPurpleSphere
     return {
       cx: hp.orbX,
       cy: hp.orbY,
-      radius: EREN_TITAN_BLAST_RADIUS_PX,
+      radius: hp.maxRangePx / 2,
       launchX: hp.launchX,
     };
   }
@@ -676,7 +677,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   const isTraining = Boolean(state.isTraining);
   const signature = state.signature;
-  const legacyFireAndForm = !signature || signature.skinId === 'vegeta';
+  const legacyFireAndForm = !signature || usesLegacyFireAndForm(signature.skinId);
 
   // Training room guarantees always-infinite ammo & instant energy refill between [B] transformations
   if (isTraining) {
@@ -733,6 +734,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const isInvincible = legacyFireAndForm && (state.invincibleTimer > 0 || isErenAttackTitan || isArminColossalTitan);
   // In Training Room, player is completely immortal even without activating the 10s [B] form
   const isGodMode = isInvincible || isTraining;
+  const hasPitProtection = isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0);
   const smashColor = isErenFoundingTitan
     ? '#4ade80'
     : isArminColossalTitan
@@ -940,12 +942,12 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       !state.hollowPurple &&
       !state.kamehameha
   );
-  const ultimateProtectionActive =
+  const ultimateProtectionActive = !state.titanUltimate && (
     willIgniteHollowPurple ||
     Boolean(
       state.hollowPurple &&
         (state.hollowPurple.phase === 'charge' || state.hollowPurple.phase === 'beam')
-    );
+    ));
 
   if (ultimateProtectionActive) {
     bridgePitsInRange(state, p.x - 80, p.x + p.size + 220, events);
@@ -954,7 +956,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   // Evaluate ground & pit far-wall collision (strict swept check: never warp up out of an open pit!)
   let landed = false;
   if (hitPitFarWall(prevX + p.size, p.x + p.size, prevY, p.y, state.obstacles)) {
-    if (isGodMode) {
+    if (hasPitProtection) {
       p.y = Math.max(0, p.y);
       p.vy = Math.max(0, p.vy);
       landed = true;
@@ -965,7 +967,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   }
 
   const pitBelow = findPitWithoutSupport(p.x, p.x + p.size, state.obstacles);
-  if (isGodMode && p.y <= 0 && p.vy <= 0) {
+  if (hasPitProtection && p.y <= 0 && p.vy <= 0) {
     // Energy cushion supports the player across open pits while invincible or in Training Room
     p.y = 0;
     p.vy = 0;
@@ -1018,8 +1020,8 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       prevOrbX: initialOrbX,
       orbY: initialOrbY,
       length: 0,
-      maxRangePx: isVertical ? EREN_TITAN_BLAST_RADIUS_PX * 2 : HOLLOW_PURPLE_RANGE_PX,
-      halfHeightPx: isVertical ? EREN_TITAN_BLAST_HEIGHT_PX : HOLLOW_PURPLE_HALF_HEIGHT_PX,
+      maxRangePx: isVertical ? 2 * (state.titanUltimate ? state.titanUltimate.reach * PIXELS_PER_METER : EREN_TITAN_BLAST_RADIUS_PX) : HOLLOW_PURPLE_RANGE_PX,
+      halfHeightPx: isVertical ? (state.titanUltimate ? state.titanUltimate.height * PIXELS_PER_METER : EREN_TITAN_BLAST_HEIGHT_PX) : HOLLOW_PURPLE_HALF_HEIGHT_PX,
       elapsed: 0,
       chargeDuration: isVertical ? EREN_TITAN_BLAST_CHARGE_TIME : HOLLOW_PURPLE_CHARGE_TIME,
       activeEnd: isVertical ? EREN_TITAN_BLAST_ACTIVE_END : HOLLOW_PURPLE_ACTIVE_END,
@@ -1174,7 +1176,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
           hp.orbX = hp.launchX;
           hp.prevOrbX = hp.launchX;
           hp.orbY = Math.max(200, p.y + 180);
-          hp.length = EREN_TITAN_BLAST_RADIUS_PX * 2;
+          hp.length = hp.maxRangePx;
           state.shakeTrauma = 0.96;
           p.flashTimer = Math.max(p.flashTimer, 0.16);
           if (state.isErenSkin || state.isArminSkin) {
@@ -1189,21 +1191,21 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
           });
         }
         hp.orbX = hp.launchX;
-        hp.length = EREN_TITAN_BLAST_RADIUS_PX * 2;
+        hp.length = hp.maxRangePx;
         state.shakeTrauma = Math.max(state.shakeTrauma, 0.56);
       } else {
         hp.phase = 'fade';
         hp.orbX = hp.launchX;
-        hp.length = EREN_TITAN_BLAST_RADIUS_PX * 2;
+        hp.length = hp.maxRangePx;
       }
 
-      if (hp.phase === 'charge' || hp.phase === 'beam') {
-        const blastHalfW = hp.phase === 'charge' ? 88 : EREN_TITAN_BLAST_RADIUS_PX;
+      if (hp.phase === 'beam' || (!state.titanUltimate && hp.phase === 'charge')) {
+        const blastHalfW = hp.phase === 'charge' ? 88 : hp.maxRangePx / 2;
         const minX = hp.orbX - blastHalfW;
         const maxX = hp.orbX + blastHalfW;
-        const maxY = hp.phase === 'charge' ? 220 : EREN_TITAN_BLAST_HEIGHT_PX;
+        const maxY = hp.phase === 'charge' ? 220 : hp.halfHeightPx;
 
-        bridgePitsInRange(
+        if (!state.titanUltimate) bridgePitsInRange(
           state,
           Math.min(minX, p.x - 80),
           Math.max(maxX, p.x + p.size + 140),
@@ -1211,7 +1213,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         );
 
         for (const obs of state.obstacles) {
-          if (obs.destroyed || !isDestructibleObstacle(obs, true)) continue;
+          if (obs.destroyed || !isDestructibleObstacle(obs, !state.titanUltimate)) continue;
           if (obs.x + obs.w < minX || obs.x > maxX) continue;
           const obsY = getObstacleDynamicY(obs, state.time);
           if (obsY > maxY || obsY + obs.h < -20) continue;
@@ -1722,7 +1724,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   // Chasm fall defeat (training room & invincibility safely lift player back to floor level)
   if (p.y < -TILE * 2.1) {
-    if (isGodMode) {
+    if (hasPitProtection) {
       p.y = 0;
       p.vy = 0;
       p.grounded = true;

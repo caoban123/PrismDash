@@ -2,7 +2,7 @@
 import type { CubeSkin, SimulationState } from './types';
 import type { SkillEffect } from './signatureSkills';
 import { drawUltimateWorldAccent, type UltimateTiming } from './ultimateEffects';
-import { drawShowcaseEffect } from './ultimateMaterialVfx';
+import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -95,11 +95,13 @@ export function drawSignatureSkills(
   }
   if (ultimate && runtime.movement) {
     const target = runtime.movement.points[runtime.movement.leg];
-    drawUltimateWorldAccent(ctx, skin, ultimate, {
-      from: { x: p.x + p.size * 0.5, y: p.y + p.height * 0.5 },
-      to: target,
-      radius: runtime.movement.strikeRadius ?? 26,
-    }, cameraX);
+    const origin = { x: p.x + p.size * 0.5, y: p.y + p.height * 0.5 };
+    const charging = ultimate.phase === 'charge';
+    const trail = { x: Math.max(runtime.movement.from.x, origin.x - 112), y: origin.y - (runtime.movement.style === 'rope' ? 14 : 0) };
+    drawShowcaseRegion(ctx, skin.id === 'levi' ? 'cables' : skin.id === 'zenitsu' ? 'thunder' : 'heat', {
+      from: charging ? origin : trail, to: charging || skin.id === 'levi' ? target : origin,
+      radius: runtime.movement.strikeRadius ?? 16,
+    }, cameraX, ultimate.elapsed, charging);
   }
 
   ctx.save();

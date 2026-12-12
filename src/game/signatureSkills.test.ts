@@ -6,8 +6,8 @@ import { CUBE_SKINS } from './levels';
 import { selectSignatureSkin, SIGNATURE_KITS } from './signatureSkills';
 import type { Obstacle, SimulationState } from './types';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent, hasUltimateArt, ultimateEnvelope } from './ultimateEffects';
-import { drawShowcaseEffect } from './ultimateMaterialVfx';
-import { ULTIMATE_SHOWCASE } from './ultimateShowcase';
+import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
+import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -23,6 +23,8 @@ function fixture(id: string, ...obstacles: Obstacle[]): SimulationState {
   state.speed = state.baseSpeed = 0;
   state.ammo = 15;
   state.energy = state.maxEnergy;
+  state.isErenSkin = id === 'eren';
+  state.isArminSkin = id === 'armin';
   selectSignatureSkin(state, id);
   return state;
 }
@@ -42,7 +44,7 @@ for (const id of Object.keys(SIGNATURE_KITS)) {
     const first = fixture(id, anchor);
     advance(first, 0, fire);
     assert.equal(first.ammo, 12);
-    if (id === 'vegeta') assert.ok(first.kamehameha?.active);
+    if (usesLegacyFireAndForm(id)) assert.ok(first.kamehameha?.active);
     else assert.equal(first.signature?.cast?.slot, 'F');
     const second = fixture(id, anchor);
     advance(second, 0, ultimate);
@@ -152,7 +154,7 @@ test('Goku locks beam height, delays impact until the bomb lands, and cannot dod
   advance(beam, 0.2, fire);
   assert.equal(yIn.destroyed, true);
   assert.ok(!ground.destroyed);
-  const atDrop = target('drop', 625);
+  const atDrop = target('drop', 810);
   const bomb = fixture('goku', atDrop);
   advance(bomb, 0.7, ultimate);
   assert.ok(!atDrop.destroyed);
@@ -381,6 +383,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin'].includes(id)) continue; // Movement and Titan fields use drawShowcaseRegion.
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -406,5 +409,56 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'meteor', 'shards', 'star', 'void']);
+  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion', 'jade',
+    'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'sun', 'void', 'wind']);
+
+  for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
+    let depth = 0;
+    const ctx = new Proxy({}, {
+      get(_target, name) {
+        return (...args: unknown[]) => {
+          if (name === 'save') depth += 1;
+          if (name === 'restore') depth -= 1;
+          assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), `${material}: ${String(name)}`);
+          return { addColorStop() {} };
+        };
+      },
+    }) as CanvasRenderingContext2D;
+    const from = { x: 20, y: 0 };
+    const to = { x: 20, y: 90 };
+    drawShowcaseRegion(ctx, material, { from, to, radius: 34 }, 2, 0.1, true);
+    drawShowcaseRegion(ctx, material, { from, to, radius: 34 }, 2, 0.2);
+    assert.equal(depth, 0);
+  }
+});
+
+test('Titan expansions use the configured height and radius and preserve terrain during charge', () => {
+  for (const id of ['eren', 'armin'] as const) {
+    const spec = ULTIMATE_SHOWCASE[id];
+    const near = target('near', 22 + spec.reach * 24 - 4, spec.height * 24 - 2);
+    const above = target('above', 40, spec.height * 24 + 3);
+    const beyond = target('beyond', 22 + spec.reach * 24 + 3, 60);
+    const support = target('platform', 160, 80, 'moving_platform');
+    const pit = { ...target('pit', 90, -160, 'pit'), w: 110 };
+    const state = fixture(id, near, above, beyond, support, pit);
+    advance(state, 0.25, ultimate);
+    assert.ok(!near.destroyed && !pit.bridged);
+    assert.equal(state.hollowPurple?.maxRangePx, spec.reach * 48);
+    assert.equal(state.hollowPurple?.halfHeightPx, spec.height * 24);
+    advance(state, 0.2);
+    assert.equal(near.destroyed, true);
+    // The separate Titan body can smash nearby blocks after transformation.
+    assert.ok(!above.destroyed && !beyond.destroyed && !pit.bridged);
+  }
+});
+
+test('Long-range cuts reach the new end and preserve a target beyond it', () => {
+  const range = ULTIMATE_SHOWCASE.ichigo.reach * 24;
+  const inside = { ...target('inside', 44 + range - 3, 22), w: 2 };
+  const outside = target('outside', 44 + range + 3, 22);
+  const above = target('above', 700, 103);
+  const ichigo = fixture('ichigo', inside, outside, above);
+  advance(ichigo, 0.56, ultimate);
+  assert.equal(inside.destroyed, true);
+  assert.ok(!outside.destroyed && !above.destroyed);
 });

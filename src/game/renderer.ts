@@ -15,6 +15,8 @@ import {
 import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
+import { drawShowcaseRegion } from './ultimateMaterialVfx';
+import { usesLegacyFireAndForm } from './ultimateShowcase';
 import { HeroCutInEffect } from './heroCutIn';
 import { BIOMES, CUBE_SKINS, TILE } from './levels';
 import { drawPixelCharacter, type PixelAnimState } from './pixelCharacter';
@@ -2343,7 +2345,7 @@ export class PrismDashRenderer {
         }
 
         // Floating energy floor bar beneath feet over open pits while invincible (gold) or in Training Room (emerald)!
-        const hasEnergyFloor = isInvincible && (!sim.signature || skin.id === 'vegeta');
+        const hasEnergyFloor = isInvincible && (!sim.signature || usesLegacyFireAndForm(skin.id));
         if ((hasEnergyFloor || sim.isTraining) && p.y <= 8) {
           ctx.save();
           const barGrad = ctx.createLinearGradient(sx - 34, 0, sx + 34, 0);
@@ -2576,7 +2578,13 @@ export class PrismDashRenderer {
       ctx.globalAlpha = 1;
 
       // Draw Active [Q] Colossal Ultimate (dedicated movie-accurate VFX per character, exact 1:1 60m scale!)
-      if (legacyUltimate) {
+      if (legacyUltimate?.isVerticalBlast && sim.titanUltimate) {
+        const blastBase = { x: legacyUltimate.orbX, y: 0 };
+        const blastTop = { x: legacyUltimate.orbX, y: legacyUltimate.halfHeightPx };
+        drawShowcaseRegion(ctx, skin.id === 'armin' ? 'steam' : 'rupture', {
+          from: blastBase, to: blastTop, radius: legacyUltimate.maxRangePx / 2,
+        }, cameraX, legacyUltimate.elapsed, legacyUltimate.phase === 'charge');
+      } else if (legacyUltimate) {
         if (!drawCustomUltimateSkill(ctx, legacyUltimate, cameraX, this.ambientTime, skin)) {
           this.drawHollowPurple(ctx, legacyUltimate, cameraX, this.ambientTime);
         }

@@ -9,6 +9,25 @@ const PALETTES = {
   meteor: ['#e6fcff', '#46d7fd', '#143b63'],
   shards: ['#dafbff', '#43cff4', '#153f65'],
   flash: ['#fffde8', '#ffd84f', '#98632a'],
+  heat: ['#fff0c4', '#ff5932', '#7d251a'],
+  haki: ['#fff0e5', '#ee5062', '#681526'],
+  ion: ['#eaffff', '#34edff', '#193b8c'],
+  thunder: ['#fff9ce', '#f9d23d', '#634ab0'],
+  sun: ['#fff5a9', '#ff7135', '#8b2319'],
+  wind: ['#ecffff', '#73eefe', '#286899'],
+  steel: ['#f1f4ff', '#9eb2d5', '#3a2d62'],
+  jade: ['#e5ffdb', '#70e67c', '#215b43'],
+  ink: ['#ead6fd', '#a46bbd', '#1e121f'],
+  indra: ['#edf7ff', '#aa88ff', '#3a216f'],
+  gold: ['#fffee4', '#ffd467', '#805434'],
+  cables: ['#effdf0', '#91d9cc', '#325c59'],
+  genki: ['#f2feff', '#64dcff', '#224c9c'],
+  pressure: ['#fff6e8', '#e1b39b', '#58443c'],
+  fuga: ['#fff0bd', '#ff5831', '#521321'],
+  rupture: ['#f5ffd5', '#a3ee66', '#435338'],
+  steam: ['#fffbf1', '#ffc4a1', '#6e4b48'],
+  shadows: ['#e5d3ff', '#a373ef', '#24163c'],
+  prism: ['#f8ffff', '#b5b5ff', '#403c85'],
 } as const;
 
 type Palette = readonly [string, string, string];
@@ -99,7 +118,7 @@ function drawWarning(ctx: CanvasRenderingContext2D, shape: SkillShape, material:
   ctx.globalAlpha = 0.72;
   ctx.lineWidth = 1.6;
   ctx.setLineDash([7, 7]);
-  if (material === 'shards') {
+  if (material === 'shards' || from === to) {
     ctx.beginPath();
     ctx.arc(x, y, radius, Math.PI, TAU);
     ctx.stroke();
@@ -108,12 +127,24 @@ function drawWarning(ctx: CanvasRenderingContext2D, shape: SkillShape, material:
     stroke(ctx, [x - 12, y, x, y - 11, x + 12, y]);
     return;
   }
-  if (material === 'flash') {
+  if (material === 'flash' || ['ion', 'gold', 'ink', 'jade', 'sun', 'prism'].includes(material)) {
+    const dx = end - x;
+    const dy = from.y - to.y;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(dy, dx));
     ctx.beginPath();
-    ctx.roundRect(x - radius, y - radius, end - x + radius * 2, radius * 2, radius);
+    ctx.roundRect(-radius, -radius, Math.hypot(dx, dy) + radius * 2, radius * 2, radius);
     ctx.stroke();
+    ctx.restore();
     ctx.setLineDash([]);
     glow(ctx, x + 6, y, 38 + 54 * time, palette);
+    return;
+  }
+  if (material === 'rupture' || material === 'steam') {
+    ctx.strokeRect(x - radius, -to.y, radius * 2, to.y - from.y);
+    ctx.setLineDash([]);
+    glow(ctx, x, y, 36 + time * 36, palette);
     return;
   }
   ctx.lineWidth = 1;
@@ -126,6 +157,149 @@ function drawWarning(ctx: CanvasRenderingContext2D, shape: SkillShape, material:
   } else {
     glow(ctx, x, y, 44, palette);
   }
+}
+
+function dust(ctx: CanvasRenderingContext2D, fromX: number, y: number, span: number, size: number, time: number, opacity: number): void {
+  const texture = getDustTexture();
+  if (!texture) return;
+  const count = Math.min(18, Math.max(4, Math.ceil(span / 80)));
+  for (let i = 0; i < count; i += 1) {
+    const p = noise(i * 9);
+    const x = fromX + span * (i + p) / count + time * (20 + p * 39);
+    const drift = time * (12 + p * 45);
+    const scale = Math.max(8, size * (0.5 + p * 0.75 + time * 0.45));
+    ctx.globalAlpha = opacity * (0.42 + p * 0.58);
+    ctx.drawImage(texture, x - scale, y - scale - drift, scale * 2, scale * (1.3 + p * 0.6));
+  }
+}
+
+// Shared light and dust with material-specific cores and motion, all anchored to
+// the simulation's line or projectile instead of a symbol painted on the sky.
+function drawMaterialCore(ctx: CanvasRenderingContext2D, material: ShowcaseMaterial, shape: SkillShape, age: number, t: number): void {
+  const palette = PALETTES[material];
+  const r = shape.radius;
+  const dx = shape.to.x - shape.from.x;
+  const dy = shape.from.y - shape.to.y;
+  const length = Math.hypot(dx, dy);
+  const fade = 1 - 0.55 * t;
+  if (length > 2) ctx.rotate(Math.atan2(dy, dx));
+  dust(ctx, length > 2 ? 0 : -r, r * 0.65, Math.max(r * 2, length), r * 0.71, age, fade * 0.55);
+  ctx.globalAlpha = fade;
+  if (length > 2) {
+    const gradient = ctx.createLinearGradient(0, -r, 0, r);
+    gradient.addColorStop(0, palette[2] + '00');
+    gradient.addColorStop(0.23, palette[1] + '99');
+    gradient.addColorStop(0.48, material === 'ink' ? '#180d20' : palette[0]);
+    gradient.addColorStop(0.65, material === 'ink' ? '#210d27' : palette[1]);
+    gradient.addColorStop(1, palette[2] + '00');
+    ctx.strokeStyle = gradient;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = r * 2;
+    stroke(ctx, [0, 0, length, 0]);
+    ctx.strokeStyle = palette[0];
+    ctx.lineWidth = Math.max(1.4, r * 0.075);
+    if (material === 'ion' || material === 'indra' || material === 'thunder' || material === 'rupture') {
+      for (const side of [-1, 1]) lightning(ctx, length, r * 0.35 * side, r * 0.9, Math.floor(age * 35) + side);
+      if (material === 'ion') {
+        ctx.strokeStyle = palette[1];
+        for (let i = 0; i < 7; i += 1) {
+          ctx.beginPath(); ctx.ellipse(length * (i + age % 0.15) / 7, 0, r * 0.21, r * 0.78, 0, 0, TAU); ctx.stroke();
+        }
+      }
+    } else if (material === 'steam') {
+      for (let i = -3; i <= 3; i += 1) {
+        const offset = i * r * 0.23;
+        ctx.globalAlpha = 0.25 + noise(i + 10) * 0.29;
+        ctx.lineWidth = 3 + noise(i) * 5;
+        ctx.beginPath(); ctx.moveTo(0, offset * 0.2);
+        ctx.bezierCurveTo(length * 0.38, offset - Math.sin(age * 12 + i) * r * 0.37,
+          length * 0.66, offset + Math.cos(age * 10 + i) * r * 0.26, length, offset * 1.15);
+        ctx.stroke();
+      }
+    } else if (material === 'prism') {
+      for (const [i, color] of ['#ff558d', '#ffe59e', '#6cf5c3', '#a992ff'].entries()) {
+        ctx.strokeStyle = color;
+        stroke(ctx, [0, (i - 1.5) * r * 0.27, length, (i - 1.5) * r * 0.35]);
+      }
+    } else {
+      for (let i = 0; i < 3; i += 1) {
+        const y = (i - 1) * r * 0.52;
+        ctx.beginPath(); ctx.moveTo(0, y);
+        ctx.quadraticCurveTo(length * 0.48, y - r * (0.22 + i * 0.12), length, y + r * 0.10);
+        ctx.stroke();
+      }
+    }
+    return;
+  }
+
+  glow(ctx, 0, 0, r * 1.7, palette);
+  if (material === 'shadows') {
+    face(ctx, '#1b132e', [-r * 0.77, r, -r * 0.59, -r * 0.20, -r * 0.32, -r * 0.65, -r * 0.26, -r * 0.92,
+      r * 0.34, -r, r * 0.51, -r * 0.45, r * 0.75, -r * 0.14, r * 0.87, r]);
+    ctx.strokeStyle = palette[0]; ctx.lineWidth = 2;
+    stroke(ctx, [-r * 0.32, -r * 0.54, -r * 0.09, -r * 0.55]);
+    stroke(ctx, [r * 0.14, -r * 0.58, r * 0.35, -r * 0.68]);
+  } else if (material === 'steel') {
+    ctx.save(); ctx.rotate(age * 20);
+    for (let i = 0; i < 4; i += 1) {
+      ctx.rotate(Math.PI / 2);
+      face(ctx, i % 2 ? '#d2e2fa' : '#8aa1bd', [0, -r, r * 0.45, 0, r * 0.18, r * 0.48, -r * 0.09, 0]);
+    }
+    ctx.restore();
+  } else if (material === 'haki') {
+    face(ctx, '#331e29', [-r * 1.5, r * 0.54, -r * 0.54, -r * 0.62, r * 0.06, -r * 0.84, r * 0.66, -r * 0.61,
+      r * 0.94, -r * 0.02, r * 0.74, r * 0.54, -r * 0.18, r * 0.75]);
+    ctx.strokeStyle = palette[1]; ctx.lineWidth = 2;
+    lightning(ctx, r * 1.15, -r * 0.46, r * 0.8, Math.floor(age * 30));
+  } else if (material === 'fuga' || material === 'indra') {
+    const points = [r * 0.94, 0, r * 0.15, -r * 0.55, r * 0.36, -r * 0.18, -r * 2.5, 0,
+      r * 0.36, r * 0.18, r * 0.15, r * 0.55];
+    face(ctx, palette[0], points);
+    ctx.strokeStyle = palette[1]; ctx.lineWidth = 2;
+    if (material === 'indra') lightning(ctx, r * 2.4, -r * 0.32, r * 1.2, Math.floor(age * 35));
+    else {
+      ctx.beginPath(); ctx.moveTo(-r * 0.7, r * 0.33);
+      ctx.bezierCurveTo(-r * 1.55, r * 1.05, -r * 2.15, r * 0.68, -r * 3.2, -r * 0.33); ctx.stroke();
+    }
+  } else if (material === 'genki') {
+    const core = ctx.createRadialGradient(-r * 0.25, -r * 0.26, 0, 0, 0, r);
+    core.addColorStop(0, '#f2feff'); core.addColorStop(0.37, '#b8f4ff');
+    core.addColorStop(0.72, '#55ccf8ac'); core.addColorStop(1, '#367cf000');
+    ctx.fillStyle = core; ctx.fillRect(-r, -r, r * 2, r * 2);
+    ctx.strokeStyle = palette[0]; ctx.lineWidth = 1.75;
+    for (let i = 0; i < 14; i += 1) {
+      const spin = (age * 3 + noise(i + 68)) % 1;
+      const angle = noise(i * 7) * TAU + age * 1.8;
+      const distance = r * (0.64 + spin * 0.56);
+      ctx.globalAlpha = (1 - spin) * 0.87;
+      stroke(ctx, [Math.cos(angle) * distance, Math.sin(angle) * distance,
+        Math.cos(angle - 0.12) * (distance + 11), Math.sin(angle - 0.12) * (distance + 11) - 6]);
+    }
+  } else {
+    // Elliptical compression fronts for Rasenshuriken, the Spirit Bomb, or a traveling pressure wave.
+    for (let i = 0; i < 4; i += 1) {
+      const angle = age * (material === 'wind' ? 17 : 6) + i * Math.PI * 0.53;
+      ctx.strokeStyle = palette[i % 2]; ctx.lineWidth = 1 + r * 0.024;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * (0.72 + i * 0.11), r * (0.27 + i * 0.17), material === 'pressure' ? Math.PI / 2 : angle, angle, angle + 3.7);
+      ctx.stroke();
+    }
+  }
+}
+
+export function drawShowcaseRegion(ctx: CanvasRenderingContext2D, material: ShowcaseMaterial, shape: SkillShape, camera: number, elapsed: number, warning = false): void {
+  ctx.save();
+  if (warning) drawWarning(ctx, shape, material, camera, PALETTES[material], elapsed, Math.max(0.32, elapsed));
+  else {
+    ctx.translate(shape.from.x - camera, -shape.from.y);
+    if (material === 'rupture' || material === 'steam') {
+      ctx.beginPath();
+      ctx.rect(-shape.radius, shape.from.y - shape.to.y, shape.radius * 2, shape.to.y - shape.from.y);
+      ctx.clip();
+    }
+    drawMaterialCore(ctx, material, shape, elapsed, Math.min(0.9, elapsed));
+  }
+  ctx.restore();
 }
 
 function drawFlash(ctx: CanvasRenderingContext2D, length: number, radius: number, t: number): void {
@@ -284,6 +458,7 @@ export function drawShowcaseEffect(ctx: CanvasRenderingContext2D, effect: SkillE
     ctx.fillRect(center - lightWidth, -3, lightWidth * 2, 11);
     ctx.globalAlpha = 1;
     ctx.translate(from.x - camera, -from.y);
+    if (material === 'indra' || material === 'fuga') ctx.rotate(effect.travelAngle ?? 0);
     switch (material) {
       case 'void': drawVoid(ctx, radius, age); break;
       case 'star': drawStar(ctx, radius, age); break;
@@ -297,6 +472,7 @@ export function drawShowcaseEffect(ctx: CanvasRenderingContext2D, effect: SkillE
         break;
       case 'shards':
       case 'embers': drawDebris(ctx, material, radius, t, age); break;
+      default: drawMaterialCore(ctx, material, effect.shape, age, t); break;
     }
   }
   ctx.restore();

@@ -416,6 +416,7 @@ export interface SimulationState {
   isEndless: boolean;
   isTraining?: boolean;
   signature?: SignatureRuntime;
+  titanUltimate?: { reach: number; height: number };
   /** True when the equipped skin has no skill kit (e.g. default Adam & Eva) */
   skillsDisabled?: boolean;
   /** True when the equipped skin uses a constant full-size [Q] ultimate instead of Gojo's expanding sphere */

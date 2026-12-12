@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { SIGNATURE_KITS } from '../game/signatureSkills';
+import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from '../game/ultimateShowcase';
 import {
   Camera,
   CameraOff,
@@ -353,6 +354,8 @@ export const GameHud = memo(function GameHud({
 
   const kit = equippedSkin.skills;
   const signature = SIGNATURE_KITS[equippedSkin.id];
+  const titan = equippedSkin.id === 'eren' || equippedSkin.id === 'armin' ? ULTIMATE_SHOWCASE[equippedSkin.id] : null;
+  const ultimateRange = signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
   const hasSkills = Boolean(kit);
@@ -653,7 +656,7 @@ export const GameHud = memo(function GameHud({
                   : 'text-[#7c93b8]'
             }`}
           >
-            {invincibleActive ? (signature && equippedSkin.id !== 'vegeta' ? 'ĐANG DÙNG [B]' : '10S KHIÊN') : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
+            {invincibleActive ? (signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN') : energyReady ? 'BẤM [B]' : `${energyOrbs}/5 CỤC`}
           </span>
         </button>
         )}
@@ -829,7 +832,7 @@ export const GameHud = memo(function GameHud({
                 e.stopPropagation();
                 e.currentTarget.blur();
               }}
-              title={`${orbFullName} (tốn 5 đạn · ${signature?.ultimate ?? '60m'}) — Phím Q hoặc ngón cái lên`}
+              title={`${orbFullName} (tốn 5 đạn · ${ultimateRange}) — Phím Q hoặc ngón cái lên`}
               aria-label={`Bắn ${orbFullName} (phím Q hoặc ngón cái lên)`}
               className={`arcade-press arcade-cut-xs relative overflow-hidden flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 hollowPurpleActive
@@ -868,11 +871,11 @@ export const GameHud = memo(function GameHud({
                   }`}
                 >
                   {hollowPurpleActive
-                    ? signature?.ultimate ?? '60M · 3× XÓA SỔ'
+                    ? ultimateRange
                     : ammo >= 5
                       ? aiReady
                         ? 'PHÍM Q / CÁI LÊN'
-                        : `PHÍM Q · ${signature?.ultimate ?? '60M'}`
+                        : `PHÍM Q · ${ultimateRange}`
                       : `PHÍM Q · CẦN ${5 - ammo}`}
                 </span>
               </div>

@@ -1,5 +1,6 @@
 import { paintStylizedHeroBust } from './heroCutInPortraits';
 import { SIGNATURE_KITS } from './signatureSkills';
+import { ULTIMATE_SHOWCASE } from './ultimateShowcase';
 import type { CubeSkin, HollowPurpleState } from './types';
 
 type FocalStyle =
@@ -1358,8 +1359,8 @@ export class HeroCutInEffect {
         : calloutOverride?.sub ??
           (palette.focalStyle === 'titan_explosion'
             ? skin.variant === 'armin'
-              ? `${skin.name.toUpperCase()} · ĐẠI HÌNH`
-              : `${skin.name.toUpperCase()} · HÓA TITAN`
+              ? `${skin.name.toUpperCase()} · ${ULTIMATE_SHOWCASE.armin.reach}M / ${ULTIMATE_SHOWCASE.armin.height}M CAO`
+              : `${skin.name.toUpperCase()} · ${ULTIMATE_SHOWCASE.eren.reach}M / ${ULTIMATE_SHOWCASE.eren.height}M CAO`
             : `${skin.name.toUpperCase()} · ${SIGNATURE_KITS[skin.id]?.ultimate.split(' · ')[0].toUpperCase() ?? '60M'}`);
 
       // Auto-fit font size so long Vietnamese names (e.g. "THÁNH KIẾM EXCALIBUR") stay sleek & crisp

@@ -3,9 +3,33 @@ export const ULTIMATE_SHOWCASE = {
   'plumber-hero': { reach: 27, radius: 5, charge: 0.32 },
   'steve-miner': { reach: 18, radius: 7, charge: 0.32 },
   vegeta: { reach: 78, radius: 3, charge: 0.65 },
+  'dan-brawler': { reach: 9, radius: 4, charge: 0.32 },
+  luffy: { reach: 24, wave: 16, charge: 0.32 },
+  'cyber-agent': { reach: 29, radius: 2, charge: 0.32 },
+  zenitsu: { reach: 34, charge: 0.32 },
+  tanjiro: { reach: 16, charge: 0.32 },
+  naruto: { reach: 32, radius: 5, charge: 0.32 },
+  'shadow-ninja': { reach: 29, charge: 0.32 },
+  zoro: { reach: 21, charge: 0.32 },
+  ichigo: { reach: 78, radius: 3, charge: 0.43 },
+  sasuke: { reach: 78, radius: 1.8, charge: 0.46 },
+  'gold-knight': { reach: 76, radius: 2, charge: 0.42 },
+  levi: { reach: 31, charge: 0.32 },
+  goku: { reach: 32, radius: 9, charge: 0.6 },
+  saitama: { reach: 78, radius: 2.6, charge: 0.31 },
+  sukuna: { reach: 76, radius: 5, charge: 0.48 },
+  eren: { reach: 9, height: 28, charge: 0.34 },
+  armin: { reach: 10, height: 30, charge: 0.34 },
+  jinwoo: { reach: 78, charge: 0.4 },
+  'prism-king': { reach: 78, charge: 0.42 },
 } as const;
 
-export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' | 'flash';
+export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' | 'flash'
+  | 'heat' | 'haki' | 'ion' | 'thunder' | 'sun' | 'wind' | 'steel' | 'jade' | 'ink'
+  | 'indra' | 'gold' | 'cables' | 'genki' | 'pressure' | 'fuga' | 'rupture' | 'steam' | 'shadows' | 'prism';
+
+const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'saitama', 'sukuna', 'jinwoo', 'prism-king']);
+export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);
 
 export function isUltimateShowcase(skinId: string): skinId is keyof typeof ULTIMATE_SHOWCASE {
   return Object.hasOwn(ULTIMATE_SHOWCASE, skinId);
