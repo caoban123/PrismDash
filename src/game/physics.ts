@@ -7,6 +7,7 @@ import {
   TRAINING_LEVEL,
 } from './levels';
 import type { InputCommand } from './gestureController';
+import { absorbSignatureHit, advanceSignatureMovement, stepSignatureSkills } from './signatureSkills';
 import type {
   GameEvent,
   HollowPurpleState,
@@ -310,7 +311,7 @@ export function getObstacleDynamicY(obs: Obstacle, simTime: number): number {
   if (!obs.moveAmpY || !obs.moveSpeed) {
     return obs.y;
   }
-  return obs.y + Math.sin(simTime * obs.moveSpeed + (obs.movePhase ?? 0)) * obs.moveAmpY;
+  return obs.y + Math.sin((simTime - (obs.motionLag ?? 0)) * obs.moveSpeed + (obs.movePhase ?? 0)) * obs.moveAmpY;
 }
 
 export function createSimulation(levelIndex: number): SimulationState {
@@ -499,7 +500,7 @@ function findPitWithoutSupport(
 ): Obstacle | null {
   const centerX = (playerLeft + playerRight) * 0.5;
   for (const obs of obstacles) {
-    if (obs.kind !== 'pit' || obs.bridged) continue;
+    if (obs.kind !== 'pit' || obs.bridged || obs.w <= 0) continue;
     const insidePit = centerX > obs.x + 2 && playerRight - 2 < obs.x + obs.w;
     if (insidePit) {
       return obs;
@@ -520,7 +521,7 @@ function hitPitFarWall(
   obstacles: Obstacle[]
 ): boolean {
   for (const obs of obstacles) {
-    if (obs.kind !== 'pit' || obs.bridged) continue;
+    if (obs.kind !== 'pit' || obs.bridged || obs.w <= 0) continue;
     const farEdge = obs.x + obs.w;
     if (prevY < -1 && prevRight - 2 <= farEdge + 8 && currRight - 2 >= farEdge) {
       return true;
@@ -549,7 +550,7 @@ function bridgePitsInRange(
 ): boolean {
   let bridgedAny = false;
   for (const obs of state.obstacles) {
-    if (obs.kind !== 'pit' || obs.bridged) continue;
+    if (obs.kind !== 'pit' || obs.bridged || obs.w <= 0) continue;
     if (obs.x + obs.w < minX || obs.x > maxX) continue;
     obs.bridged = true;
     obs.bridgedAt = state.time;
@@ -638,6 +639,18 @@ export function stepSimulation(
   input: InputCommand
 ): GameEvent[] {
   const dt = Math.min(Math.max(rawDt, 0), 0.05);
+  if (!state.signature || dt <= 1 / 120) return stepFrame(state, dt, input);
+  const count = Math.ceil(dt * 120);
+  const held = {
+    ...input, jumpPressed: false, doubleJumpPressed: false, firePressed: false,
+    hollowPurplePressed: false, invinciblePressed: false,
+  };
+  const events = stepFrame(state, dt / count, input);
+  for (let i = 1; i < count; i += 1) events.push(...stepFrame(state, dt / count, held));
+  return events;
+}
+
+function stepFrame(state: SimulationState, dt: number, input: InputCommand): GameEvent[] {
   const events: GameEvent[] = [];
 
   // Decay screen shake & hit flash in real dt even during hitstop
@@ -662,6 +675,7 @@ export function stepSimulation(
   state.time += dt;
 
   const isTraining = Boolean(state.isTraining);
+  const signature = state.signature;
 
   // Training room guarantees always-infinite ammo & instant energy refill between [B] transformations
   if (isTraining) {
@@ -673,7 +687,7 @@ export function stepSimulation(
 
   // Activate 10-second invincibility (key B or click right-side Energy Bar) when bar is full
   if (
-    input.invinciblePressed &&
+    !signature && input.invinciblePressed &&
     state.energy >= state.maxEnergy &&
     state.invincibleTimer <= 0
   ) {
@@ -689,7 +703,7 @@ export function stepSimulation(
       color: '#facc15',
       detail: `${INVINCIBLE_DURATION}s`,
     });
-  } else if (state.invincibleTimer > 0) {
+  } else if (!signature && state.invincibleTimer > 0) {
     state.invincibleTimer -= dt;
     if (state.invincibleTimer <= 0) {
       state.invincibleTimer = 0;
@@ -715,7 +729,7 @@ export function stepSimulation(
     state.isArminSkin && (state.invincibleTimer > 0 || (state.titanFormTimer ?? 0) > 0)
   );
 
-  const isInvincible = state.invincibleTimer > 0 || isErenAttackTitan || isArminColossalTitan;
+  const isInvincible = !signature && (state.invincibleTimer > 0 || isErenAttackTitan || isArminColossalTitan);
   // In Training Room, player is completely immortal even without activating the 10s [B] form
   const isGodMode = isInvincible || isTraining;
   const smashColor = isErenFoundingTitan
@@ -740,6 +754,8 @@ export function stepSimulation(
       state.obstacles = state.obstacles.filter((o) => o.x + o.w > p.x - 600);
     }
   }
+
+  if (signature) stepSignatureSkills(state, input, dt, events);
 
   // Smoothly approach target speed
   const targetSpeed = state.baseSpeed * state.speedMultiplier;
@@ -899,9 +915,11 @@ export function stepSimulation(
   const prevY = p.y;
   const wasGrounded = p.grounded;
 
-  p.x += state.speed * dt;
-  p.vy = Math.max(MAX_FALL_SPEED, p.vy + GRAVITY * dt);
-  p.y += p.vy * dt;
+  if (!signature || !advanceSignatureMovement(state, signature, dt, input, events)) {
+    p.x += state.speed * dt;
+    p.vy = Math.max(MAX_FALL_SPEED, p.vy + GRAVITY * dt);
+    p.y += p.vy * dt;
+  }
 
   // Recover squash & stretch smoothly (or hold crisp squished silhouette while ducking)
   const relax = Math.min(1, dt * 16);
@@ -912,7 +930,7 @@ export function stepSimulation(
 
   // Protective ground-building check (xây đất bảo hộ dưới chân) BEFORE pit crash evaluation:
   // Firing Q (Ultimate Orb / Hollow Purple) immediately seals any pit beneath the player!
-  const wantsHollowPurple = Boolean(input.hollowPurplePressed || input.hollowPurpleHeld);
+  const wantsHollowPurple = !signature && Boolean(input.hollowPurplePressed || input.hollowPurpleHeld);
   const willIgniteHollowPurple = Boolean(
     wantsHollowPurple &&
       (isTraining || state.ammo >= HOLLOW_PURPLE_COST) &&
@@ -1016,7 +1034,7 @@ export function stepSimulation(
 
   // Advance or ignite Kamehameha / Beam skill BEFORE obstacle collision checks so point-blank blasts save the player!
   if (
-    input.firePressed &&
+    !signature && input.firePressed &&
     (isTraining || state.ammo >= KAMEHAMEHA_COST) &&
     !state.kamehameha &&
     !state.hollowPurple
@@ -1452,6 +1470,7 @@ export function stepSimulation(
       } else if (
         rectsOverlap(p.x + 2, p.y + 2, p.size - 4, p.height - 4, obs.x, obsY, obs.w, obs.h)
       ) {
+        if (absorbSignatureHit(state, obs, prevX, events)) continue;
         if (isGodMode) {
           obs.destroyed = true;
           state.obstaclesDestroyed += 1;
@@ -1583,6 +1602,7 @@ export function stepSimulation(
         }
       }
       if (hit) {
+        if (absorbSignatureHit(state, obs, prevX, events)) continue;
         if (isGodMode) {
           obs.destroyed = true;
           state.obstaclesDestroyed += 1;
@@ -1618,6 +1638,7 @@ export function stepSimulation(
       const dy = py - cy;
       const hitDist = radius + (p.ducking ? p.height * 0.42 : p.size * 0.38);
       if (dx * dx + dy * dy < hitDist * hitDist) {
+        if (absorbSignatureHit(state, obs, prevX, events)) continue;
         if (isGodMode) {
           obs.destroyed = true;
           state.obstaclesDestroyed += 1;
@@ -1652,6 +1673,7 @@ export function stepSimulation(
           obs.h
         )
       ) {
+        if (absorbSignatureHit(state, obs, prevX, events)) continue;
         if (isGodMode) {
           obs.destroyed = true;
           state.obstaclesDestroyed += 1;

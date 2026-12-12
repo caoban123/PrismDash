@@ -1115,7 +1115,7 @@ export class HeroCutInEffect {
     ctx: CanvasRenderingContext2D,
     viewW: number,
     viewH: number,
-    hp: HollowPurpleState,
+    hp: Pick<HollowPurpleState, 'elapsed' | 'chargeDuration' | 'duration' | 'phase'>,
     skin: CubeSkin,
     time: number,
     calloutOverride?: {

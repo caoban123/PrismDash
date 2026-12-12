@@ -275,7 +275,7 @@ export class GojoCutInEffect {
     ctx: CanvasRenderingContext2D,
     viewW: number,
     viewH: number,
-    hp: HollowPurpleState,
+    hp: Pick<HollowPurpleState, 'elapsed' | 'chargeDuration' | 'duration' | 'phase'>,
     time: number
   ): void {
     const elapsed = hp.elapsed;

@@ -34,6 +34,9 @@ jobs:
       - name: Type-check TypeScript
         run: npm run lint
 
+      - name: Test game mechanics
+        run: npm test
+
       - name: Build production bundle
         run: npm run build
 

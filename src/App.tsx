@@ -22,6 +22,7 @@ import {
   TRAINING_AMMO,
 } from './game/physics';
 import { PrismDashRenderer } from './game/renderer';
+import { selectSignatureSkin } from './game/signatureSkills';
 import {
   classifyCameraError,
   gestureBrainEngine,
@@ -311,20 +312,24 @@ export default function App() {
   // Inside Phòng Luyện Tập, allow trying ANY of the 17 skins freely without modifying owned selection
   const handleSelectTrainingSkin = useCallback((skinId: string) => {
     const nextSkin = CUBE_SKINS.find((s) => s.id === skinId);
-    if (!nextSkin) return;
+    if (!nextSkin || trainingSkinIdRef.current === skinId) return;
+    inputRef.current.clearAll();
     trainingSkinIdRef.current = skinId;
     setTrainingSkinId(skinId);
-    if (!nextSkin.skills) {
-      const s = simRef.current;
-      s.kamehameha = null;
-      s.hollowPurple = null;
-      s.invincibleTimer = 0;
-      s.titanFormTimer = 0;
-      setKamehamehaActive(false);
-      setHollowPurpleActive(false);
-      setInvincibleActive(false);
-      setTitanFormActive(false);
-    }
+    const sim = simRef.current;
+    sim.kamehameha = null;
+    sim.hollowPurple = null;
+    sim.invincibleTimer = 0;
+    sim.titanFormTimer = 0;
+    selectSignatureSkin(sim, skinId);
+    lastKameActiveRef.current = false;
+    lastPurpleActiveRef.current = false;
+    lastInvincibleRef.current = false;
+    lastTitanFormRef.current = false;
+    setKamehamehaActive(false);
+    setHollowPurpleActive(false);
+    setInvincibleActive(false);
+    setTitanFormActive(false);
     canvasRef.current?.focus();
   }, []);
 
@@ -974,6 +979,7 @@ export default function App() {
       if (curPhase === 'playing' && !justTransitionedRun) {
         const prevStatus = sim.status;
         const hasSkills = Boolean(skin.skills);
+        selectSignatureSkin(sim, skin.id);
         sim.skillsDisabled = !hasSkills;
         sim.uniformUltimate = (skin.skills?.ultStyle ?? 'hollow_purple') !== 'hollow_purple';
         sim.isErenSkin = skin.variant === 'eren';
@@ -1038,12 +1044,12 @@ export default function App() {
           lastTitanFormRef.current = titanNow;
           setTitanFormActive(titanNow);
         }
-        const kameNow = Boolean(sim.kamehameha && sim.kamehameha.active);
+        const kameNow = Boolean(sim.kamehameha?.active || sim.signature?.cast?.slot === 'F');
         if (kameNow !== lastKameActiveRef.current) {
           lastKameActiveRef.current = kameNow;
           setKamehamehaActive(kameNow);
         }
-        const purpleNow = Boolean(sim.hollowPurple && sim.hollowPurple.active);
+        const purpleNow = Boolean(sim.hollowPurple?.active || sim.signature?.cast?.slot === 'Q');
         if (purpleNow !== lastPurpleActiveRef.current) {
           lastPurpleActiveRef.current = purpleNow;
           setHollowPurpleActive(purpleNow);
@@ -1073,7 +1079,7 @@ export default function App() {
         if (energyTextRef.current) {
           const nextEnergyText =
             sim.invincibleTimer > 0
-              ? `${sim.invincibleTimer.toFixed(1)}s`
+              ? `${sim.invincibleTimer.toFixed(1)}s${sim.signature?.charges ? ` · ${sim.signature.charges}` : ''}`
               : `${Math.round((sim.energy / Math.max(1, sim.maxEnergy)) * 100)}%`;
           if (nextEnergyText !== lastEnergyText) {
             lastEnergyText = nextEnergyText;

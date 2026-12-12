@@ -559,7 +559,7 @@ export function TitleOverlay({
 
         {/* Minimal Control Micro-Legend (Desktop XL+) */}
         <div className="hidden lg:block font-mono-num text-[10.5px] tracking-wide text-[#9fb3d1]/90 hud-stroke truncate">
-          SPACE Nhảy · W Nhảy đôi · ↓ Lép · F Tuyệt chiêu · Q Đại chiêu 60m · B Bất tử · P Dừng
+          SPACE Nhảy · W Nhảy đôi · ↓ Lép · F Kỹ năng · Q Chiêu cuối · B Hóa thân · P Dừng
         </div>
 
         {/* Compact Hand Selector + Gesture Guide Toggle */}

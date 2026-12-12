@@ -13,6 +13,7 @@ import {
   drawFoundingTitanSkyAndRumbling,
 } from './erenVfx';
 import { GojoCutInEffect } from './gojoCutIn';
+import { drawSignatureSkills } from './signatureSkillVfx';
 import { HeroCutInEffect } from './heroCutIn';
 import { BIOMES, CUBE_SKINS, TILE } from './levels';
 import { drawPixelCharacter, type PixelAnimState } from './pixelCharacter';
@@ -567,6 +568,7 @@ export class PrismDashRenderer {
 
   public emitEvents(events: GameEvent[], skin: CubeSkin, biome: BiomePalette): void {
     for (const ev of events) {
+      if (ev.detail === 'signature') continue;
       switch (ev.type) {
         case 'jump':
           for (let i = 0; i < 6; i++) {
@@ -2273,10 +2275,10 @@ export class PrismDashRenderer {
       const isOdmDashing =
         (isEren || isArmin || skin.variant === 'levi') &&
         !isTitanGiant &&
-        Boolean(sim.kamehameha && sim.kamehameha.active);
+        Boolean(sim.kamehameha?.active || sim.signature?.movement?.style === 'rope');
       const isInvincible = sim.invincibleTimer > 0 || isErenAttackTitan || isArminColossal;
-      const isCasting = Boolean(sim.kamehameha || sim.hollowPurple);
-      const castStyle: 'kamehameha' | 'purple' = sim.hollowPurple ? 'purple' : 'kamehameha';
+      const isCasting = Boolean(sim.kamehameha || sim.hollowPurple || sim.signature?.cast);
+      const castStyle: 'kamehameha' | 'purple' = sim.hollowPurple || sim.signature?.cast?.slot === 'Q' ? 'purple' : 'kamehameha';
       const playerAnim: PixelAnimState = pState.ducking
         ? 'duck'
         : isCasting
@@ -2542,6 +2544,8 @@ export class PrismDashRenderer {
         }
       }
 
+      if (sim.signature) drawSignatureSkills(ctx, sim, skin, cameraX);
+
       // Draw Active [F] Signature Skill (exact 1:1 20m capsule, custom procedural VFX per character!)
       if (sim.kamehameha && sim.kamehameha.active) {
         if (!drawCustomBeamSkill(ctx, sim.kamehameha, cameraX, this.ambientTime, skin, isTitanGiant)) {
@@ -2781,11 +2785,13 @@ export class PrismDashRenderer {
     }
 
     // Screen-anchored ultimate cut-in across the upper screen during [Q]
-    if (phase !== 'title' && sim.hollowPurple && sim.hollowPurple.active && skin.skills) {
+    const signatureUltimate = sim.signature?.cast?.slot === 'Q' ? sim.signature.cast : null;
+    const ultimateCutIn = signatureUltimate ?? (sim.hollowPurple?.active ? sim.hollowPurple : null);
+    if (phase !== 'title' && ultimateCutIn && skin.skills) {
       if (skin.skills.showGojoCutIn) {
-        this.gojoCutIn.render(ctx, width, height, sim.hollowPurple, this.ambientTime);
+        this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);
       } else {
-        this.heroCutIn.render(ctx, width, height, sim.hollowPurple, skin, this.ambientTime);
+        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime);
       }
     }
 

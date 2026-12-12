@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { SIGNATURE_KITS } from '../game/signatureSkills';
 import {
   Camera,
   CameraOff,
@@ -351,6 +352,9 @@ export const GameHud = memo(function GameHud({
   const aiBusy = cameraStage === 'requesting_camera' || cameraStage === 'loading_ai';
 
   const kit = equippedSkin.skills;
+  const signature = SIGNATURE_KITS[equippedSkin.id];
+  const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
+  const formDuration = signature?.form ?? 10;
   const hasSkills = Boolean(kit);
   const isArminColossalNow = equippedSkin.variant === 'armin' && (invincibleActive || titanFormActive);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
@@ -566,16 +570,16 @@ export const GameHud = memo(function GameHud({
           }}
           title={
             invincibleActive
-              ? 'Đang kích hoạt Bất Tử 10 giây!'
+              ? `Đang kích hoạt ${formName}`
               : energyReady
-                ? 'Nhấn để kích hoạt Bất Tử 10 giây (hoặc phím B)'
-                : `Nhặt cục năng lượng (${energyOrbs}/5) để kích hoạt Bất Tử 10 giây`
+                ? `Kích hoạt ${formName} (${formDuration}s) bằng phím B`
+                : `Nhặt năng lượng (${energyOrbs}/5) để kích hoạt ${formName}`
           }
           aria-label={
             invincibleActive
-              ? 'Đang bất tử'
+              ? `Đang kích hoạt ${formName}`
               : energyReady
-                ? 'Kích hoạt bất tử 10 giây (phím B)'
+                ? `Kích hoạt ${formName} (phím B)`
                 : `Thanh năng lượng ${energyOrbs} trên 5`
           }
           className={`pointer-events-auto arcade-cut-xs w-[62px] sm:w-[68px] px-1.5 py-2 border flex flex-col items-center gap-1 font-mono-num transition-all select-none ${
@@ -763,7 +767,7 @@ export const GameHud = memo(function GameHud({
                 e.stopPropagation();
                 e.currentTarget.blur();
               }}
-              title={`Bắn ${beamFullName} (tốn 3 đạn · phá chướng ngại 20m) — Phím F / K / →`}
+              title={`Bắn ${beamFullName} (tốn 3 đạn · ${signature?.fire ?? '20m'}) — Phím F / K / →`}
               aria-label={`Bắn ${beamFullName}`}
               className={`arcade-press arcade-cut-xs flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 kamehamehaActive
@@ -798,11 +802,11 @@ export const GameHud = memo(function GameHud({
                   {kamehamehaActive
                     ? isArminColossalNow
                       ? 'NỔ QUANH CHÂN!'
-                      : '20M PHÁ HỦY'
+                      : signature?.fire ?? '20M PHÁ HỦY'
                     : ammo >= 3
                       ? isArminColossalNow
                         ? 'PHÍM F · NỔ CHÂN'
-                        : 'PHÍM F · 20M'
+                        : `PHÍM F · ${signature?.fire ?? '20M'}`
                       : `CẦN ${3 - ammo} ĐẠN`}
                 </span>
               </div>
@@ -825,7 +829,7 @@ export const GameHud = memo(function GameHud({
                 e.stopPropagation();
                 e.currentTarget.blur();
               }}
-              title={`${orbFullName} (tốn 5 đạn · 60m) — Phím Q hoặc ngón cái lên`}
+              title={`${orbFullName} (tốn 5 đạn · ${signature?.ultimate ?? '60m'}) — Phím Q hoặc ngón cái lên`}
               aria-label={`Bắn ${orbFullName} (phím Q hoặc ngón cái lên)`}
               className={`arcade-press arcade-cut-xs relative overflow-hidden flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 hollowPurpleActive
@@ -864,11 +868,11 @@ export const GameHud = memo(function GameHud({
                   }`}
                 >
                   {hollowPurpleActive
-                    ? '60M · 3× XÓA SỔ'
+                    ? signature?.ultimate ?? '60M · 3× XÓA SỔ'
                     : ammo >= 5
                       ? aiReady
                         ? 'PHÍM Q / CÁI LÊN'
-                        : 'PHÍM Q · 60M'
+                        : `PHÍM Q · ${signature?.ultimate ?? '60M'}`
                       : `PHÍM Q · CẦN ${5 - ammo}`}
                 </span>
               </div>
@@ -957,14 +961,14 @@ export const GameHud = memo(function GameHud({
           <div className="hidden sm:block text-[10.5px] font-mono-num text-[#cbd5e1]/85 hud-stroke">
             {isTraining
               ? hasSkills
-                ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} 10s (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
+                ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} ${formDuration}s (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
                 : `PHÒNG LUYỆN // NHÂN VẬT MẶC ĐỊNH CHƯA CÓ SKILL · CHỌN SKIN PHÍA TRÊN ĐỂ TEST CHIÊU · SPACE: Nhảy · ↓: Lép · P: Dừng`
               : aiReady
                 ? hasSkills
-                  ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử`
+                  ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel}`
                   : `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · P: Dừng (Mở khóa skin để có Skill)`
                 : hasSkills
-                  ? `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: Bất tử 10s · P: Dừng`
+                  ? `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel} ${formDuration}s · P: Dừng`
                   : `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · P: Dừng · (Mở khóa nhân vật trong Cửa Hàng để dùng Skill)`}
           </div>
         </div>

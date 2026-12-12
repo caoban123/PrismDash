@@ -1,3 +1,5 @@
+import type { SignatureRuntime } from './signatureSkills';
+
 export type GamePhase = 'title' | 'warmup' | 'playing' | 'paused' | 'gameover' | 'victory';
 
 export type GestureActionCode = 0 | 1 | 2 | 3 | 4 | 5;
@@ -251,6 +253,8 @@ export interface Obstacle {
   moveSpeed?: number;
   /** Phase offset in radians */
   movePhase?: number;
+  /** Accumulated time removed from oscillation by a slowing skill. */
+  motionLag?: number;
   /** Optional portal target biome index */
   targetBiome?: number;
   /** Optional portal speed multiplier */
@@ -411,6 +415,7 @@ export interface SimulationState {
   levelIndex: number;
   isEndless: boolean;
   isTraining?: boolean;
+  signature?: SignatureRuntime;
   /** True when the equipped skin has no skill kit (e.g. default Adam & Eva) */
   skillsDisabled?: boolean;
   /** True when the equipped skin uses a constant full-size [Q] ultimate instead of Gojo's expanding sphere */
