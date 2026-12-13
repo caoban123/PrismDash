@@ -10,6 +10,7 @@ import { SAITAMA } from './saitama';
 import { SUKUNA, type SukunaCut, type SukunaCutPattern } from './sukuna';
 import { ARMIN } from './armin';
 import { getPlayfieldFrame } from './playfield';
+import { JINWOO, type ShadowMinion, type ShadowSample } from './jinwoo';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -41,7 +42,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
     form: SUKUNA.domain.duration,
   },
   armin: { fire: `${ARMIN.grapple.reach}m · móc đôi`, ultimate: `${ARMIN.spear.reach}m · hai thương`, form: ARMIN.titan.duration },
-  jinwoo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.jinwoo.reach}m · quân bóng`, form: 10 },
+  jinwoo: { fire: `${JINWOO.knives.reach}m · thu bóng`, ultimate: `${JINWOO.authority.reach}m · ép bẹp`, form: JINWOO.legion.duration },
   'prism-king': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['prism-king'].reach}m · ba dải`, form: 10 },
 };
 
@@ -123,6 +124,10 @@ export interface SignatureRuntime {
   sukunaDomainX?: number;
   arminBurst?: Point & { at: number };
   arminStepAt?: number;
+  shadowMinions?: ShadowMinion[];
+  shadowSouls?: ShadowSample[];
+  shadowEyes?: ShadowSample[];
+  shadowAriseAt?: number;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -355,6 +360,11 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
         : effect.material === 'armin-sweep' ? 'armin_sweep' : 'armin_steam';
       if (type === 'armin_blast') sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.54);
       events.push({ type, ...effect.origin });
+    }
+    if (!wasActive && (effect.material === 'jinwoo-authority' || effect.material === 'jinwoo-legion-beam')) {
+      const beam = effect.material === 'jinwoo-legion-beam';
+      sim.shakeTrauma = Math.max(sim.shakeTrauma, beam ? 0.53 : 0.31);
+      events.push({ type: beam ? 'jinwoo_beam' : 'jinwoo_authority', ...effect.origin });
     }
     const previous = wasActive && previousAge > 0 ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
@@ -659,6 +669,79 @@ function castArmin(
   return spec.travel + spec.fuse + spec.linger;
 }
 
+function updateShadowLegion(sim: SimulationState, runtime: SignatureRuntime, events: GameEvent[]): void {
+  if (runtime.shadowSouls?.length) {
+    runtime.shadowSouls = runtime.shadowSouls.filter((soul) => {
+      if (sim.time - soul.at < JINWOO.knives.soulTravel) return true;
+      sim.energy = Math.min(sim.maxEnergy, sim.energy + JINWOO.knives.soulEnergy);
+      return false;
+    });
+  }
+  if (!runtime.shadowMinions?.length) return;
+  const p = sim.player;
+  const eyes = runtime.shadowEyes ??= [];
+  if (!eyes.length || sim.time - eyes[eyes.length - 1].at >= 1 / 60) {
+    eyes.push({ x: p.x + p.size * 0.61, y: p.y + p.height * 0.72, at: sim.time });
+    if (eyes.length > 8) eyes.shift();
+  }
+
+  for (const minion of runtime.shadowMinions) {
+    const ground = minion.kind === 'igris';
+    const x = p.x + (ground ? JINWOO.igris.x : JINWOO.beru.x);
+    const y = ground ? 25 + Math.sin(sim.time * 18) * 3 : 123 + p.y * 0.22 + Math.sin(sim.time * 7.5) * 21;
+    const sweep = shape(point(minion.x, minion.y), point(x, y), minion.radius);
+    minion.x = x;
+    minion.y = y;
+    for (const obstacle of sim.obstacles) {
+      if (!safeTarget(sim, obstacle)) continue;
+      const bottom = getObstacleDynamicY(obstacle, sim.time);
+      const low = bottom < 54 && obstacle.kind !== 'overhead_beam';
+      if (low !== ground || !Number.isFinite(contactAt(sweep, obstacle.x, bottom, obstacle.w, obstacle.h))) continue;
+      if (!breakObstacle(sim, obstacle, events, false)) continue;
+      minion.strike = { ...positionOf(obstacle, sim), at: sim.time };
+      events.push({ type: 'jinwoo_minion', ...minion.strike, w: obstacle.w, h: obstacle.h, detail: minion.kind });
+    }
+  }
+}
+
+function castJinwoo(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const powered = sim.invincibleTimer > 0;
+  if (slot === 'F') {
+    const { reach, duration, radius } = JINWOO.knives;
+    const endX = origin.x + meters(powered ? reach * 2 : reach) - radius;
+    const collect = (obstacle: Obstacle, state: SimulationState, _hit: Point, impacts: GameEvent[]) => {
+      if (!breakObstacle(state, obstacle, impacts, false)) return;
+      (runtime.shadowSouls ??= []).push({ ...positionOf(obstacle, state), at: state.time });
+    };
+    for (const lift of powered ? [0, 61, -44] : [0]) {
+      const start = point(origin.x, Math.max(12, origin.y + lift));
+      const end = point(endX, start.y);
+      shot(runtime, 'slash', start, end, radius, 0, duration, {
+        material: lift ? 'jinwoo-echo' : 'jinwoo-daggers', pierces: true, onHit: collect,
+      });
+    }
+    events.push({ type: 'jinwoo_daggers', ...origin, detail: powered ? 'legion' : undefined });
+    return duration;
+  }
+  if (powered) {
+    const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+    const { cameraX, scale } = getPlayfieldFrame(width, height, sim.player.x);
+    const { beamRadius: radius, beamDuration: duration } = JINWOO.legion;
+    const end = point(Math.max(origin.x, cameraX + width / scale - radius), origin.y);
+    addEffect(runtime, 'beam', shape(origin, end, radius), delay, duration, undefined, { material: 'jinwoo-legion-beam' });
+    return duration;
+  }
+  const { reach, radius, travel, crush } = JINWOO.authority;
+  const end = point(origin.x + meters(reach) - radius, origin.y);
+  shot(runtime, 'shadow', origin, end, radius, delay, travel, {
+    material: 'jinwoo-authority', pierces: true,
+    onHit: (target, state) => { target.shadowCrushUntil = state.time + crush; },
+  });
+  return travel + crush;
+}
+
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
   const isF = slot === 'F';
   const powered = sim.invincibleTimer > 0;
@@ -880,19 +963,6 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
         (t) => shape(origin, point(tip.x, origin.y + 240 - t * 300), meters(radius)), { material: 'gold' });
       return 0.62;
     }
-    case 'jinwoo': {
-      const limit = aim(ULTIMATE_SHOWCASE.jinwoo.reach).x;
-      const marks = sim.obstacles.filter((target) => target.destroyed && target.x >= origin.x && target.x < limit)
-        .sort((a, b) => a.x - b.x).slice(0, 3);
-      const starts = marks.length ? marks.map((target) => point(target.x, 24)) : [point(origin.x, 24)];
-      for (let i = 0; i < starts.length; i += 1) {
-        const start = starts[i];
-        // A mark near the boundary still summons a shadow whose leading edge stops at the limit.
-        start.x = Math.min(start.x, limit - 31);
-        shot(runtime, 'shadow', start, point(limit - 31, 24 + i * 24), 31, delay + i * 0.14, 0.72, { material: 'shadows' });
-      }
-      return 0.72 + (starts.length - 1) * 0.14;
-    }
     case 'prism-king': {
       const { reach } = ULTIMATE_SHOWCASE['prism-king'];
       for (let i = 0; i < 3; i += 1) {
@@ -911,6 +981,7 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   const { skinId } = runtime;
   const instant = slot === 'F' || (skinId === 'sukuna' && sim.invincibleTimer > 0);
   const delay = instant ? 0 : sim.isColossal ? ARMIN.steam.charge
+    : skinId === 'jinwoo' && sim.invincibleTimer > 0 ? JINWOO.legion.beamCharge
     : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
   let duration = 0.45;
   const horizontal = (distance: number, elevation = 0) => point(origin.x + meters(distance), origin.y + elevation);
@@ -918,6 +989,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castSukuna(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'armin') {
     duration = castArmin(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'jinwoo') {
+    duration = castJinwoo(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'levi') {
     if (!startRope(sim, runtime, origin, slot)) return false;
     duration = 0.26 * (runtime.movement?.points.length ?? 1);
@@ -1015,6 +1088,11 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       runtime.dodgeReady = false;
       runtime.luffyBounceReady = false;
       runtime.zenitsuCounterReady = false;
+      if (skinId === 'jinwoo') {
+        runtime.shadowMinions = undefined;
+        runtime.shadowEyes = undefined;
+        runtime.shadowAriseAt = undefined;
+      }
       if (skinId === 'armin') {
         sim.isColossal = false;
         sim.player.size = sim.player.height = PLAYER_SIZE;
@@ -1037,6 +1115,13 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
     if (skinId === 'sukuna') runtime.sukunaDomainX = sim.player.x;
     if (skinId === 'armin') startArminColossal(sim, runtime, events);
+    if (skinId === 'jinwoo') {
+      runtime.shadowAriseAt = sim.time;
+      runtime.shadowMinions = [
+        { kind: 'igris', x: sim.player.x + JINWOO.igris.x, y: 25, radius: JINWOO.igris.radius },
+        { kind: 'beru', x: sim.player.x + JINWOO.beru.x, y: 123 + sim.player.y * 0.22, radius: JINWOO.beru.radius },
+      ];
+    }
     if (skinId === 'luffy') runtime.luffyBounceAt = sim.time;
     if (skinId === 'tanjiro') {
       const { reach, radius, charge, duration, travelFraction } = TANJIRO.dawn;
@@ -1080,7 +1165,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain'
-        : skinId === 'armin' ? 'armin_colossal' : 'invincible_start';
+        : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -1112,12 +1197,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -1126,6 +1211,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'jinwoo') updateShadowLegion(sim, runtime, events);
   if (sim.isColossal && runtime.arminStepAt !== undefined && sim.time >= runtime.arminStepAt && sim.player.grounded) {
     runtime.arminStepAt = sim.time + ARMIN.titan.step;
     if (sim.speed > 1) {

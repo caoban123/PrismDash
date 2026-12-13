@@ -61,6 +61,10 @@ const PALETTES = {
   'armin-spear-blast': ['#fff8e2', '#ffc19b', '#ef7346'],
   'armin-sweep': ['#ffe4af', '#e87353', '#71192c'],
   'armin-steam': ['#fff5e8', '#ffc19b', '#aa342c'],
+  'jinwoo-daggers': ['#e7f7ff', '#38bdf8', '#371859'],
+  'jinwoo-echo': ['#e7f7ff', '#902ef0', '#160e2b'],
+  'jinwoo-authority': ['#8bebff', '#7857ea', '#32197b'],
+  'jinwoo-legion-beam': ['#d2f9ff', '#c793ff', '#30135b'],
 } as const;
 
 type Palette = readonly [string, string, string];

@@ -26,6 +26,8 @@ import { ARMIN } from './armin';
 import { drawArminBurst, drawArminGrapple, drawArminHeat, drawArminSkill } from './arminVfx';
 import { getPlayfieldFrame } from './playfield';
 import { drawColossalTitanForm } from './erenVfx';
+import { JINWOO } from './jinwoo';
+import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight, drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -729,6 +731,119 @@ test('Armin effects draw balanced Canvas geometry and cap the white flash at 0.1
   }
 });
 
+test('Jin-Woo collects each shadow once, while the powered daggers double the strike range', () => {
+  const first = target('first', 265);
+  const last = target('edge', 44 + JINWOO.knives.reach * 24 - 6, 25, 'sawblade');
+  const far = target('far', 44 + JINWOO.knives.reach * 24 + 6, 25);
+  const normal = fixture('jinwoo', first, last, far);
+  normal.energy = 0;
+  advance(normal, JINWOO.knives.duration + 0.01, fire);
+  assert.ok(first.destroyed && last.destroyed && !far.destroyed);
+  assert.equal(normal.signature?.shadowSouls?.length, 2);
+  assert.equal(normal.energy, 0);
+  advance(normal, JINWOO.knives.soulTravel);
+  assert.equal(normal.energy, 2 * JINWOO.knives.soulEnergy);
+
+  const targetAtDoubleRange = target('double', 44 + JINWOO.knives.reach * 48 - 6, 25, 'sawblade');
+  const powered = fixture('jinwoo', targetAtDoubleRange);
+  advance(powered, 0, form);
+  advance(powered, 0, fire);
+  assert.equal(powered.signature?.effects.filter((effect) => effect.material === 'jinwoo-echo').length, 2);
+  advance(powered, 0.16);
+  assert.ok(targetAtDoubleRange.destroyed);
+  assert.equal(powered.signature?.shadowSouls?.length, 1);
+  advance(powered, JINWOO.knives.soulTravel);
+  assert.equal(powered.energy, JINWOO.knives.soulEnergy);
+});
+
+test('Ruler’s Authority disarms and flattens an overhead beam before counting its destruction', () => {
+  const beam = target('beam', 255, 82, 'overhead_beam');
+  const beyond = target('beyond', 44 + JINWOO.authority.reach * 24 + 6, 25, 'sawblade');
+  const state = fixture('jinwoo', beam, beyond);
+  const fired = stepSimulation(state, 1 / 120, ultimate);
+  for (let i = 0; i < 47; i++) {
+    if (beam.shadowCrushUntil !== undefined) break;
+    fired.push(...stepSimulation(state, 1 / 120, idle));
+  }
+  assert.equal(fired.filter((event) => event.type === 'jinwoo_authority').length, 1);
+  assert.ok(beam.shadowCrushUntil !== undefined && !beam.destroyed);
+  assert.ok(Math.abs(beam.shadowCrushUntil - state.time - JINWOO.authority.crush) < 1e-8);
+  assert.equal(state.obstaclesDestroyed, 0);
+  advance(state, 0.09);
+  assert.ok(!beam.destroyed);
+  const finished = stepSimulation(state, 1 / 120, idle);
+  finished.push(...stepSimulation(state, 1 / 120, idle));
+  assert.equal(finished.filter((event) => event.type === 'jinwoo_dust').length, 1);
+  assert.ok(beam.destroyed && !beyond.destroyed);
+  assert.equal(state.obstaclesDestroyed, 1);
+});
+
+test('Arise spawns two lane-specific shadows and gives Q a beam ending at the right edge of the view', () => {
+  const low = target('low', 136);
+  const above = target('above', 221, 124, 'overhead_beam');
+  const outside = target('outside', 215, 290, 'sawblade');
+  const state = fixture('jinwoo', low, above, outside);
+  state.viewport = { width: 740, height: 480 };
+  const deployed = stepSimulation(state, 1 / 120, strongest);
+  assert.equal(state.invincibleTimer, 10);
+  assert.deepEqual(state.signature?.shadowMinions?.map(({ kind, x }) => [kind, x]), [['igris', 120], ['beru', 200]]);
+  assert.deepEqual(deployed.filter((event) => event.type === 'jinwoo_minion').map((event) => event.detail), ['igris', 'beru']);
+  assert.ok(low.destroyed && above.destroyed && !outside.destroyed);
+
+  const frame = getPlayfieldFrame(state.viewport.width, state.viewport.height, state.player.x);
+  const right = frame.cameraX + state.viewport.width / frame.scale;
+  const nearEdge = target('near-edge', right - 6, 25, 'sawblade');
+  const offscreen = target('offscreen', right + 6, 25);
+  state.obstacles = [nearEdge, offscreen];
+  advance(state, 0.24, ultimate);
+  assert.ok(nearEdge.destroyed && !offscreen.destroyed);
+  assert.ok(state.signature?.effects.some((effect) => effect.material === 'jinwoo-legion-beam'));
+  assert.equal(state.signature?.shadowEyes?.length, 8);
+  state.invincibleTimer = 0.001;
+  advance(state, 0.01);
+  assert.equal(state.signature?.shadowMinions, undefined);
+  assert.equal(state.signature?.shadowEyes, undefined);
+});
+
+test('Jin-Woo renders souls, shadows, eye traces, crush rings and each skill with finite Canvas geometry', () => {
+  const obstacle = target('shadow', 555);
+  const state = fixture('jinwoo', obstacle);
+  const skin = CUBE_SKINS.find(({ id }) => id === 'jinwoo')!;
+  const materials = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    state.ammo = 15;
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 145; i++) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawJinwooSkill(ctx, state, skin, effect, 25), true);
+        if (effect.material) materials.add(effect.material);
+      }
+      drawJinwooShadows(ctx, state, 25);
+      drawJinwooEyes(ctx, state, 25);
+      drawJinwooCrush(ctx, 330, -18, 120, 44, 0.55);
+      if (state.invincibleTimer > 0) {
+        drawJinwooAura(ctx, state, 25);
+        drawJinwooNight(ctx, state, 960, 410);
+        drawJinwooArise(ctx, state, 960, 540, 410);
+      }
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['jinwoo-authority', 'jinwoo-daggers', 'jinwoo-echo', 'jinwoo-legion-beam']);
+});
+
 test('Every playable ultimate draws its own atmosphere and impact at wide and compact sizes', () => {
   const visuals = new Set<string>();
   const timing = { elapsed: 0.54, chargeDuration: 0.32, duration: 1.2, phase: 'beam' as const };
@@ -842,7 +957,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -869,7 +984,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['embers', 'flash', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion',
-    'luffy-impact', 'meteor', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
+    'luffy-impact', 'meteor', 'prism', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;

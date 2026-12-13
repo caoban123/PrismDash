@@ -916,7 +916,7 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 25
     levi: { beamStyle: 'levi_spin_slash', ultStyle: 'levi_blade_storm' },
     saitama: { beamStyle: 'normal_punches', ultStyle: 'serious_punch' },
     sukuna: { beamStyle: 'cleave_dismantle', ultStyle: 'fuga_arrow' },
-    jinwoo: { beamStyle: 'shadow_daggers', ultStyle: 'shadow_arise' },
+    jinwoo: { beamStyle: 'shadow_daggers', ultStyle: 'rulers_authority' },
   };
   for (const [animeId, expected] of Object.entries(expectedAnimeStyles)) {
     const hero = CUBE_SKINS.find((s) => s.id === animeId);

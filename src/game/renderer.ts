@@ -27,6 +27,8 @@ import { drawSukunaAura, drawSukunaScreen, drawSukunaShrine } from './sukunaVfx'
 import { drawArminBurst, drawArminHeat } from './arminVfx';
 import { getPlayfieldFrame } from './playfield';
 import { ARMIN } from './armin';
+import { JINWOO } from './jinwoo';
+import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight } from './jinwooVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -587,6 +589,17 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'jinwoo_arise':
+          this.spawnShockwave(ev.x, ev.y, 181, '#7c3aed', 0.50);
+          break;
+        case 'jinwoo_dust':
+        case 'jinwoo_minion':
+          for (let i = 0; i < 12; i++) {
+            this.spawnParticle(ev.x + (Math.random() - 0.5) * (ev.w ?? 35), ev.y + Math.random() * 8,
+              (Math.random() - 0.52) * 185, 55 + Math.random() * 164, 2 + Math.random() * 5,
+              0.27 + Math.random() * 0.33, i % 3 ? '#8b4be5' : '#73d9ff', i % 2 ? 'shard' : 'diamond');
+          }
+          break;
         case 'armin_colossal':
           this.spawnShockwave(ev.x, ev.y, 440, '#ffb954', 0.75);
           this.spawnCallout(ev.x, ev.y + 136, 'THẦN HỦY DIỆT', '#fff0ab');
@@ -2271,6 +2284,7 @@ export class PrismDashRenderer {
     // 1. Sky backdrop & beat-reactive horizon aura
     this.drawSkyAndParallax(ctx, width, height, groundScreenY, cameraX, biome, beatPulse);
     if (phase !== 'title' && skin.id === 'armin' && sim.isColossal) drawArminHeat(ctx, sim, width, groundScreenY);
+    if (phase !== 'title' && skin.id === 'jinwoo' && sim.invincibleTimer > 0) drawJinwooNight(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2345,7 +2359,21 @@ export class PrismDashRenderer {
         if (obs.destroyed) continue;
         if (sim.skillsDisabled && (obs.kind === 'ammo' || obs.kind === 'energy')) continue;
         if (obs.x + obs.w < worldViewLeft || obs.x > worldViewRight) continue;
-        this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
+        if (obs.shadowCrushUntil !== undefined) {
+          const t = Math.max(0, Math.min(1, 1 - (obs.shadowCrushUntil - sim.time) / JINWOO.authority.crush));
+          const x = obs.x + obs.w * 0.5 - cameraX;
+          const y = -getObstacleDynamicY(obs, sim.time);
+          const bottom = y * (1 - t);
+          ctx.save();
+          ctx.translate(x, bottom);
+          ctx.scale(1 + 0.4 * t, 1 - 0.85 * t);
+          ctx.translate(-x, -y);
+          this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
+          ctx.restore();
+          drawJinwooCrush(ctx, x, bottom, obs.w, obs.h * (1 - 0.85 * t), t);
+        } else {
+          this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
+        }
       }
 
       // Resolve current pixel-art animation state for player & afterimages
@@ -2454,6 +2482,8 @@ export class PrismDashRenderer {
           drawSaitamaFocus(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'sukuna') {
           drawSukunaAura(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'jinwoo') {
+          drawJinwooAura(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2641,6 +2671,7 @@ export class PrismDashRenderer {
       }
 
       if (sim.signature) drawSignatureSkills(ctx, sim, skin, cameraX, signatureUltimate);
+      if (skin.id === 'jinwoo' && sim.player.alive) drawJinwooEyes(ctx, sim, cameraX);
 
       // Draw Active [F] Signature Skill (exact 1:1 20m capsule, custom procedural VFX per character!)
       if (sim.kamehameha && sim.kamehameha.active) {
@@ -2900,6 +2931,7 @@ export class PrismDashRenderer {
         const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
         const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
+        const legionBeam = sim.signature?.effects.some((effect) => effect.material === 'jinwoo-legion-beam');
         this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawn ? {
           chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
           sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
@@ -2915,6 +2947,11 @@ export class PrismDashRenderer {
         } : skin.id === 'zoro' ? {
           chargeMain: asuraHaki ? 'A TU LA · PHỦ HAKI' : 'CỬU KIẾM PHÁI · A TU LA',
           chargeSub: 'RORONOA ZORO', main: 'A TU LA · VONG GIẢ HÝ', sub: `BA ĐƯỜNG KIẾM · ${ZORO.asura.reach}M`,
+        } : skin.id === 'jinwoo' ? {
+          chargeMain: legionBeam ? 'TUSK · TỤ MANA' : 'BÀN TAY THỐNG TRỊ',
+          chargeSub: 'SUNG JIN-WOO',
+          main: legionBeam ? 'QUÂN ĐOÀN XUNG PHONG' : 'BÀN TAY THỐNG TRỊ',
+          sub: legionBeam ? 'TUSK · TIA BÓNG TỐI' : `SÓNG ÁP LỰC · ${JINWOO.authority.reach}M`,
         } : hellFuga ? {
           chargeMain: 'PHỤC MA · KHAI', chargeSub: 'RYOMEN SUKUNA', main: 'HỎA NGỤC FUGA',
           sub: 'NGỌN LỬA CỦA LÃNH ĐỊA',
@@ -2929,6 +2966,7 @@ export class PrismDashRenderer {
     }
     if (phase !== 'title' && skin.id === 'sukuna') drawSukunaScreen(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'armin') drawArminBurst(ctx, sim, width, height, cameraX, scale, groundScreenY);
+    if (phase !== 'title' && skin.id === 'jinwoo') drawJinwooArise(ctx, sim, width, height, groundScreenY);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

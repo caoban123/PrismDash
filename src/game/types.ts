@@ -140,7 +140,8 @@ export type UltVfxStyle =
   | 'levi_blade_storm'
   | 'serious_punch'
   | 'fuga_arrow'
-  | 'shadow_arise';
+  | 'shadow_arise'
+  | 'rulers_authority';
 
 export type SkillImpactStyle = 'slice' | 'shatter' | 'burn' | 'shockwave' | 'lightning' | 'void';
 
@@ -266,6 +267,7 @@ export interface Obstacle {
   consumed?: boolean;
   /** Runtime state: whether obstacle was shattered by Kamehameha / Hollow Purple */
   destroyed?: boolean;
+  shadowCrushUntil?: number;
   /** Runtime state: whether a pit chasm was sealed with protective ground under ultimate skill */
   bridged?: boolean;
   /** Simulation time (s) when protective ground bridge started rising */
@@ -396,6 +398,12 @@ export type GameEventType =
   | 'armin_step'
   | 'armin_sweep'
   | 'armin_steam'
+  | 'jinwoo_daggers'
+  | 'jinwoo_authority'
+  | 'jinwoo_dust'
+  | 'jinwoo_arise'
+  | 'jinwoo_minion'
+  | 'jinwoo_beam'
   | 'tanjiro_dawn_charge'
   | 'zenitsu_cut'
   | 'zenitsu_focus'

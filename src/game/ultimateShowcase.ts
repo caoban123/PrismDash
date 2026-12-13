@@ -6,6 +6,7 @@ import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
 import { SUKUNA } from './sukuna';
 import { ARMIN } from './armin';
+import { JINWOO } from './jinwoo';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -29,7 +30,7 @@ export const ULTIMATE_SHOWCASE = {
   sukuna: { reach: SUKUNA.fuga.reach, charge: SUKUNA.fuga.charge },
   eren: { reach: 9, height: 28, charge: 0.34 },
   armin: { reach: ARMIN.spear.reach, charge: ARMIN.spear.charge },
-  jinwoo: { reach: 78, charge: 0.4 },
+  jinwoo: { reach: JINWOO.authority.reach, charge: JINWOO.authority.charge },
   'prism-king': { reach: 78, charge: 0.42 },
 } as const;
 
@@ -43,9 +44,10 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'saitama-combo' | 'saitama-serious' | 'saitama-serious-powered' | 'saitama-flip'
   | 'sukuna-sweep' | 'sukuna-world' | 'sukuna-arrow' | 'sukuna-hell-arrow'
   | 'sukuna-column' | 'sukuna-hell-column' | 'sukuna-scorch' | 'sukuna-shock'
-  | 'armin-spear' | 'armin-spear-blast' | 'armin-sweep' | 'armin-steam';
+  | 'armin-spear' | 'armin-spear-blast' | 'armin-sweep' | 'armin-steam'
+  | 'jinwoo-daggers' | 'jinwoo-echo' | 'jinwoo-authority' | 'jinwoo-legion-beam';
 
-const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'jinwoo', 'prism-king']);
+const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);
 
 export function isUltimateShowcase(skinId: string): skinId is keyof typeof ULTIMATE_SHOWCASE {

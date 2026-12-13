@@ -7,6 +7,7 @@ import { NARUTO } from '../game/naruto';
 import { ZORO } from '../game/zoro';
 import { SAITAMA } from '../game/saitama';
 import { ARMIN } from '../game/armin';
+import { JINWOO } from '../game/jinwoo';
 import {
   Camera,
   CameraOff,
@@ -362,12 +363,14 @@ export const GameHud = memo(function GameHud({
   const signature = SIGNATURE_KITS[equippedSkin.id];
   const gearFive = equippedSkin.id === 'luffy' && invincibleActive;
   const isArminColossalNow = equippedSkin.variant === 'armin' && invincibleActive;
+  const isMonarch = equippedSkin.id === 'jinwoo' && invincibleActive;
   const fireRange = equippedSkin.id === 'luffy'
     ? `${gearFive ? LUFFY.jet.gearReach : LUFFY.jet.reach}m · tay cao su`
-    : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang` : signature?.fire ?? '20m';
+    : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang`
+      : isMonarch ? `${JINWOO.knives.reach * 2}m · hai phân thân` : signature?.fire ?? '20m';
   const titan = equippedSkin.id === 'eren' ? ULTIMATE_SHOWCASE.eren : null;
   const ultimateRange = isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
-    : signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
+    : isMonarch ? 'tia xuyên màn hình' : signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
   const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m`
@@ -383,16 +386,18 @@ export const GameHud = memo(function GameHud({
       ? 'TITAN VÔ TRI'
       : isErenAttackNow
         ? 'BÚA CHIẾN'
-        : kit?.beamShort ?? 'KAMEHAMEHA';
+        : isMonarch ? 'ẢNH BỘ' : kit?.beamShort ?? 'KAMEHAMEHA';
   const beamFullName = isArminColossalNow
     ? 'Quét Tay Khổng Lồ'
     : isErenFoundingNow
       ? 'Triệu Hồi Titan Vô Tri'
       : isErenAttackNow
         ? 'Búa Chiến · Gai Đá'
-        : kit?.beamName ?? 'Kamehameha';
-  const orbLabel = gearFive ? 'BÌNH MINH' : isArminColossalNow ? 'XẢ HƠI NƯỚC' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
-  const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt' : kit?.orbName ?? 'Hư Thức: Tử';
+        : isMonarch ? 'Ảnh Bộ · Liên Trảm' : kit?.beamName ?? 'Kamehameha';
+  const orbLabel = gearFive ? 'BÌNH MINH' : isArminColossalNow ? 'XẢ HƠI NƯỚC'
+    : isMonarch ? 'XUNG PHONG' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
+  const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt'
+    : isMonarch ? 'Quân Đoàn Xung Phong' : kit?.orbName ?? 'Hư Thức: Tử';
   const formLabel = kit?.formShort ?? 'BẤT TỬ';
 
   return (
@@ -594,6 +599,7 @@ export const GameHud = memo(function GameHud({
                 : equippedSkin.id === 'zoro' ? 'A Tu La phủ Haki. Cả ba đường kiếm đều quét rộng hơn.'
                 : equippedSkin.id === 'saitama' ? 'Chế độ Nghiêm Túc mở rộng sóng áp lực của Q.'
                 : equippedSkin.id === 'sukuna' ? 'Tự chém vật cản gần. F thành Trảm Giới, Q phóng Hỏa Ngục ngay.'
+                : isMonarch ? 'Igris và Beru đang dọn đường. F gọi thêm hai phân thân, Q phóng tia của Tusk.'
                   : `Đang kích hoạt ${formName}`
               : energyReady
                 ? `Kích hoạt ${formName} (${formRange ?? `${formDuration}s`}) bằng phím B`
@@ -683,6 +689,7 @@ export const GameHud = memo(function GameHud({
                 : equippedSkin.id === 'zoro' ? 'Q · HAKI'
                 : equippedSkin.id === 'saitama' ? 'Q · SÓNG RỘNG'
                 : equippedSkin.id === 'sukuna' ? 'F · Q CƯỜNG HÓA'
+                : isMonarch ? 'IGRIS · BERU'
                 : signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN'
               : energyReady ? (formRange ? `[B] · ${formRange.toUpperCase()}` : 'BẤM [B]') : `${energyOrbs}/5 CỤC`}
           </span>

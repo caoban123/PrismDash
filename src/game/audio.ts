@@ -216,6 +216,25 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'jinwoo_daggers':
+        for (let i = 0; i < 5; i++) this.playNoiseBurst(now + 0.025 * i, 0.048, 0.063, 3750 - i * 290, 820);
+        break;
+      case 'jinwoo_authority':
+        this.playTone(103, 'sine', now, 0.31, 0.149, 47);
+        this.playNoiseBurst(now, 0.17, 0.065, 410, 340);
+        break;
+      case 'jinwoo_dust':
+      case 'jinwoo_minion':
+        this.playNoiseBurst(now, 0.08, 0.040, type === 'jinwoo_minion' ? 2500 : 1320, 460);
+        break;
+      case 'jinwoo_arise':
+        this.playTone(57, 'sine', now, 0.53, 0.21, 39);
+        this.playTone(224, 'triangle', now + 0.075, 0.32, 0.085, 118);
+        break;
+      case 'jinwoo_beam':
+        this.playNoiseBurst(now, 0.49, 0.14, 1700, 610);
+        this.playTone(85, 'sine', now, 0.42, 0.13, 36);
+        break;
       case 'armin_grapple':
         this.playNoiseBurst(now, 0.19, 0.09, 2900, 780);
         this.playTone(940, 'triangle', now, 0.095, 0.076, 420);

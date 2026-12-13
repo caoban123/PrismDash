@@ -298,6 +298,7 @@ export function isDestructibleObstacle(
   obs: Obstacle,
   includeMovingPlatforms = false
 ): boolean {
+  if (obs.shadowCrushUntil !== undefined) return false;
   return (
     obs.kind === 'spike' ||
     obs.kind === 'double_spike' ||
@@ -676,6 +677,14 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   const p = state.player;
   state.time += dt;
+  for (const obstacle of state.obstacles) {
+    if (obstacle.shadowCrushUntil === undefined || obstacle.shadowCrushUntil > state.time) continue;
+    delete obstacle.shadowCrushUntil;
+    if (obstacle.destroyed) continue;
+    obstacle.destroyed = true;
+    state.obstaclesDestroyed += 1;
+    events.push({ type: 'jinwoo_dust', x: obstacle.x + obstacle.w * 0.5, y: 0, w: obstacle.w, h: obstacle.h });
+  }
 
   const isTraining = Boolean(state.isTraining);
   const signature = state.signature;
@@ -1433,7 +1442,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const maxCheckX = p.x + p.size + 140;
 
   for (const obs of state.obstacles) {
-    if (obs.destroyed) continue;
+    if (obs.destroyed || obs.shadowCrushUntil !== undefined) continue;
     if (obs.x + obs.w < minCheckX || obs.x > maxCheckX) continue;
     if (obs.kind === 'signpost' || obs.kind === 'pit') continue;
 
