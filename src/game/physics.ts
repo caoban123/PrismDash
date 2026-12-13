@@ -84,6 +84,16 @@ export const HOLLOW_PURPLE_DURATION = 1.85; // Total duration including collapse
 export const MAX_ENERGY = 100;
 export const ENERGY_PER_ORB = 20; // 5 energy orbs fill the bar completely
 export const INVINCIBLE_DURATION = 10; // 10 seconds of full invincibility
+/** Duration (seconds) of the post-skill protective ring allowing safe crossing over open pits */
+export const SKILL_PIT_SHIELD_F_DURATION = 3.0;
+export const SKILL_PIT_SHIELD_Q_DURATION = 4.2;
+export const SKILL_PIT_SHIELD_B_TAIL_DURATION = 1.6;
+
+export function grantSkillPitShield(state: SimulationState, duration: number): void {
+  const next = Math.max(state.skillPitShieldTimer ?? 0, duration);
+  state.skillPitShieldTimer = next;
+  state.skillPitShieldDuration = Math.max(state.skillPitShieldDuration ?? 0, next);
+}
 /** Duration (seconds) of Eren Yeager's [Q] 3.5x Attack Titan (Titan Tiến Công) invincible form */
 export const EREN_ATTACK_TITAN_DURATION = 6.5;
 /** Eren Yeager [Q] compact vertical transformation explosion parameters (no 60m horizontal sweep) */
@@ -679,6 +689,12 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   const p = state.player;
   state.time += dt;
+  if ((state.skillPitShieldTimer ?? 0) > 0) {
+    state.skillPitShieldTimer = Math.max(0, (state.skillPitShieldTimer ?? 0) - dt);
+    if (state.skillPitShieldTimer === 0) {
+      state.skillPitShieldDuration = 0;
+    }
+  }
   for (const obstacle of state.obstacles) {
     if (obstacle.shadowCrushUntil === undefined || obstacle.shadowCrushUntil > state.time) continue;
     delete obstacle.shadowCrushUntil;
@@ -722,6 +738,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     state.energy = 0;
     state.invincibleTimer = INVINCIBLE_DURATION;
     state.invincibleUsed += 1;
+    grantSkillPitShield(state, INVINCIBLE_DURATION + SKILL_PIT_SHIELD_B_TAIL_DURATION);
     state.shakeTrauma = Math.max(state.shakeTrauma, 0.45);
     p.flashTimer = Math.max(p.flashTimer, 0.12);
     events.push({
@@ -786,7 +803,8 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const sasukeArmor = signature?.skinId === 'sasuke' && state.invincibleTimer > 0;
   const gojoInfinity = signature?.skinId === 'gojo' && state.invincibleTimer > 0;
   const hoverHeight = steveFlying ? STEVE.creative.lift : 0;
-  const hasPitProtection = steveFlying || marioStar || sasukeArmor ||
+  const hasSkillPitShield = (state.skillPitShieldTimer ?? 0) > 0;
+  const hasPitProtection = hasSkillPitShield || steveFlying || marioStar || sasukeArmor ||
     (isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0));
   const smashColor = isErenFoundingTitan ? '#4ade80' : isArminColossalTitan ? '#fb923c' : isInvincible ? '#facc15' : '#2ceaa3';
 
@@ -1006,10 +1024,10 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   }
 
   const pitBelow = findPitWithoutSupport(p.x, p.x + p.size, state.obstacles);
-  if (hasPitProtection && p.y <= hoverHeight && p.vy <= 0) {
-    // Energy cushion supports the player across open pits while invincible or in Training Room
+  if (hasPitProtection && ((p.y <= hoverHeight && p.vy <= 0) || (hasSkillPitShield && p.y < hoverHeight))) {
+    // Energy cushion / post-skill protective ring supports the player smoothly across open pits
     p.y = hoverHeight;
-    p.vy = 0;
+    p.vy = Math.max(0, p.vy);
     landed = true;
   } else if (!pitBelow && prevY >= -1 && p.y <= 0 && p.vy <= 0) {
     p.y = 0;
@@ -1038,6 +1056,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       state.ammo -= HOLLOW_PURPLE_COST;
     }
     state.hollowPurpleFired += 1;
+    grantSkillPitShield(state, SKILL_PIT_SHIELD_Q_DURATION);
     state.shakeTrauma = Math.max(state.shakeTrauma, 0.55);
     p.flashTimer = Math.max(p.flashTimer, 0.08);
     const isVertical = Boolean(state.isErenSkin);
@@ -1087,6 +1106,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       state.ammo -= KAMEHAMEHA_COST;
     }
     state.kamehamehaFired += 1;
+    grantSkillPitShield(state, SKILL_PIT_SHIELD_F_DURATION);
     state.shakeTrauma = Math.max(state.shakeTrauma, 0.85);
     p.flashTimer = Math.max(p.flashTimer, 0.08);
     const titanSkillMode = isErenFoundingTitan

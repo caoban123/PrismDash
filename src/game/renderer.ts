@@ -2908,6 +2908,76 @@ export class PrismDashRenderer {
         }
       }
 
+      // Post-skill protective pit-crossing ring (Vòng Bảo Hộ Vượt Hố)
+      const pitShieldLeft = sim.skillPitShieldTimer ?? 0;
+      if (sim.player.alive && pitShieldLeft > 0) {
+        const p = sim.player;
+        const pitShieldTotal = Math.max(0.1, sim.skillPitShieldDuration ?? pitShieldLeft);
+        const shieldRatio = Math.max(0, Math.min(1, pitShieldLeft / pitShieldTotal));
+        const expiringBlink = pitShieldLeft < 0.65 ? 0.52 + 0.48 * Math.sin(this.ambientTime * 28) : 1;
+        const shieldColor = skin.skills?.beamColor ?? skin.glow ?? '#00f0ff';
+        const cx = p.x + p.size * 0.5 - cameraX;
+        const cy = -(p.y + p.height * 0.5);
+        const ringR = Math.max(p.size, p.height) * 0.78;
+        const overOpenPit = this.isOverPit(p.x + p.size * 0.5, sim.obstacles);
+
+        ctx.save();
+        // Subtle inner protective bubble wash
+        ctx.globalAlpha = 0.14 * expiringBlink;
+        ctx.fillStyle = shieldColor;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer crisp protective ring
+        ctx.globalAlpha = 0.45 * expiringBlink;
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Rotating tech segments around the ring
+        ctx.globalAlpha = 0.78 * expiringBlink;
+        ctx.strokeStyle = shieldColor;
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([10, 7]);
+        ctx.lineDashOffset = -this.ambientTime * 46;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR + 3.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Remaining duration countdown arc
+        ctx.globalAlpha = 0.92 * expiringBlink;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * shieldRatio);
+        ctx.stroke();
+
+        // Glowing hover energy bridge directly beneath player's feet when gliding across an open pit!
+        if (overOpenPit) {
+          const padW = p.size * 1.45;
+          const footY = -Math.max(0, p.y) + 2;
+          ctx.globalAlpha = 0.92 * expiringBlink;
+          ctx.fillStyle = shieldColor;
+          ctx.fillRect(cx - padW * 0.5, footY, padW, 5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(cx - padW * 0.38, footY + 1, padW * 0.76, 2.2);
+          ctx.globalAlpha = 0.34 * expiringBlink;
+          ctx.fillStyle = shieldColor;
+          ctx.beginPath();
+          ctx.moveTo(cx - padW * 0.44, footY + 5);
+          ctx.lineTo(cx + padW * 0.44, footY + 5);
+          ctx.lineTo(cx + padW * 0.24, footY + 22);
+          ctx.lineTo(cx - padW * 0.24, footY + 22);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       if (sim.signature) drawSignatureSkills(ctx, sim, skin, cameraX, signatureUltimate);
       if (skin.id === 'jinwoo' && sim.player.alive) drawJinwooEyes(ctx, sim, cameraX);
 

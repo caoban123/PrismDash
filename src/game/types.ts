@@ -512,6 +512,10 @@ export interface SimulationState {
   invincibleTimer: number;
   invincibleDuration: number;
   invincibleUsed: number;
+  /** Remaining duration (seconds) of the post-skill protective ring for safely crossing open pits. */
+  skillPitShieldTimer?: number;
+  /** Total duration (seconds) of the active post-skill protective ring. */
+  skillPitShieldDuration?: number;
   ammo: number;
   maxAmmo: number;
   ammoCollected: number;

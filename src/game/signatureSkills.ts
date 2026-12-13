@@ -1,5 +1,14 @@
 import type { InputCommand } from './gestureController';
-import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER, PLAYER_SIZE } from './physics';
+import {
+  getObstacleDynamicY,
+  grantSkillPitShield,
+  isDestructibleObstacle,
+  PIXELS_PER_METER,
+  PLAYER_SIZE,
+  SKILL_PIT_SHIELD_B_TAIL_DURATION,
+  SKILL_PIT_SHIELD_F_DURATION,
+  SKILL_PIT_SHIELD_Q_DURATION,
+} from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
 import { LUFFY, type LuffyToonHit } from './luffy';
 import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
@@ -183,6 +192,8 @@ export function selectSignatureSkin(sim: SimulationState, skinId: string): void 
   sim.hollowPurple = null;
   sim.invincibleTimer = 0;
   sim.titanFormTimer = 0;
+  sim.skillPitShieldTimer = 0;
+  sim.skillPitShieldDuration = 0;
   if (sim.isColossal) {
     sim.isColossal = false;
     sim.player.size = PLAYER_SIZE;
@@ -2011,6 +2022,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     sim.invincibleDuration = kit.form;
     sim.invincibleTimer = kit.form;
     sim.invincibleUsed += 1;
+    grantSkillPitShield(sim, kit.form + SKILL_PIT_SHIELD_B_TAIL_DURATION);
     runtime.charges = skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
@@ -2130,6 +2142,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
+      grantSkillPitShield(sim, slot === 'Q' ? SKILL_PIT_SHIELD_Q_DURATION : SKILL_PIT_SHIELD_F_DURATION);
       if (skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && skinId !== 'luffy' &&
           skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' && skinId !== 'gojo' &&
           (slot === 'Q' || (skinId !== 'zenitsu' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {

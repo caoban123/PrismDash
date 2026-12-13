@@ -463,7 +463,8 @@ test('Ultra Instinct bursts nearby obstacles and counters every ordinary trap wi
   const pit = { ...target('pit', -100, -200, 'pit'), w: 400 };
   const fall = fixture('goku', pit);
   advance(fall, 0.65, form);
-  assert.equal(fall.status, 'crashed');
+  assert.equal(fall.status, 'running');
+  assert.ok((fall.skillPitShieldTimer ?? 0) > 0 && fall.player.y >= 0);
 });
 
 test('Goku warps with a 35m punch and instantly fires a twice-thick 0.8s silver beam', () => {
@@ -1814,7 +1815,7 @@ test('Kaminari clears the visible lane ahead from ground to sky', () => {
   assert.ok(luffy.signature?.effects.some((effect) => effect.material === 'luffy-thunder'));
 });
 
-test('Gear 5 emits one floor pulse per takeoff and never grants pit protection', () => {
+test('Gear 5 emits one floor pulse per takeoff and grants post-skill pit shield across open pits', () => {
   const first = target('bounce', 124);
   const luffy = fixture('luffy', first);
   advance(luffy, 0, form);
@@ -1825,9 +1826,10 @@ test('Gear 5 emits one floor pulse per takeoff and never grants pit protection',
   assert.equal(first.destroyed, true);
   assert.ok(luffy.player.y > 0);
   const pit = { ...target('pit', -100, -200, 'pit'), w: 400 };
-  const fall = fixture('luffy', pit);
-  advance(fall, 0.65, form);
-  assert.equal(fall.status, 'crashed');
+  const cross = fixture('luffy', pit);
+  advance(cross, 0.65, form);
+  assert.equal(cross.status, 'running');
+  assert.ok((cross.skillPitShieldTimer ?? 0) > 0 && cross.player.y >= 0);
 });
 
 test('Luffy effect animation renders a complete and bounded canvas pass', () => {
@@ -1909,9 +1911,10 @@ test('Zenitsu turns a completed Gear dodge into one longer Thunderclap', () => {
   assert.equal(zenitsu.ammo, 9);
 
   const pit = { ...target('pit', -100, -200, 'pit'), w: 450 };
-  const falling = fixture('zenitsu', pit);
-  advance(falling, 0.65, form);
-  assert.equal(falling.status, 'crashed');
+  const crossing = fixture('zenitsu', pit);
+  advance(crossing, 0.65, form);
+  assert.equal(crossing.status, 'running');
+  assert.ok((crossing.skillPitShieldTimer ?? 0) > 0 && crossing.player.y >= 0);
 });
 
 test('Zenitsu VFX draws charge, traces and form without leaking Canvas state', () => {
@@ -2077,4 +2080,34 @@ test('Every playable skill hero destroys all five destructible obstacle families
       assert.equal(bObs.destroyed, true, `${id} [B] must destroy ${kind} on contact`);
     }
   }
+});
+
+test('Casting F, Q, or B grants a temporary protective pit shield that safely crosses open pits and expires afterward', () => {
+  for (const [skinId, cmd] of [
+    ['goku', fire],
+    ['luffy', ultimate],
+    ['vegeta', fire],
+    ['sukuna', form],
+    ['eren', fire],
+  ] as const) {
+    const pit = { ...target('chasm', 40, -160, 'pit'), w: 320 };
+    const state = fixture(skinId, pit);
+    state.speed = state.baseSpeed = 320;
+    advance(state, 1.2, cmd);
+    assert.equal(state.status, 'running', `${skinId} must safely cross pit with post-skill protective ring`);
+    assert.ok(state.player.x > pit.x + pit.w, `${skinId} must finish crossing past the far edge of the pit`);
+    assert.ok(state.player.y >= 0);
+    assert.ok(!pit.bridged, 'Protective ring moves with the character without mutating pit.bridged');
+  }
+
+  // Once the protective ring expires, open pits become lethal again
+  const latePit = { ...target('late-pit', 1200, -160, 'pit'), w: 360 };
+  const state = fixture('goku', latePit);
+  state.speed = state.baseSpeed = 350;
+  advance(state, 3.2, fire);
+  assert.equal(state.skillPitShieldTimer, 0);
+  state.player.x = latePit.x + 20;
+  state.player.y = 0;
+  advance(state, 0.8);
+  assert.equal(state.status, 'crashed', 'Open pit must be lethal again after protective ring expires');
 });
