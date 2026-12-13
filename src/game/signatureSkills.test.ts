@@ -1104,7 +1104,7 @@ test('Every playable ultimate draws its own atmosphere and impact at wide and co
 
 test('TNT arcs, bounces once, then fuses before breaking ground and overhead traps', () => {
   const center = 44 + STEVE.tnt.reach * 24 - STEVE.tnt.body;
-  const hit = target('inside', center - 44);
+  const hit = target('inside', center - 44, 0, 'sawblade');
   const beam = target('beam', center + 30, 64, 'overhead_beam');
   const miss = target('outside', center + STEVE.tnt.blast * 24 + 5);
   const steve = fixture('steve-miner', hit, beam, miss);
@@ -1124,6 +1124,22 @@ test('TNT arcs, bounces once, then fuses before breaking ground and overhead tra
   assert.ok(!hit.destroyed && !beam.destroyed);
   advance(steve, 0.15);
   assert.ok(hit.destroyed && beam.destroyed && !miss.destroyed);
+});
+
+test('TNT drops onto all four spike variants below the arc and destroys the nearby cluster', () => {
+  for (const kind of ['spike', 'double_spike', 'triple_spike', 'tall_spike'] as const) {
+    const spike = target(kind, 570, 0, kind);
+    const neighbor = target('neighbor', 642, 0, 'double_spike');
+    const distant = target('distant', 900);
+    const steve = fixture('steve-miner', spike, neighbor, distant);
+    advance(steve, 0.3, ultimate);
+    const fuse = steve.signature?.effects.find((effect) => effect.material === 'steve-fuse');
+    assert.ok(fuse, kind);
+    assert.equal(fuse.shape.to.y, spike.h);
+    assert.ok(!spike.destroyed, kind);
+    advance(steve, 0.3);
+    assert.ok(spike.destroyed && neighbor.destroyed && !distant.destroyed, kind);
+  }
 });
 
 test('A large solid block stops TNT before it can bounce', () => {

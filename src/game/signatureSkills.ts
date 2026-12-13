@@ -389,17 +389,23 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     }
     effect.shape = next;
     if (effect.pitSweep) fillTouchedPits(sim, sweep, events);
-    const contacts: { obstacle: Obstacle; at: number }[] = [];
+    const contacts: { obstacle: Obstacle; at: number; sweep: SkillShape }[] = [];
     for (const obstacle of sim.obstacles) {
       if (effect.strikeEnd !== undefined && effect.age - effect.delay > effect.duration * effect.strikeEnd) break;
       if (!safeTarget(sim, obstacle) || effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
-      const at = contactAt(sweep, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h);
-      if (Number.isFinite(at)) contacts.push({ obstacle, at });
+      const y = getObstacleDynamicY(obstacle, sim.time);
+      const top = y + obstacle.h;
+      // TNT drops onto spike tips below its arc so the fuse lands where the blast can reach the trap.
+      const hitSweep = effect.material === 'steve-tnt' && obstacle.kind.endsWith('spike')
+        ? shape(point(sweep.from.x, Math.min(sweep.from.y, top)), point(sweep.to.x, Math.min(sweep.to.y, top)), sweep.radius)
+        : sweep;
+      const at = contactAt(hitSweep, obstacle.x, y, obstacle.w, obstacle.h);
+      if (Number.isFinite(at)) contacts.push({ obstacle, at, sweep: hitSweep });
     }
     contacts.sort((a, b) => a.at - b.at || a.obstacle.x - b.obstacle.x);
-    for (const { obstacle, at } of contacts) {
+    for (const { obstacle, at, sweep: hitSweep } of contacts) {
       effect.seen.add(obstacle.id);
-      const hit = mix(sweep.from, sweep.to, at);
+      const hit = mix(hitSweep.from, hitSweep.to, at);
       if (effect.onHit) effect.onHit(obstacle, sim, hit, events);
       else breakObstacle(sim, obstacle, events);
       if (!effect.pierces || effect.stopsOn?.(obstacle)) {
@@ -1068,7 +1074,8 @@ function castSteve(
     return circle(point(x, spec.body + (canBounce ? 132 * u * (1 - u) : -86 * u * u)), spec.body);
   }, {
     material: 'steve-tnt', pierces: false,
-    targetable: (target) => (target.kind === 'block' || target.kind === 'overhead_beam') && (target.w >= 58 || target.h >= 58),
+    targetable: (target) => target.kind.endsWith('spike') ||
+      ((target.kind === 'block' || target.kind === 'overhead_beam') && (target.w >= 58 || target.h >= 58)),
     onHit: () => {},
     onEnd: (at) => armSteveTnt(runtime, at),
   });
