@@ -831,7 +831,7 @@ export class RobustGestureBrain {
         const msg = event.data as {
           type?: string;
           landmarks?: HandLandmark[][];
-          handedness?: Array<Array<{ categoryName?: string }>>;
+          handedness?: Array<Array<{ categoryName: string }>>;
           startedAt?: number;
           session?: number;
         };
@@ -841,7 +841,7 @@ export class RobustGestureBrain {
         const now = performance.now();
         const dur = typeof msg.startedAt === 'number' ? Math.max(0.5, now - msg.startedAt) : 8;
         this.applyDetectionResult(
-          { landmarks: msg.landmarks, handedness: msg.handedness },
+          { landmarks: msg.landmarks ?? [], handedness: msg.handedness },
           now,
           dur
         );

@@ -13,6 +13,8 @@
  *   { type: 'result', landmarks, handedness, startedAt, session }
  */
 
+export {};
+
 const MEDIAPIPE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const HAND_MODEL_URL =
