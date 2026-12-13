@@ -386,6 +386,7 @@ export type GameEventType =
   | 'tanjiro_sword'
   | 'tanjiro_cut'
   | 'sasuke_skill'
+  | 'gojo_skill'
   | 'naruto_chakra'
   | 'zoro_sword'
   | 'saitama_punch'

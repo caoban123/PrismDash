@@ -12,9 +12,10 @@ import { LEVI } from './levi';
 import { STEVE } from './steve';
 import { MARIO } from './mario';
 import { SASUKE } from './sasuke';
+import { GOJO } from './gojo';
 
 export const ULTIMATE_SHOWCASE = {
-  gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
+  gojo: { reach: GOJO.purple.reach, charge: GOJO.purple.charge },
   'plumber-hero': { reach: MARIO.shell.reach, radius: MARIO.shell.blast, charge: MARIO.shell.charge },
   'steve-miner': { reach: STEVE.tnt.reach, charge: STEVE.tnt.charge },
   vegeta: { reach: 78, radius: 3, charge: 0.65 },
@@ -58,7 +59,8 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'steve-pickaxe' | 'steve-tnt' | 'steve-fuse' | 'steve-fill' | 'steve-summon' | 'steve-lightning'
   | 'mario-fire' | 'mario-rainbow-fire' | 'mario-shell' | 'mario-dive' | 'mario-wave' | 'mario-mega'
   | 'sasuke-spear' | 'sasuke-chain' | 'sasuke-gaze' | 'sasuke-amaterasu'
-  | 'sasuke-crescent' | 'sasuke-arrow' | 'sasuke-voltage';
+  | 'sasuke-crescent' | 'sasuke-arrow' | 'sasuke-voltage'
+  | 'gojo-blue' | 'gojo-red' | 'gojo-reversal' | 'gojo-purple' | 'gojo-purple-max';
 
 const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'gold-knight', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);

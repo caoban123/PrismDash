@@ -784,6 +784,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const tanjiroMark = signature?.skinId === 'tanjiro' && state.invincibleTimer > 0;
   const narutoKurama = signature?.skinId === 'naruto' && state.invincibleTimer > 0;
   const sasukeArmor = signature?.skinId === 'sasuke' && state.invincibleTimer > 0;
+  const gojoInfinity = signature?.skinId === 'gojo' && state.invincibleTimer > 0;
   const hoverHeight = steveFlying ? STEVE.creative.lift : 0;
   const hasPitProtection = steveFlying || marioStar || sasukeArmor ||
     (isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0));
@@ -1506,7 +1507,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         p.y <= topY + 8;
 
       if (landingOnTop || ridingMovingDown) {
-        if ((steveFlying || marioStar || luffyGear || tanjiroMark || narutoKurama || sasukeArmor) &&
+        if ((steveFlying || marioStar || luffyGear || tanjiroMark || narutoKurama || sasukeArmor || gojoInfinity) &&
             absorbSignatureHit(state, obs, prevX, events)) continue;
         p.y = topY;
         p.vy = 0;

@@ -277,7 +277,8 @@ export class GojoCutInEffect {
     viewW: number,
     viewH: number,
     hp: Pick<HollowPurpleState, 'elapsed' | 'chargeDuration' | 'duration' | 'phase'>,
-    time: number
+    time: number,
+    empowered = false
   ): void {
     const elapsed = hp.elapsed;
     const chargeDur = Math.max(0.01, hp.chargeDuration);
@@ -289,7 +290,7 @@ export class GojoCutInEffect {
     const enterEase = 1 - Math.pow(1 - enterT, 3);
 
     // Exit (1.18..1.72s): crisp horizontal-diagonal dash-out & alpha fade
-    const exitStart = Math.max(chargeDur + 0.72, totalVisible - 0.48);
+    const exitStart = totalVisible < 1.05 ? totalVisible * 0.72 : Math.max(chargeDur + 0.72, totalVisible - 0.48);
     const exitT = elapsed > exitStart ? Math.min(1, (elapsed - exitStart) / (totalVisible - exitStart)) : 0;
     const exitEase = exitT * exitT;
 
@@ -501,8 +502,9 @@ export class GojoCutInEffect {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
-      const mainText = isCharge ? 'THƯƠNG · HÁCH' : 'HƯ THỨC TỬ';
-      const subText = isCharge ? 'ĐANG HỢP NHẤT' : `GOJO SATORU · ${ULTIMATE_SHOWCASE.gojo.reach}M`;
+      const mainText = isCharge ? 'THƯƠNG · HÁCH' : empowered ? 'HƯ THỨC TỬ 200%' : 'HƯ THỨC TỬ';
+      const subText = isCharge ? 'ĐANG HỢP NHẤT' : empowered ? 'GOJO SATORU · VÔ LƯỢNG KHÔNG XỨ'
+        : `GOJO SATORU · ${ULTIMATE_SHOWCASE.gojo.reach}M`;
       const bandW = compactLabel ? 176 : 232;
 
       // Slanted dark ink smear backdrop behind Vietnamese title for crisp contrast

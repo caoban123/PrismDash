@@ -102,6 +102,11 @@ const PALETTES = {
   'sasuke-crescent': ['#f3e8ff', '#c084fc', '#7e22ce'],
   'sasuke-arrow': ['#ffffff', '#73beff', '#7e22ce'],
   'sasuke-voltage': ['#e0f2fe', '#a78bfa', '#581c87'],
+  'gojo-blue': ['#ffffff', '#38bdf8', '#1d4ed8'],
+  'gojo-red': ['#fff0ef', '#ef4444', '#9f1239'],
+  'gojo-reversal': ['#fff0ef', '#ef4444', '#9f1239'],
+  'gojo-purple': ['#ffffff', '#a855f7', '#581c87'],
+  'gojo-purple-max': ['#ffffff', '#c084fc', '#581c87'],
 } as const;
 
 type Palette = readonly [string, string, string];

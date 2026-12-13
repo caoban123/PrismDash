@@ -13,6 +13,7 @@ import {
   drawFoundingTitanSkyAndRumbling,
 } from './erenVfx';
 import { GojoCutInEffect } from './gojoCutIn';
+import { drawGojoDomain, drawGojoInfinity, drawGojoIntro, gojoDistortionPose } from './gojoVfx';
 import { drawSignatureSkills } from './signatureSkillVfx';
 import { LUFFY } from './luffy';
 import { drawLuffyGear, drawLuffyIntro, drawLuffySky, drawLuffyToonPuff, luffyToonPose } from './luffyVfx';
@@ -77,7 +78,7 @@ interface Particle {
   color: string;
   rotation: number;
   vRot: number;
-  shape: 'square' | 'diamond' | 'shard' | 'block';
+  shape: 'square' | 'diamond' | 'shard' | 'block' | 'mote';
 }
 
 interface Shockwave {
@@ -706,6 +707,20 @@ export class PrismDashRenderer {
                 2 + Math.random() * 4, 0.18 + Math.random() * 0.22,
                 tail ? i % 3 ? '#f59e0b' : '#fff0a0' : i % 3 ? '#38bdf8' : '#f0fdff', 'shard');
             }
+          }
+          break;
+        case 'gojo_skill':
+          if (ev.detail === 'purple-dust' || ev.detail === 'blue-dust') {
+            const purple = ev.detail === 'purple-dust';
+            for (let i = 0; i < 10; i++) {
+              this.spawnParticle(ev.x + (Math.random() - 0.5) * (ev.w ?? 18) * (purple ? 0.95 : 0.43),
+                ev.y + (Math.random() - 0.5) * (ev.h ?? 22) * (purple ? 0.79 : 0.35),
+                (Math.random() - 0.5) * 42, 8 + Math.random() * 25, 2 + Math.random() * 4,
+                0.32 + Math.random() * 0.35, i % 3 ? (purple ? '#c084fc' : '#67e8f9') : '#ffffff', 'mote');
+            }
+          } else if (ev.detail === 'red-burst' || ev.detail === 'purple-max') {
+            this.spawnShockwave(ev.x, ev.y, ev.detail === 'red-burst' ? 125 : 186,
+              ev.detail === 'red-burst' ? '#fda4af' : '#e9d5ff', 0.26);
           }
           break;
         case 'sasuke_skill': {
@@ -2249,7 +2264,7 @@ export class PrismDashRenderer {
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy -= 560 * dt;
+      if (p.shape !== 'mote') p.vy -= 560 * dt;
       p.rotation += p.vRot * dt;
     }
 
@@ -2382,7 +2397,8 @@ export class PrismDashRenderer {
     };
     const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
     const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin' ||
-      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro' || skin.id === 'naruto' || skin.id === 'sasuke';
+      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro' || skin.id === 'naruto' ||
+      skin.id === 'sasuke' || skin.id === 'gojo';
     const marioStar = skin.id === 'plumber-hero' && sim.invincibleTimer > 0;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
@@ -2416,6 +2432,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'tanjiro' && sim.invincibleTimer > 0) drawTanjiroNight(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'naruto' && sim.invincibleTimer > 0) drawNarutoSky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sasuke' && sim.invincibleTimer > 0) drawSasukeSky(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'gojo' && sim.invincibleTimer > 0) drawGojoDomain(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2487,9 +2504,11 @@ export class PrismDashRenderer {
 
       const rasenganPull = sim.signature?.effects.find((effect) =>
         effect.material === 'naruto-rasengan-burst' && effect.stage === 'warning');
+      const distortions = sim.signature?.gojoDistortions;
+      const displaced = distortions?.length ? new Set(distortions.map((entry) => entry.target)) : undefined;
       // Draw Obstacles
       for (const obs of sim.obstacles) {
-        if (obs.destroyed) continue;
+        if (obs.destroyed || displaced?.has(obs)) continue;
         if (sim.skillsDisabled && (obs.kind === 'ammo' || obs.kind === 'energy')) continue;
         if (obs.x + obs.w < worldViewLeft || obs.x > worldViewRight) continue;
         if (obs.shadowCrushUntil !== undefined) {
@@ -2516,6 +2535,32 @@ export class PrismDashRenderer {
           ctx.restore();
         } else {
           this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
+        }
+      }
+
+      for (const entry of distortions ?? []) {
+        if (entry.mode !== 'launch' && entry.target.destroyed) continue;
+        const { artwork } = entry;
+        const pose = gojoDistortionPose(entry, sim);
+        const x = pose.x - cameraX;
+        const y = -pose.y;
+        if (x + artwork.w < 0 || x - artwork.w > width / scale) continue;
+        ctx.save();
+        ctx.globalAlpha = pose.alpha;
+        ctx.translate(x, y);
+        ctx.rotate(pose.angle);
+        ctx.scale(pose.scale, pose.scale);
+        ctx.translate(-(artwork.x + artwork.w * 0.5 - cameraX), artwork.y + artwork.h * 0.5);
+        this.drawObstacle(ctx, artwork, cameraX, entry.at, biome, beatPulse);
+        ctx.restore();
+        if (entry.mode === 'freeze') {
+          ctx.save();
+          ctx.strokeStyle = '#c4f0ff';
+          ctx.lineWidth = 1.1;
+          ctx.shadowColor = '#7dd3fc';
+          ctx.shadowBlur = 10;
+          ctx.strokeRect(x - artwork.w * 0.5 - 2, y - artwork.h * 0.5 - 2, artwork.w + 4, artwork.h + 4);
+          ctx.restore();
         }
       }
 
@@ -2667,6 +2712,8 @@ export class PrismDashRenderer {
           drawJinwooAura(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'sasuke') {
           drawSasukeArmor(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'gojo') {
+          drawGojoInfinity(ctx, sim, cameraX);
         } else if (skin.id === 'goku') {
           drawGokuAura(ctx, sim, skin, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu' && skin.id !== 'steve-miner' && !marioStar) {
@@ -2967,6 +3014,12 @@ export class PrismDashRenderer {
         ctx.globalAlpha = alpha;
         ctx.fillStyle = pt.color;
         const rot = pt.rotation;
+        if (pt.shape === 'mote') {
+          ctx.beginPath();
+          ctx.arc(px, py, sz * 0.5, 0, Math.PI * 2);
+          ctx.fill();
+          continue;
+        }
         if (pt.shape === 'block' || (pt.shape === 'square' && rot === 0)) {
           ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
           continue;
@@ -3101,7 +3154,7 @@ export class PrismDashRenderer {
     ctx.restore();
 
     // Character-specific screen-space Domain / Manga / Thunderclap atmospheric overlays
-    if (phase !== 'title' && skin.skills) {
+    if (phase !== 'title' && skin.skills && sim.signature?.skinId !== 'gojo') {
       drawCharacterDomainBackdrop(ctx, width, height, skin, sim, this.ambientTime);
     }
 
@@ -3115,7 +3168,8 @@ export class PrismDashRenderer {
     // Screen-anchored ultimate cut-in across the upper screen during [Q]
     if (phase !== 'title' && ultimateCutIn && skin.skills) {
       if (skin.skills.showGojoCutIn) {
-        this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);
+        const empowered = sim.signature?.effects.some((effect) => effect.material === 'gojo-purple-max') ?? false;
+        this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime, empowered);
       } else {
         const kaminari = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
           effect.material === 'luffy-kaminari' || effect.material === 'luffy-thunder');
@@ -3203,6 +3257,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'steve-miner') drawSteveCreative(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'luffy') drawLuffyIntro(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'tanjiro') drawTanjiroIntro(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'gojo') drawGojoIntro(ctx, sim, width, height);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

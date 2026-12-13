@@ -6,6 +6,7 @@ import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
 import { TANJIRO, type TanjiroThread } from './tanjiro';
 import { NARUTO, type NarutoTailHit } from './naruto';
 import { SASUKE } from './sasuke';
+import { GOJO, type GojoDistortion } from './gojo';
 import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
 import { SUKUNA, type SukunaCut, type SukunaCutPattern } from './sukuna';
@@ -22,7 +23,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   'steve-miner': { fire: `${STEVE.pickaxe.reach}m · hút XP`, ultimate: `${STEVE.tnt.reach}m · TNT nảy`, form: STEVE.creative.duration },
   'plumber-hero': { fire: `${MARIO.fire.reach}m · bật xu`, ultimate: `${MARIO.shell.reach}m · bổ nhào`, form: MARIO.star.duration },
   levi: { fire: `${LEVI.spin.reach}m · giữ độ cao`, ultimate: `${LEVI.blitz.reach}m · tối đa ${LEVI.blitz.maxTargets} mục tiêu`, form: LEVI.awakening.duration },
-  gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
+  gojo: { fire: `${GOJO.blue.reach}m · hút nghiền`, ultimate: `${GOJO.purple.reach}m · xóa sổ`, form: GOJO.domain.duration },
   goku: { fire: `${GOKU.ki.reach}m · ba quả Ki`, ultimate: `${GOKU.beam.reach}m · tia bám độ cao`, form: GOKU.instinct.duration },
   vegeta: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.vegeta.reach}m · tia xuyên`, form: 10 },
   'dan-brawler': { fire: '4m · ba cú đấm', ultimate: `${ULTIMATE_SHOWCASE['dan-brawler'].reach}m · thăng quyền`, form: 7 },
@@ -128,6 +129,8 @@ export interface SignatureRuntime {
   narutoCloakAt?: number;
   narutoTailHits?: NarutoTailHit[];
   sasukeArmorAt?: number;
+  gojoDomainAt?: number;
+  gojoDistortions?: GojoDistortion[];
   zenitsuTraces?: ZenitsuTrace[];
   zenitsuCounterReady?: boolean;
   zenitsuDodgeAt?: number;
@@ -409,6 +412,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     for (const obstacle of sim.obstacles) {
       if (previousAge >= strikeEndsAt) break;
       if (!safeTarget(sim, obstacle, effect.material === 'mario-mega' || effect.material === 'naruto-bomb' || effect.material === 'naruto-vortex' ||
+          effect.material === 'gojo-purple' || effect.material === 'gojo-purple-max' || effect.material === 'gojo-reversal' ||
           effect.material === 'sasuke-amaterasu' || effect.material === 'sasuke-crescent' ||
           effect.material === 'sasuke-arrow' || effect.material === 'sasuke-voltage' ||
           effect.material === 'naruto-massive' || effect.material === 'luffy-whip' ||
@@ -421,6 +425,8 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
       if (effect.material === 'steve-tnt' && obstacle.kind.endsWith('spike')) {
         hitSweep = shape(point(sweep.from.x, Math.min(sweep.from.y, top)), point(sweep.to.x, Math.min(sweep.to.y, top)), sweep.radius);
       } else if (effect.material === 'mario-mega' || (effect.material === 'mario-shell' && marioShellStops(obstacle)) ||
+          effect.material === 'gojo-reversal' || effect.material === 'gojo-purple-max' ||
+          (effect.material === 'gojo-purple' && obstacle.kind === 'overhead_beam') ||
           effect.material === 'sasuke-crescent' || effect.material === 'sasuke-arrow' ||
           (effect.material === 'naruto-wind' && narutoWindStops(obstacle)) || effect.material === 'naruto-bomb' ||
           effect.material === 'luffy-kaminari' || effect.material === 'luffy-whip' ||
@@ -1219,6 +1225,133 @@ function toonLuffyObstacle(
   return true;
 }
 
+function distortGojoTrap(
+  sim: SimulationState, runtime: SignatureRuntime, target: Obstacle, mode: GojoDistortion['mode'], focus: Point,
+): void {
+  const center = positionOf(target, sim);
+  const artwork = { ...target, y: center.y - target.h * 0.5, moveAmpY: 0 };
+  (runtime.gojoDistortions ??= []).push({ target, artwork, at: sim.time, playerX: sim.player.x, ...focus, mode });
+}
+
+function eraseGojoTrap(sim: SimulationState, target: Obstacle, events: GameEvent[], detail: string, at = positionOf(target, sim)): void {
+  if (target.destroyed || !isDestructibleObstacle(target, true)) return;
+  markDestroyed(sim, target, events, false);
+  events.push({ type: 'gojo_skill', ...at, w: target.w, h: target.h, detail });
+}
+
+function freezeGojoTrap(sim: SimulationState, runtime: SignatureRuntime, target: Obstacle): boolean {
+  if (!isDestructibleObstacle(target, true)) return false;
+  if (!target.destroyed && !runtime.gojoDistortions?.some((entry) => entry.target === target)) {
+    distortGojoTrap(sim, runtime, target, 'freeze', positionOf(target, sim));
+  }
+  return true;
+}
+
+function advanceGojo(sim: SimulationState, runtime: SignatureRuntime, dt: number, events: GameEvent[]): void {
+  const blue = runtime.effects.find((effect) => effect.material === 'gojo-blue');
+  if (runtime.gojoDistortions?.length) {
+    runtime.gojoDistortions = runtime.gojoDistortions.filter((entry) => {
+      const elapsed = sim.time - entry.at;
+      if (entry.mode === 'launch') return elapsed < GOJO.red.launch;
+      if (entry.target.destroyed) return false;
+      if (entry.mode === 'pull' && blue) {
+        entry.x = blue.shape.to.x;
+        entry.y = blue.shape.to.y;
+      }
+      if (entry.mode === 'freeze' && entry.target.moveAmpY) {
+        entry.target.motionLag = (entry.target.motionLag ?? 0) + dt * 0.9;
+      }
+      if (elapsed + 0.000001 < (entry.mode === 'pull' ? GOJO.blue.pull : GOJO.domain.freeze)) return true;
+      const x = entry.x + (entry.mode === 'freeze' ? (sim.player.x - entry.playerX) * 0.9 : 0);
+      eraseGojoTrap(sim, entry.target, events, 'blue-dust', point(x, entry.y));
+      return false;
+    });
+  }
+  if (sim.invincibleTimer <= 0) return;
+  const guard = circle(playerCenter(sim), GOJO.domain.guard);
+  for (const target of sim.obstacles) {
+    if (safeTarget(sim, target, true) &&
+        Number.isFinite(contactAt(guard, target.x, getObstacleDynamicY(target, sim.time), target.w, target.h))) {
+      freezeGojoTrap(sim, runtime, target);
+    }
+  }
+}
+
+function castGojo(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const domain = sim.invincibleTimer > 0;
+  if (slot === 'F' && !domain) {
+    const { reach, travel, radius, pull } = GOJO.blue;
+    const start = point(origin.x, Math.max(31, origin.y));
+    const end = point(start.x + meters(reach) - radius, start.y);
+    addEffect(runtime, 'sphere', shape(start, end, radius), 0, travel, (t) => {
+      const tip = mix(start, end, t);
+      return circle(point(tip.x, tip.y + 14 * Math.sin(t * Math.PI)), radius);
+    }, {
+      material: 'gojo-blue',
+      targetable: (target) => (target.kind.endsWith('spike') || target.kind === 'sawblade') && target.x + target.w > start.x,
+      onHit: (target, state, at) => {
+        if (!runtime.gojoDistortions?.some((entry) => entry.target === target)) distortGojoTrap(state, runtime, target, 'pull', at);
+      },
+    });
+    events.push({ type: 'gojo_skill', ...start, detail: 'blue' });
+    return travel + pull;
+  }
+
+  const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+  const frame = getPlayfieldFrame(width, height, sim.player.x);
+  const roof = frame.groundScreenY / frame.scale;
+  if (slot === 'F') {
+    const { reach, travel, wave, radius } = GOJO.red;
+    const start = point(origin.x, Math.max(53, origin.y));
+    const burst = point(start.x + meters(3.5), start.y);
+    const end = point(start.x + meters(reach) - radius, start.y);
+    addEffect(runtime, 'sphere', shape(start, burst, 28), 0, travel, (t) => circle(mix(start, burst, t), 28), {
+      material: 'gojo-red',
+      targetable: () => false,
+      onEnd: (at, state, impacts) => {
+        state.shakeTrauma = Math.max(state.shakeTrauma, 0.62);
+        impacts.push({ type: 'gojo_skill', ...at, detail: 'red-burst' });
+        addEffect(runtime, 'sphere', shape(at, end, radius), 0, wave, (t) => circle(mix(at, end, t), radius), {
+          material: 'gojo-reversal',
+          targetable: (target) => target.x + target.w > start.x && getObstacleDynamicY(target, state.time) < roof,
+          onHit: (target, current, _hit, hits) => {
+            distortGojoTrap(current, runtime, target, 'launch', positionOf(target, current));
+            eraseGojoTrap(current, target, hits, 'red-hit');
+          },
+        });
+      },
+    });
+    events.push({ type: 'gojo_skill', ...start, detail: 'red' });
+    return travel + wave + 0.035;
+  }
+
+  const { reach, radius: base, travel, poweredTravel } = GOJO.purple;
+  const radius = domain ? Math.max(base * 2, roof * 0.44) : base;
+  const length = Math.max(meters(reach), domain ? frame.cameraX + width / frame.scale - origin.x : 0);
+  const start = point(origin.x, Math.max(domain ? radius * 0.78 : 59, origin.y + 15));
+  const end = point(start.x + length - radius, start.y);
+  const duration = domain ? poweredTravel : travel;
+  addEffect(runtime, 'sphere', shape(start, end, radius), delay, duration, (t) => circle(mix(start, end, t), radius), {
+    material: domain ? 'gojo-purple-max' : 'gojo-purple',
+    pitSweep: true,
+    targetable: (target) => target.x + target.w > start.x && getObstacleDynamicY(target, sim.time) < roof,
+    onHit: (target, state, _at, impacts) => eraseGojoTrap(state, target, impacts, 'purple-dust'),
+    onStart: (state, impacts) => {
+      state.shakeTrauma = Math.max(state.shakeTrauma, 0.66);
+      impacts.push({ type: 'gojo_skill', ...start, detail: 'purple' });
+    },
+  });
+  if (domain) {
+    sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.78);
+    events.push({ type: 'gojo_skill', ...start, detail: 'purple-max' });
+  } else {
+    events.push({ type: 'gojo_skill', ...start, detail: 'merge' });
+  }
+  return duration;
+}
+
 function breakSasukeTrap(sim: SimulationState, target: Obstacle, events: GameEvent[], detail: string): boolean {
   if (target.destroyed || !isDestructibleObstacle(target, true)) return false;
   const center = positionOf(target, sim);
@@ -1798,7 +1931,7 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
   const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku' || skinId === 'steve-miner' ||
-    skinId === 'plumber-hero') && sim.invincibleTimer > 0);
+    skinId === 'plumber-hero' || skinId === 'gojo') && sim.invincibleTimer > 0);
   const delay = instant ? 0 : skinId === 'luffy' && sim.invincibleTimer > 0 ? LUFFY.lightning.charge
     : skinId === 'tanjiro' && sim.invincibleTimer > 0 ? TANJIRO.dragon.sunCharge
     : skinId === 'naruto' && sim.invincibleTimer > 0 ? NARUTO.bomb.charge
@@ -1816,6 +1949,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castNaruto(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'sasuke') {
     duration = castSasuke(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'gojo') {
+    duration = castGojo(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'sukuna') {
     duration = castSukuna(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'armin') {
@@ -1830,24 +1965,6 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castSteve(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'plumber-hero') {
     duration = castMario(sim, runtime, slot, origin, delay, events);
-  } else if (skinId === 'gojo' && slot === 'F') {
-    addEffect(runtime, 'impact', shape(origin, horizontal(8), 25), 0, 0.26, undefined, {
-      onHit: (obstacle, state, _hit, events) => {
-        if (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike')) {
-          obstacle.x += meters(3);
-          events.push({ type: 'kamehameha', ...positionOf(obstacle, state) });
-        } else breakObstacle(state, obstacle, events);
-      },
-    });
-  } else if (skinId === 'gojo') {
-    duration = 1.35;
-    const { reach, initialRadius, radius } = ULTIMATE_SHOWCASE.gojo;
-    const ultimateY = Math.max(44, origin.y);
-    const start = point(origin.x, ultimateY);
-    const end = point(origin.x + meters(reach - radius), ultimateY);
-    addEffect(runtime, 'sphere', shape(start, end, meters(initialRadius)), delay, duration,
-      (t) => circle(mix(start, end, t), meters(initialRadius + (radius - initialRadius) * t)),
-      { pitSweep: true, material: 'void' });
   } else if (skinId === 'vegeta') {
     if (slot !== 'Q') return false;
     const { reach, radius } = ULTIMATE_SHOWCASE.vegeta;
@@ -1968,6 +2085,10 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       }
       sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.46);
     }
+    if (skinId === 'gojo') {
+      runtime.gojoDomainAt = sim.time;
+      sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.37);
+    }
     if (skinId === 'zoro') {
       const { reach, radius, charge, travel, linger } = ZORO.king;
       const start = playerCenter(sim);
@@ -1990,11 +2111,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'naruto' ? 'naruto_chakra'
-        : skinId === 'sasuke' ? 'sasuke_skill' : skinId === 'sukuna' ? 'sukuna_domain'
+        : skinId === 'sasuke' ? 'sasuke_skill' : skinId === 'gojo' ? 'gojo_skill' : skinId === 'sukuna' ? 'sukuna_domain'
         : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise'
           : skinId === 'goku' ? 'goku_instinct' : skinId === 'levi' ? 'levi_awaken'
             : skinId === 'steve-miner' ? 'steve_creative' : skinId === 'plumber-hero' ? 'mario_star' : 'invincible_start';
-    events.push({ type: formEvent, ...playerCenter(sim), detail: skinId === 'naruto' ? 'naruto-fox' : skinId === 'sasuke' ? 'armor' : undefined });
+    events.push({ type: formEvent, ...playerCenter(sim), detail: skinId === 'naruto' ? 'naruto-fox'
+      : skinId === 'sasuke' ? 'armor' : skinId === 'gojo' ? 'domain' : undefined });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
       !runtime.duckWasHeld && !runtime.cast && !runtime.movement) {
@@ -2003,15 +2125,6 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.movement!.zenitsu = 'dodge';
   }
   runtime.duckWasHeld = input.duckHeld;
-  if (skinId === 'gojo' && sim.invincibleTimer > 0) {
-    const center = playerCenter(sim);
-    for (const obstacle of sim.obstacles) {
-      const at = positionOf(obstacle, sim);
-      if (obstacle.destroyed || !['moving_platform', 'sawblade'].includes(obstacle.kind) ||
-          Math.hypot(center.x - at.x, center.y - at.y) > meters(10)) continue;
-      obstacle.motionLag = (obstacle.motionLag ?? 0) + dt * 0.75;
-    }
-  }
   if (runtime.cast) {
     runtime.cast.elapsed += dt;
     runtime.cast.phase = runtime.cast.elapsed < runtime.cast.chargeDuration ? 'charge' : 'beam';
@@ -2026,19 +2139,20 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
       if (skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && skinId !== 'luffy' &&
-          skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' &&
+          skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' && skinId !== 'gojo' &&
           (slot === 'Q' || (skinId !== 'zenitsu' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' &&
+  if (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' && skinId !== 'gojo' &&
       skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' &&
       skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'gojo') advanceGojo(sim, runtime, dt, events);
   if (skinId === 'sasuke' && sim.invincibleTimer > 0) {
     const center = playerCenter(sim);
     const armor = shape(center, point(center.x, center.y + SASUKE.armor.rise), SASUKE.armor.radius);
@@ -2102,6 +2216,7 @@ export function absorbSignatureHit(
       runtime.leviBlitzes?.some((blitz) => sim.time - blitz.at < LEVI.blitz.invulnerable))) return true;
   if (runtime.ignored.has(obstacle.id)) return true;
   if (runtime.steveMining?.includes(obstacle)) return true;
+  if (runtime.gojoDistortions?.some((entry) => entry.target === obstacle && entry.mode !== 'launch')) return true;
   if (sim.invincibleTimer <= 0) return false;
   if (runtime.skinId === 'steve-miner' && isDestructibleObstacle(obstacle, true)) {
     breakSteveBlock(sim, runtime, obstacle, events, 'touch');
@@ -2119,6 +2234,7 @@ export function absorbSignatureHit(
   if (runtime.skinId === 'tanjiro') return cutTanjiro(sim, runtime, obstacle, events, true, true);
   if (runtime.skinId === 'naruto') return narutoTailStrike(sim, runtime, obstacle, events);
   if (runtime.skinId === 'sasuke') return breakSasukeTrap(sim, obstacle, events, 'armor-hit');
+  if (runtime.skinId === 'gojo') return freezeGojoTrap(sim, runtime, obstacle);
   if (runtime.skinId === 'zenitsu' && runtime.zenitsuDodgeAt === sim.time &&
       (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
   if (!runtime.charges) return false;

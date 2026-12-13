@@ -448,7 +448,7 @@ export function drawPixelCharacter(
 
   const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku' &&
     skin.variant !== 'miner' && skin.variant !== 'luffy' && skin.variant !== 'tanjiro' &&
-    skin.variant !== 'naruto' && skin.variant !== 'sasuke';
+    skin.variant !== 'naruto' && skin.variant !== 'sasuke' && skin.variant !== 'gojo';
   const warningBlink = isWarning && Math.floor(time * 16) % 2 === 0;
   const isTransformed = invincible && !warningBlink;
   const wave = Math.round(Math.sin(time * (anim === 'run' ? 18 : 6.5)));
@@ -1595,6 +1595,9 @@ function drawHead(
       if (isTransformed) {
         px(x + 2, eyeY, '#bae6fd');
         px(x + 5, eyeY, '#bae6fd');
+      } else {
+        rect(x, eyeY - 1, 8, 2, '#13152a');
+        rect(x + 1, eyeY - 1, 6, 1, '#272a43');
       }
     } else if (variant === 'tanjiro') {
       // Iconic forehead Demon Slayer scar + Hanafuda earring pixel!

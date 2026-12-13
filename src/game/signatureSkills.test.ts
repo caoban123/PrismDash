@@ -16,6 +16,8 @@ import { TANJIRO } from './tanjiro';
 import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight, drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
 import { NARUTO } from './naruto';
 import { SASUKE } from './sasuke';
+import { GOJO } from './gojo';
+import { drawGojoDomain, drawGojoInfinity, drawGojoIntro, drawGojoSkill, gojoDistortionPose } from './gojoVfx';
 import { drawSasukeArmor, drawSasukeSkill, drawSasukeSky } from './sasukeVfx';
 import { drawNarutoCloak, drawNarutoSkill, drawNarutoSky, drawNarutoTailStrikes } from './narutoVfx';
 import { ZORO } from './zoro';
@@ -358,25 +360,55 @@ test('Levi spin, traces and Awakening draw finite, balanced Canvas geometry', ()
   assert.deepEqual([...materials].sort(), ['levi-crescent', 'levi-spin']);
 });
 
-test('Gojo pushes hazards, slows moving objects, and creates ground only in the advancing sphere', () => {
-  const pushed = target('push', 110);
-  const gojo = fixture('gojo', pushed);
+test('Blue pulls nearby hazards toward the travelling orb before erasing them', () => {
+  const pulled = target('pull', 151);
+  const saw = target('saw', 285, 71, 'sawblade');
+  const far = target('outside', 44 + GOJO.blue.reach * 24 + 20);
+  const gojo = fixture('gojo', pulled, saw, far);
   advance(gojo, 0, fire);
-  assert.equal(pushed.x, 182);
-  assert.ok(!pushed.destroyed);
-  const saw = { ...target('saw', 130, 65, 'sawblade'), moveAmpY: 20, moveSpeed: 2 };
+  const sphere = gojo.signature?.effects.find((effect) => effect.material === 'gojo-blue');
+  assert.ok(sphere);
+  assert.equal(sphere.duration, GOJO.blue.travel);
+  assert.equal((sphere.track(1, gojo)?.to.x ?? 0) + sphere.shape.radius, 44 + GOJO.blue.reach * 24);
+  advance(gojo, 0.09);
+  const pull = gojo.signature?.gojoDistortions?.find((entry) => entry.target === pulled);
+  assert.ok(pull && !pulled.destroyed);
+  assert.ok(gojoDistortionPose(pull, gojo).scale < 0.9);
+  advance(gojo, 0.31);
+  assert.ok(pulled.destroyed && saw.destroyed && !far.destroyed);
+});
+
+test('Infinity suspends nearby traps for 100ms without permitting contact', () => {
+  const saw = { ...target('saw', 81, 43, 'sawblade'), moveAmpY: 16, moveSpeed: 2 };
+  const block = target('touching', 30, 0, 'block');
   const distant = { ...saw, id: 'distant', x: 850 };
-  const domain = fixture('gojo', saw, distant);
-  advance(domain, 0.2, form);
-  assert.ok((saw.motionLag ?? 0) > 0.14);
+  const domain = fixture('gojo', saw, block, distant);
+  advance(domain, 0, form);
+  assert.equal(domain.invincibleTimer, GOJO.domain.duration);
+  advance(domain, 0.04);
+  assert.ok(domain.signature?.gojoDistortions?.some((entry) => entry.target === saw && entry.mode === 'freeze'));
+  assert.ok((saw.motionLag ?? 0) > 0.02);
+  assert.ok(!saw.destroyed && !block.destroyed && domain.status === 'running');
   assert.equal(distant.motionLag, undefined);
-  const pit = { ...target('pit', 120, -200, 'pit'), w: 2000 };
-  const purple = fixture('gojo', pit);
-  advance(purple, 0.25, ultimate);
-  assert.equal(purple.obstacles.length, 1);
-  advance(purple, 0.6);
-  assert.ok(purple.obstacles.some((obstacle) => obstacle.bridged));
-  assert.ok(purple.obstacles.some((obstacle) => !obstacle.bridged && obstacle.x + obstacle.w === 2120));
+  advance(domain, 0.08);
+  assert.ok(saw.destroyed && block.destroyed && !distant.destroyed);
+  advance(domain, 10);
+  assert.equal(domain.invincibleTimer, 0);
+});
+
+test('Red propels hazards across the 45m lane and leaves flying silhouettes', () => {
+  const beam = target('raised beam', 430, 181, 'overhead_beam');
+  const low = target('low', 44 + GOJO.red.reach * 24 - 15);
+  const outside = target('outside', low.x + 22);
+  const gojo = fixture('gojo', beam, low, outside);
+  advance(gojo, 0, form);
+  advance(gojo, 0.09, fire);
+  assert.ok(!beam.destroyed && !low.destroyed);
+  assert.ok(gojo.signature?.effects.some((effect) => effect.material === 'gojo-red'));
+  advance(gojo, 0.36);
+  assert.ok(beam.destroyed && low.destroyed && !outside.destroyed);
+  const launch = gojo.signature?.gojoDistortions?.find((entry) => entry.target === beam && entry.mode === 'launch');
+  assert.ok(launch && gojoDistortionPose(launch, gojo).x > beam.x + 80);
 });
 
 test('Goku F fans three Ki Blasts from the ground to the elevated lane', () => {
@@ -1518,21 +1550,82 @@ test('Mario effects render finite geometry and balance Canvas state', () => {
   assert.equal(depth, 0);
 });
 
-test('Gojo reaches 78m with the expanding sphere and preserves the untouched pit', () => {
+test('Hollow Purple merges for 150ms, erases an 80m path and preserves the untouched pit', () => {
   const range = ULTIMATE_SHOWCASE.gojo.reach * 24;
   const inside = { ...target('inside', 44 + range - 4, 43), w: 2 };
   const outside = { ...target('outside', 44 + range + 4, 43), w: 2 };
   const coin = target('coin', 1320, 48, 'coin');
+  const beam = target('overhead', 750, 172, 'overhead_beam');
   const pit = { ...target('pit', 120, -200, 'pit'), w: 2250 };
-  const gojo = fixture('gojo', inside, outside, pit, coin);
-  advance(gojo, 0.27, ultimate);
-  assert.ok(!pit.bridged);
-  advance(gojo, 1.42);
+  const gojo = fixture('gojo', inside, outside, pit, coin, beam);
+  advance(gojo, 0.1, ultimate);
+  const orb = gojo.signature?.effects.find((effect) => effect.material === 'gojo-purple');
+  assert.ok(orb && orb.stage === 'warning');
+  assert.equal(orb.delay, GOJO.purple.charge);
+  assert.ok(!gojo.obstacles.some((obstacle) => obstacle.bridged));
+  const events = [];
+  for (let i = 0; i < 105; i++) events.push(...stepSimulation(gojo, 1 / 120, idle));
   assert.equal(inside.destroyed, true);
-  assert.ok(!outside.destroyed && !coin.destroyed);
+  assert.ok(beam.destroyed && !outside.destroyed && !coin.destroyed);
+  assert.equal(events.filter((event) => event.type === 'gojo_skill' && event.detail === 'purple-dust').length, 2);
+  assert.ok(!events.some((event) => event.type === 'obstacle_destroy'));
   const lastBridgeEdge = Math.max(...gojo.obstacles.filter((o) => o.kind === 'pit' && o.bridged).map((o) => o.x + o.w));
   assert.ok(lastBridgeEdge > 44 + 60 * 24 && lastBridgeEdge <= 44 + range);
   assert.ok(gojo.obstacles.some((o) => o.kind === 'pit' && !o.bridged && o.x + o.w === 2370));
+});
+
+test('Hollow Purple 200% skips fusion and sweeps ground and sky in Domain', () => {
+  const gojo = fixture('gojo');
+  gojo.viewport = { width: 2900, height: 400 };
+  const frame = getPlayfieldFrame(2900, 400, gojo.player.x);
+  const edge = frame.cameraX + 2900 / frame.scale;
+  const ground = target('ground', 650);
+  const high = target('sky', edge - 18, frame.groundScreenY / frame.scale - 20, 'sawblade');
+  const above = target('above', 590, frame.groundScreenY / frame.scale + 20, 'sawblade');
+  const beyond = target('outside', edge + 16);
+  gojo.obstacles = [ground, high, above, beyond];
+  advance(gojo, 0, form);
+  advance(gojo, 0, ultimate);
+  const orb = gojo.signature?.effects.find((effect) => effect.material === 'gojo-purple-max');
+  assert.ok(orb && orb.stage === 'active');
+  assert.equal(orb.delay, 0);
+  assert.equal(orb.shape.radius, 2 * GOJO.purple.radius);
+  advance(gojo, 0.6);
+  assert.ok(ground.destroyed && high.destroyed && !above.destroyed && !beyond.destroyed);
+});
+
+test('Gojo draws all five materials and the Domain with balanced Canvas state', () => {
+  const seen = new Set<string>();
+  let saves = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') saves++;
+        if (name === 'restore') saves--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  const gojo = fixture('gojo', target('spike', 199));
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    gojo.ammo = 15;
+    advance(gojo, 0, command);
+    for (let i = 0; i < 114; i++) {
+      for (const effect of gojo.signature?.effects ?? []) {
+        assert.ok(drawGojoSkill(ctx, gojo, effect, 15));
+        if (effect.material) seen.add(effect.material);
+      }
+      if (gojo.invincibleTimer > 0) {
+        drawGojoDomain(ctx, gojo, 680, 400);
+        drawGojoInfinity(ctx, gojo, 15);
+        drawGojoIntro(ctx, gojo, 680, 400);
+      }
+      assert.equal(saves, 0);
+      advance(gojo, 0);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['gojo-blue', 'gojo-purple', 'gojo-purple-max', 'gojo-red', 'gojo-reversal']);
 });
 
 test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => {
@@ -1559,7 +1652,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'tanjiro', 'eren', 'armin', 'naruto', 'sasuke', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'tanjiro', 'eren', 'armin', 'naruto', 'sasuke', 'gojo', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -1586,7 +1679,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['flash', 'gold', 'ink', 'ion',
-    'prism', 'steel', 'void']);
+    'prism', 'steel']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;

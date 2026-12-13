@@ -926,8 +926,8 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 25
   }
   const gojoSkin = CUBE_SKINS.find((s) => s.id === 'gojo');
   assert.equal(gojoSkin?.skills?.showGojoCutIn, true);
-  assert.equal(gojoSkin?.skills?.beamName, 'Thuật Thức: Hách');
-  assert.equal(gojoSkin?.skills?.beamColor, '#ff2e63');
+  assert.equal(gojoSkin?.skills?.beamName, 'Thuật Thức Thuận Chuyển · Thương');
+  assert.equal(gojoSkin?.skills?.beamColor, '#38bdf8');
 
   for (const lvl of LEVELS) {
     if (lvl.isEndless) {

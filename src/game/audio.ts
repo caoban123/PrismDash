@@ -385,6 +385,26 @@ export class GameAudioEngine {
         if (king || detail === 'zoro-haki') this.playTone(106, 'sine', now, king ? 0.38 : 0.17, 0.12, 45);
         break;
       }
+      case 'gojo_skill':
+        if (detail === 'merge') {
+          this.playTone(420, 'sine', now, 0.15, 0.061, 820);
+          this.playTone(260, 'triangle', now + 0.032, 0.14, 0.053, 575);
+        } else if (detail === 'purple' || detail === 'purple-max') {
+          this.playTone(detail === 'purple-max' ? 102 : 157, 'sine', now, 0.33, 0.17, 34);
+          this.playNoiseBurst(now, 0.31, 0.14, 2940, 450);
+        } else if (detail === 'domain') {
+          this.playTone(92, 'sine', now, 0.43, 0.18, 38);
+          this.playTone(618, 'triangle', now + 0.12, 0.33, 0.064, 887);
+        } else if (detail === 'red-burst') {
+          this.playTone(125, 'sine', now, 0.26, 0.15, 45);
+          this.playNoiseBurst(now, 0.23, 0.12, 1450, 280);
+        } else if (detail === 'blue' || detail === 'red') {
+          this.playTone(detail === 'blue' ? 910 : 375, 'triangle', now, 0.18, 0.078, 167);
+          this.playNoiseBurst(now, 0.12, 0.053, 580, 1740);
+        } else if (detail === 'blue-dust') {
+          this.playTone(1050 * jitter, 'sine', now, 0.11, 0.019, 360);
+        }
+        break;
       case 'sasuke_skill':
         if (detail === 'chidori') {
           this.playNoiseBurst(now, 0.16, 0.11, 4450, 1020, 1.17);
