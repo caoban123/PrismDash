@@ -13,6 +13,7 @@ import { drawSukunaCuts, drawSukunaSkill } from './sukunaVfx';
 import { drawArminGrapple, drawArminSkill } from './arminVfx';
 import { drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
 import { drawGokuSkill } from './gokuVfx';
+import { drawLeviBlitz, drawLeviSkill } from './leviVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -108,6 +109,7 @@ export function drawSignatureSkills(
     if (drawArminSkill(ctx, effect, cameraX)) continue;
     if (drawJinwooSkill(ctx, sim, skin, effect, cameraX)) continue;
     if (drawGokuSkill(ctx, effect, cameraX)) continue;
+    if (drawLeviSkill(ctx, effect, cameraX)) continue;
     if (drawShowcaseEffect(ctx, effect, cameraX)) continue;
     drawEffect(ctx, effect, cameraX, accent, core);
     if (ultimate && effect.style !== 'bolt') drawUltimateWorldAccent(ctx, skin, ultimate, effect.shape, cameraX);
@@ -115,6 +117,7 @@ export function drawSignatureSkills(
   if (runtime.skinId === 'sukuna') drawSukunaCuts(ctx, sim, cameraX);
   if (runtime.skinId === 'armin') drawArminGrapple(ctx, sim, cameraX);
   if (runtime.skinId === 'jinwoo') drawJinwooShadows(ctx, sim, cameraX);
+  if (runtime.skinId === 'levi') drawLeviBlitz(ctx, sim, skin, cameraX);
   if (runtime.skinId === 'zenitsu') {
     drawZenitsuSkills(ctx, sim, cameraX);
     return;
@@ -123,29 +126,15 @@ export function drawSignatureSkills(
     const target = runtime.movement.points[runtime.movement.leg];
     const origin = { x: p.x + p.size * 0.5, y: p.y + p.height * 0.5 };
     const charging = ultimate.phase === 'charge';
-    const trail = { x: Math.max(runtime.movement.from.x, origin.x - 112), y: origin.y - (runtime.movement.style === 'rope' ? 14 : 0) };
-    drawShowcaseRegion(ctx, skin.id === 'levi' ? 'cables' : skin.id === 'zenitsu' ? 'thunder' : 'heat', {
-      from: charging ? origin : trail, to: charging || skin.id === 'levi' ? target : origin,
+    const trail = { x: Math.max(runtime.movement.from.x, origin.x - 112), y: origin.y };
+    drawShowcaseRegion(ctx, 'heat', {
+      from: charging ? origin : trail, to: charging ? target : origin,
       radius: runtime.movement.strikeRadius ?? 16,
     }, cameraX, ultimate.elapsed, charging);
   }
 
   ctx.save();
-  if (runtime.movement?.style === 'rope') {
-    const target = runtime.movement.points[runtime.movement.leg];
-    ctx.strokeStyle = core;
-    ctx.lineWidth = 2;
-    if (runtime.movement.elapsed < 0) ctx.setLineDash([5, 5]);
-    ctx.beginPath();
-    ctx.moveTo(centerX, centerY);
-    ctx.lineTo(target.x - cameraX, -target.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(target.x - cameraX, -target.y, 8, 0, 2 * Math.PI);
-    ctx.stroke();
-  }
-  if (runtime.movement?.style === 'arc') {
+  if (runtime.movement) {
     const move = runtime.movement;
     const target = move.points[move.leg];
     ctx.strokeStyle = accent;

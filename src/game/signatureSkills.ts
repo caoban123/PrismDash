@@ -12,12 +12,13 @@ import { ARMIN } from './armin';
 import { getPlayfieldFrame } from './playfield';
 import { JINWOO, type ShadowMinion, type ShadowSample } from './jinwoo';
 import { GOKU, type GokuAfterimage } from './goku';
+import { LEVI, type LeviBlitz } from './levi';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
   'steve-miner': { fire: '12m · quay về', ultimate: `${ULTIMATE_SHOWCASE['steve-miner'].reach}m · điểm rơi`, form: 8 },
   'plumber-hero': { fire: '16m · nảy sàn', ultimate: `${ULTIMATE_SHOWCASE['plumber-hero'].reach}m · vùng lửa`, form: 6 },
-  levi: { fire: '12m · cần điểm móc', ultimate: `${ULTIMATE_SHOWCASE.levi.reach}m · tối đa 3 móc`, form: 7 },
+  levi: { fire: `${LEVI.spin.reach}m · giữ độ cao`, ultimate: `${LEVI.blitz.reach}m · tối đa ${LEVI.blitz.maxTargets} mục tiêu`, form: LEVI.awakening.duration },
   gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
   goku: { fire: `${GOKU.ki.reach}m · ba quả Ki`, ultimate: `${GOKU.beam.reach}m · tia bám độ cao`, form: GOKU.instinct.duration },
   vegeta: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.vegeta.reach}m · tia xuyên`, form: 10 },
@@ -83,12 +84,10 @@ export interface SkillEffect {
 
 interface Movement {
   points: Point[];
-  targets: (Obstacle | undefined)[];
   leg: number;
   elapsed: number;
   duration: number;
   height: number;
-  style: 'rope' | 'arc';
   started: boolean;
   from: Point;
   strikeRadius?: number;
@@ -132,6 +131,10 @@ export interface SignatureRuntime {
   shadowAriseAt?: number;
   gokuAwaken?: Point & { at: number };
   gokuImages?: GokuAfterimage[];
+  leviHang?: { y: number; vy: number; remaining: number };
+  leviBlitzes?: LeviBlitz[];
+  leviAwakenAt?: number;
+  leviCounters?: Array<Point & { at: number }>;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -406,41 +409,12 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
   runtime.effects = runtime.effects.filter((effect) => effect.remaining > 0);
 }
 
-function chooseAnchors(sim: SimulationState, origin: Point, range: number, maximum: number): Obstacle[] {
-  return sim.obstacles.filter((obstacle) => {
-    if (obstacle.destroyed || !['block', 'moving_platform', 'sawblade'].includes(obstacle.kind)) return false;
-    const target = positionOf(obstacle, sim);
-    return target.x > origin.x + 12 && target.x - origin.x <= range && target.y > origin.y + 10;
-  }).sort((a, b) => a.x - b.x).slice(0, maximum);
-}
-
-function startRope(sim: SimulationState, runtime: SignatureRuntime, origin: Point, slot: SkillSlot): boolean {
-  const anchors = chooseAnchors(sim, origin, meters(slot === 'Q' ? ULTIMATE_SHOWCASE.levi.reach : 12), slot === 'Q' ? 3 : 1);
-  if (!anchors.length) return false;
-  const delay = slot === 'Q' ? 0.32 : 0;
-  const hero = sim.player;
-  const endpoints = anchors.map((obstacle) => {
-    const center = positionOf(obstacle, sim);
-    return point(center.x + hero.size / 2, center.y + obstacle.h / 2 + 8);
-  });
-  runtime.movement = {
-    points: endpoints, targets: anchors, leg: 0, elapsed: -delay, duration: 0.26,
-    height: 46, style: 'rope', started: false, from: point(hero.x, hero.y),
-  };
-  return true;
-}
-
 export function advanceSignatureMovement(
-  sim: SimulationState, runtime: SignatureRuntime, dt: number, input: InputCommand, events: GameEvent[],
+  sim: SimulationState, runtime: SignatureRuntime, dt: number, events: GameEvent[],
 ): boolean {
   const move = runtime.movement;
   if (!move || dt <= 0) return false;
   const p = sim.player;
-  if (move.started && input.jumpPressed && runtime.skinId === 'levi') {
-    runtime.movement = null;
-    p.vy = Math.max(p.vy, 260);
-    return false;
-  }
   move.elapsed += dt;
   if (move.elapsed < 0) return false;
   if (!move.started) {
@@ -450,7 +424,6 @@ export function advanceSignatureMovement(
       (runtime.zenitsuTraces ??= []).push({ mode: move.zenitsu, leg: move.leg, started: sim.time, updated: sim.time, points: [playerCenter(sim)] });
       events.push({ type: 'zenitsu_cut', ...playerCenter(sim), detail: move.zenitsu === 'dragon' ? String(move.leg + 1) : move.zenitsu });
     }
-    if (sim.invincibleTimer > 0 && runtime.skinId === 'levi') p.airJumpAvailable = true;
   }
   const oldCenter = playerCenter(sim);
   const oldY = p.y;
@@ -487,10 +460,6 @@ export function advanceSignatureMovement(
       }
     }
   }
-  const target = move.targets[move.leg];
-  if (target?.kind === 'sawblade' && p.x + p.size >= target.x && p.x <= target.x + target.w) {
-    breakObstacle(sim, target, events);
-  }
   if (t === 1) {
     if (move.armin) p.vy = Math.max(-100, Math.min(135, p.vy));
     move.leg += 1;
@@ -504,7 +473,6 @@ export function advanceSignatureMovement(
       move.elapsed = -ZENITSU.dragon.gap;
       move.started = false;
     }
-    else if (sim.invincibleTimer > 0 && runtime.skinId === 'levi') p.airJumpAvailable = true;
   }
   return true;
 }
@@ -513,7 +481,7 @@ function dash(sim: SimulationState, runtime: SignatureRuntime, offsets: Point[],
   const from = point(sim.player.x, sim.player.y);
   runtime.movement = {
     from, points: offsets.map((offset) => point(from.x + offset.x, Math.max(0, from.y + offset.y))),
-    targets: [], leg: 0, elapsed: -delay, duration: seconds, height, style: 'arc', started: false,
+    leg: 0, elapsed: -delay, duration: seconds, height, started: false,
     strikeRadius, shockOnLanding,
   };
 }
@@ -620,8 +588,8 @@ function castArmin(
     const airHang = p.grounded ? 0 : hang;
     const end = point(anchor.x - p.size * 0.68, Math.max(p.y * 0.66, anchor.y - 30, 9));
     runtime.movement = {
-      from, points: [end], targets: [], leg: 0, elapsed: 0, duration: travel + airHang,
-      height: p.grounded ? 33 : 22, style: 'arc', started: false, strikeRadius: radius, armin: { anchor, hang: airHang },
+      from, points: [end], leg: 0, elapsed: 0, duration: travel + airHang,
+      height: p.grounded ? 33 : 22, started: false, strikeRadius: radius, armin: { anchor, hang: airHang },
     };
     events.push({ type: 'armin_grapple', ...origin });
     return travel + airHang;
@@ -841,6 +809,102 @@ function awakenGoku(sim: SimulationState, runtime: SignatureRuntime, events: Gam
     }
   }
   sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.45);
+}
+
+function cutLeviObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], detail: string): void {
+  markDestroyed(sim, obstacle, events, false);
+  const impact = positionOf(obstacle, sim);
+  if (detail === 'counter' && sim.signature) (sim.signature.leviCounters ??= []).push({ ...impact, at: sim.time });
+  events.push({ type: 'levi_cut', ...impact, w: obstacle.w, h: obstacle.h, detail });
+}
+
+function isLeviMarked(runtime: SignatureRuntime, obstacle: Obstacle): boolean {
+  return runtime.leviBlitzes?.some((cast) => !cast.shattered && cast.targets.includes(obstacle)) ?? false;
+}
+
+function castLevi(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, events: GameEvent[]): number {
+  const powered = sim.invincibleTimer > 0;
+  if (slot === 'F') {
+    const { reach, duration } = LEVI.spin;
+    const radius = LEVI.spin.radius * (powered ? 2 : 1);
+    const player = sim.player;
+    if (!player.grounded) runtime.leviHang = { y: player.y, vy: player.vy, remaining: duration };
+    const track = (t: number, state: SimulationState) => {
+      const center = playerCenter(state);
+      const front = point(center.x + (meters(reach) + state.player.size * 0.5 - radius) * Math.min(1, 0.26 + t * 2.2), center.y);
+      return shape(center, front, radius);
+    };
+    addEffect(runtime, 'slash', track(0, sim), 0, duration, track, {
+      material: 'levi-spin',
+      targetable: (target) => !isLeviMarked(runtime, target) && (target.kind === 'sawblade' || target.kind.endsWith('spike')),
+      onHit: (target, state, _at, impacts) => cutLeviObstacle(state, target, impacts, 'spin'),
+    });
+    if (powered) {
+      const { reach, radius, duration } = LEVI.crescent;
+      const end = point(origin.x + meters(reach) - radius, origin.y);
+      shot(runtime, 'slash', origin, end, radius, 0, duration, {
+        material: 'levi-crescent', pierces: true,
+        targetable: (target) => !isLeviMarked(runtime, target),
+        onHit: (target, state, _at, impacts) => cutLeviObstacle(state, target, impacts, 'crescent'),
+      });
+    }
+    events.push({ type: 'levi_spin', ...origin, detail: powered ? 'powered' : undefined });
+    return duration;
+  }
+
+  const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+  const { cameraX, scale, groundScreenY } = getPlayfieldFrame(width, height, sim.player.x);
+  const left = powered ? cameraX : origin.x;
+  const right = powered ? cameraX + width / scale : origin.x + meters(LEVI.blitz.reach);
+  const targets = sim.obstacles.filter((target) => {
+    if (target.destroyed || !isDestructibleObstacle(target, powered) || isLeviMarked(runtime, target) ||
+        target.x >= right || target.x + target.w <= left) return false;
+    if (!powered) return safeTarget(sim, target);
+    const y = getObstacleDynamicY(target, sim.time);
+    return y < groundScreenY / scale && y + target.h > (groundScreenY - height) / scale;
+  }).sort((a, b) => a.x - b.x);
+  if (!powered) targets.length = Math.min(targets.length, LEVI.blitz.maxTargets);
+  const route = [playerCenter(sim)];
+  targets.forEach((obstacle, i) => {
+    const from = route[route.length - 1];
+    const to = positionOf(obstacle, sim);
+    const distance = Math.hypot(to.x - from.x, to.y - from.y);
+    if (distance > 18) {
+      const bend = Math.min(57, 14 + distance * 0.11) * (i % 2 ? -1 : 1);
+      route.push(point((from.x + to.x) * 0.5, Math.max(6, (from.y + to.y) * 0.5 + bend)));
+    }
+    route.push(to);
+  });
+  if (!targets.length) route.push(point(origin.x + meters(5), origin.y + 54), point(origin.x + meters(14), origin.y + 4));
+  (runtime.leviBlitzes ??= []).push({ at: sim.time, powered, targets, route, shattered: false });
+  events.push({ type: 'levi_blitz', ...origin });
+  return LEVI.blitz.breakAt;
+}
+
+function advanceLevi(sim: SimulationState, runtime: SignatureRuntime, events: GameEvent[]): void {
+  if (runtime.leviCounters?.length) runtime.leviCounters = runtime.leviCounters.filter((cut) => sim.time - cut.at < 0.18);
+  if (runtime.leviBlitzes?.length) {
+    for (const blitz of runtime.leviBlitzes) {
+      if (blitz.shattered || sim.time - blitz.at + 1e-8 < LEVI.blitz.breakAt) continue;
+      blitz.shattered = true;
+      for (const target of blitz.targets) {
+        if (!target.destroyed && isDestructibleObstacle(target, blitz.powered)) cutLeviObstacle(sim, target, events, 'blitz');
+      }
+      const last = blitz.route[blitz.route.length - 1];
+      events.push({ type: 'levi_break', ...last, detail: blitz.powered ? 'powered' : undefined });
+      sim.shakeTrauma = Math.max(sim.shakeTrauma, blitz.powered ? 0.46 : 0.28);
+    }
+    runtime.leviBlitzes = runtime.leviBlitzes.filter((blitz) => sim.time - blitz.at < LEVI.blitz.travel + LEVI.blitz.fade);
+  }
+  if (sim.invincibleTimer <= 0) return;
+  const p = sim.player;
+  const from = point(p.x + p.size * 0.62, p.y + p.height * 0.45);
+  const area = shape(from, point(from.x + meters(LEVI.awakening.counterReach), from.y), LEVI.awakening.counterHeight);
+  for (const obstacle of sim.obstacles) {
+    if (safeTarget(sim, obstacle) && !isLeviMarked(runtime, obstacle) && touchesBeam(area, obstacle, sim)) {
+      cutLeviObstacle(sim, obstacle, events, 'counter');
+    }
+  }
 }
 
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
@@ -1095,8 +1159,7 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   } else if (skinId === 'goku') {
     duration = castGoku(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'levi') {
-    if (!startRope(sim, runtime, origin, slot)) return false;
-    duration = 0.26 * (runtime.movement?.points.length ?? 1);
+    duration = castLevi(sim, runtime, slot, origin, events);
   } else if (skinId === 'steve-miner' && slot === 'F') {
     duration = 0.7;
     addEffect(runtime, 'arc', circle(origin, 19), 0, duration, (t, state) => {
@@ -1215,6 +1278,16 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     if (skinId === 'sukuna') runtime.sukunaDomainX = sim.player.x;
     if (skinId === 'armin') startArminColossal(sim, runtime, events);
     if (skinId === 'goku') awakenGoku(sim, runtime, events);
+    if (skinId === 'levi') {
+      runtime.leviAwakenAt = sim.time;
+      const pulse = circle(playerCenter(sim), LEVI.awakening.burst);
+      for (const obstacle of sim.obstacles) {
+        if (safeTarget(sim, obstacle) && !isLeviMarked(runtime, obstacle) &&
+            Number.isFinite(contactAt(pulse, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h))) {
+          cutLeviObstacle(sim, obstacle, events, 'awaken');
+        }
+      }
+    }
     if (skinId === 'jinwoo') {
       runtime.shadowAriseAt = sim.time;
       runtime.shadowMinions = [
@@ -1266,7 +1339,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain'
         : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise'
-          : skinId === 'goku' ? 'goku_instinct' : 'invincible_start';
+          : skinId === 'goku' ? 'goku_instinct' : skinId === 'levi' ? 'levi_awaken' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -1298,12 +1371,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku')) {
+      if (skinId !== 'levi' && (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && skinId !== 'levi' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -1312,6 +1385,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'levi') advanceLevi(sim, runtime, events);
   if (runtime.gokuImages?.length) runtime.gokuImages = runtime.gokuImages.filter((image) => sim.time - image.at < GOKU.instinct.afterimage);
   if (skinId === 'jinwoo') updateShadowLegion(sim, runtime, events);
   if (sim.isColossal && runtime.arminStepAt !== undefined && sim.time >= runtime.arminStepAt && sim.player.grounded) {
@@ -1338,6 +1412,8 @@ export function absorbSignatureHit(
 ): boolean {
   const runtime = sim.signature;
   if (!runtime) return false;
+  if (runtime.skinId === 'levi' && (isLeviMarked(runtime, obstacle) ||
+      runtime.leviBlitzes?.some((blitz) => sim.time - blitz.at < LEVI.blitz.invulnerable))) return true;
   if (runtime.ignored.has(obstacle.id)) return true;
   if (sim.invincibleTimer <= 0) return false;
   if (runtime.skinId === 'goku') {

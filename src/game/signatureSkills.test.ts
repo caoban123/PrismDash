@@ -29,6 +29,8 @@ import { drawColossalTitanForm } from './erenVfx';
 import { JINWOO } from './jinwoo';
 import { GOKU } from './goku';
 import { drawGokuAura, drawGokuAwaken, drawGokuSkill, drawGokuSky } from './gokuVfx';
+import { LEVI } from './levi';
+import { drawLeviBlitz, drawLeviScreen, drawLeviSkill, drawLeviWind } from './leviVfx';
 import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight, drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
 
 const idle: InputCommand = {
@@ -172,21 +174,129 @@ test('Plumber bouncing fire is blocked by a pit and the star burst persists at i
   assert.equal(defense.status, 'crashed');
 });
 
-test('Levi requires an anchor and follows a safe rope path with an air jump refund', () => {
-  const empty = fixture('levi');
-  advance(empty, 0, fire);
-  assert.equal(empty.ammo, 15);
-  advance(empty, 0, ultimate);
-  assert.equal(empty.ammo, 15);
-  const anchor = target('anchor', 220, 105, 'moving_platform');
-  const levi = fixture('levi', anchor);
-  levi.player.airJumpAvailable = false;
-  advance(levi, 0, form);
-  levi.player.airJumpAvailable = false;
-  advance(levi, 0.13, fire);
-  assert.ok(levi.player.y > 50);
-  assert.equal(levi.player.airJumpAvailable, true);
-  assert.ok(!anchor.destroyed);
+test('Levi F spins without an anchor and holds only his altitude for a quarter second', () => {
+  const pit = { ...target('pit', 38, -150, 'pit'), w: 320 };
+  const saw = target('saw', 380, 122, 'sawblade');
+  const state = fixture('levi', pit, saw);
+  state.speed = state.baseSpeed = 240;
+  state.player.y = 108;
+  state.player.vy = -320;
+  state.player.grounded = false;
+  advance(state, LEVI.spin.duration, fire);
+  assert.equal(state.player.y, 108);
+  assert.ok(Math.abs(state.player.x - 240 * LEVI.spin.duration) < 1e-8);
+  assert.equal(state.ammo, 12);
+  assert.ok(saw.destroyed);
+  advance(state, 0.06);
+  assert.ok(state.player.y < 108);
+  assert.ok(!pit.bridged);
+  const far = target('at-24m', 44 + LEVI.spin.reach * 24 - 5, 25, 'sawblade');
+  const outside = target('beyond-24m', 44 + LEVI.spin.reach * 24 + 4, 25, 'sawblade');
+  advance(fixture('levi', far, outside), 0.26, fire);
+  assert.ok(far.destroyed && !outside.destroyed);
+});
+
+test('Levi Q traces six targets without moving his hitbox and shatters them together after the blitz', () => {
+  const obstacles = Array.from({ length: 8 }, (_, i) =>
+    target(`mark-${i}`, 380 + i * 112, i % 2 ? 102 : 0, i === 3 ? 'overhead_beam' : 'sawblade'));
+  const state = fixture('levi', ...obstacles);
+  const baseline = fixture('levi');
+  state.speed = state.baseSpeed = baseline.speed = baseline.baseSpeed = 270;
+  const jump = { ...idle, jumpPressed: true };
+  advance(state, 0.27, { ...ultimate, jumpPressed: true });
+  advance(baseline, 0.27, jump);
+  assert.equal(state.player.x, baseline.player.x);
+  assert.equal(state.player.y, baseline.player.y);
+  assert.ok(obstacles.every((o) => !o.destroyed));
+  const blitz = state.signature!.leviBlitzes![0];
+  assert.equal(blitz.targets.length, 6);
+  assert.ok(blitz.route.length > blitz.targets.length + 1);
+  const cuts = [];
+  for (let i = 0; i < 6; i++) {
+    const frame = stepSimulation(state, 1 / 120, idle);
+    const n = frame.filter((event) => event.type === 'levi_cut').length;
+    if (n) cuts.push(n);
+  }
+  assert.deepEqual(cuts, [6]);
+  assert.ok(obstacles.slice(0, 6).every((o) => o.destroyed));
+  assert.ok(obstacles.slice(6).every((o) => !o.destroyed));
+});
+
+test('Levi Q grants 0.25s of hazard immunity and never teleports the hitbox', () => {
+  const state = fixture('levi');
+  advance(state, 0.07, ultimate);
+  const unmarked = target('overlap', 17, 6, 'sawblade');
+  state.obstacles = [unmarked];
+  advance(state, 0.125);
+  assert.equal(state.status, 'running');
+  assert.equal(state.player.x, 0);
+  assert.ok(!unmarked.destroyed);
+  advance(state, 0.09);
+  assert.equal(state.status, 'crashed');
+});
+
+test('Ackerman sweeps nearby hazards, doubles the spin and marks every visible target', () => {
+  const behind = target('initial-gas', -23);
+  const state = fixture('levi', behind);
+  advance(state, 0, strongest);
+  assert.equal(state.invincibleTimer, LEVI.awakening.duration);
+  assert.ok(behind.destroyed);
+  const counter = target('close', 112, 24, 'sawblade');
+  const far = target('crescent', 44 + LEVI.crescent.reach * 24 - 5, 24, 'sawblade');
+  state.obstacles = [counter, far];
+  const frame = stepSimulation(state, 1 / 120, idle);
+  assert.ok(frame.some((event) => event.type === 'levi_cut' && event.detail === 'counter'));
+  advance(state, 0, fire);
+  assert.equal(state.signature?.effects.find((effect) => effect.material === 'levi-spin')?.shape.radius, LEVI.spin.radius * 2);
+  advance(state, 0.39);
+  assert.ok(far.destroyed);
+
+  state.viewport = { width: 560, height: 400 };
+  const view = getPlayfieldFrame(state.viewport.width, state.viewport.height, state.player.x);
+  const edge = view.cameraX + state.viewport.width / view.scale;
+  const marked = Array.from({ length: 9 }, (_, i) => target(`visible-${i}`, -70 + i * 48, 84 + i * 5,
+    i === 2 ? 'moving_platform' : i % 2 ? 'sawblade' : 'overhead_beam'));
+  const outside = target('offscreen', edge + 6, 20, 'sawblade');
+  const high = target('above-screen', 220, view.groundScreenY / view.scale + 5, 'sawblade');
+  state.obstacles = [...marked, outside, high];
+  advance(state, 0.27, ultimate);
+  assert.equal(state.signature?.leviBlitzes?.[0].targets.length, marked.length);
+  assert.ok(marked.every((o) => !o.destroyed));
+  advance(state, 0.055);
+  assert.ok(marked.every((o) => o.destroyed) && !outside.destroyed && !high.destroyed);
+});
+
+test('Levi spin, traces and Awakening draw finite, balanced Canvas geometry', () => {
+  const state = fixture('levi', target('trace', 215, 86, 'overhead_beam'));
+  const skin = CUBE_SKINS.find(({ id }) => id === 'levi')!;
+  const materials = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    state.ammo = 15;
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 90; i++) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawLeviSkill(ctx, effect, 25), true);
+        if (effect.material) materials.add(effect.material);
+      }
+      drawLeviBlitz(ctx, state, skin, 25);
+      drawLeviScreen(ctx, state, 960, 540);
+      if (state.invincibleTimer) drawLeviWind(ctx, state, 960, 540);
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['levi-crescent', 'levi-spin']);
 });
 
 test('Gojo pushes hazards, slows moving objects, and creates ground only in the advancing sphere', () => {

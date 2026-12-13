@@ -216,6 +216,24 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'levi_spin':
+        this.playNoiseBurst(now, 0.24, 0.10, 3130, 870);
+        this.playTone(780, 'triangle', now, 0.19, 0.059, 440);
+        break;
+      case 'levi_cut':
+        if (detail !== 'blitz') this.playNoiseBurst(now, 0.085, 0.067, 4300, 810);
+        break;
+      case 'levi_blitz':
+        for (let i = 0; i < 4; i++) this.playNoiseBurst(now + i * 0.040, 0.051, 0.070, 3100 + i * 320, 820);
+        break;
+      case 'levi_break':
+        this.playNoiseBurst(now, 0.24, 0.12, 2700, 513);
+        this.playTone(120, 'sine', now, 0.15, 0.087, 58);
+        break;
+      case 'levi_awaken':
+        this.playTone(271, 'triangle', now, 0.28, 0.094, 1060);
+        this.playNoiseBurst(now + 0.04, 0.24, 0.10, 1280, 730);
+        break;
       case 'goku_ki':
         for (let i = 0; i < 3; i++) {
           this.playTone(920 - i * 120, 'triangle', now + 0.055 * i, 0.095, 0.09, 255);

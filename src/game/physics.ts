@@ -765,6 +765,10 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   }
 
   if (signature) stepSignatureSkills(state, input, dt, events);
+  const leviHang = signature?.leviHang;
+  if (leviHang) {
+    input = { ...input, jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, doubleJumpHeld: false, duckHeld: false };
+  }
 
   const isErenAttackTitan = Boolean(state.isErenSkin && (state.titanFormTimer ?? 0) > 0);
   const isErenFoundingTitan = Boolean(state.isErenSkin && state.invincibleTimer > 0);
@@ -933,10 +937,21 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const prevY = p.y;
   const wasGrounded = p.grounded;
 
-  if (!signature || !advanceSignatureMovement(state, signature, dt, input, events)) {
+  if (!signature || !advanceSignatureMovement(state, signature, dt, events)) {
     p.x += state.speed * dt;
-    p.vy = Math.max(MAX_FALL_SPEED, p.vy + GRAVITY * dt);
-    p.y += p.vy * dt;
+    let fallTime = dt;
+    if (leviHang) {
+      p.y = leviHang.y;
+      p.vy = 0;
+      fallTime = Math.max(0, dt - leviHang.remaining);
+      leviHang.remaining -= dt;
+      if (leviHang.remaining <= 1e-8) {
+        p.vy = leviHang.vy;
+        if (signature) signature.leviHang = undefined;
+      }
+    }
+    p.vy = Math.max(MAX_FALL_SPEED, p.vy + GRAVITY * fallTime);
+    p.y += p.vy * fallTime;
   }
 
   // Recover squash & stretch smoothly (or hold crisp squished silhouette while ducking)

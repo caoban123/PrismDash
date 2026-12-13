@@ -30,6 +30,8 @@ import { ARMIN } from './armin';
 import { JINWOO } from './jinwoo';
 import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight } from './jinwooVfx';
 import { drawGokuAura, drawGokuAwaken, drawGokuSky } from './gokuVfx';
+import { LEVI } from './levi';
+import { drawLeviScreen, drawLeviWind } from './leviVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -590,6 +592,24 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'levi_cut': {
+          const blitz = ev.detail === 'blitz';
+          for (let i = 0; i < (blitz ? 7 : 11); i++) {
+            this.spawnParticle(ev.x + (Math.random() - 0.5) * (ev.w ?? 24) * 0.66, ev.y,
+              -105 - Math.random() * 280, -53 + Math.random() * 240,
+              2 + Math.random() * 4, 0.19 + Math.random() * 0.29,
+              i % 3 ? '#f97316' : '#fef08a', 'shard');
+          }
+          break;
+        }
+        case 'levi_awaken':
+          this.spawnShockwave(ev.x, ev.y, 118, '#c9f8da', 0.36);
+          for (let i = 0; i < 9; i++) {
+            const angle = i * Math.PI * 2 / 9;
+            this.spawnDust(ev.x + Math.cos(angle) * 17, ev.y,
+              Math.cos(angle) * 130, 55 + Math.sin(angle) * 63, 9, 32, 0.32, 'rgba(218, 236, 232, 0.68)');
+          }
+          break;
         case 'goku_ki_impact':
           this.spawnShockwave(ev.x, ev.y, 45, '#ffe57b', 0.20);
           this.spawnDust(ev.x, ev.y, -36, 47, 6, 18, 0.23, 'rgba(255, 252, 225, 0.64)');
@@ -1571,7 +1591,8 @@ export class PrismDashRenderer {
     }
     if (phase === 'playing' && sim.status === 'running' && sim.player.alive) {
       this.trailTimer += dt;
-      if (this.trailTimer >= 0.042) {
+      const trailInterval = skin.id === 'levi' && sim.invincibleTimer > 0 ? 0.021 : 0.042;
+      if (this.trailTimer >= trailInterval) {
         this.trailTimer = 0;
         const shouldFlipTrail = !sim.player.grounded && sim.player.usedDoubleJump && !sim.player.ducking;
         this.spawnTrail(sim.player.x, sim.player.y, shouldFlipTrail ? sim.player.rotation : 0);
@@ -2279,7 +2300,7 @@ export class PrismDashRenderer {
       duration: formStrike.delay + formStrike.duration,
       phase: formStrike.stage === 'warning' ? 'charge' as const : 'beam' as const,
     };
-    const ultimateCutIn = skin.id === 'goku' ? null : formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
+    const ultimateCutIn = skin.id === 'goku' || skin.id === 'levi' ? null : formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2306,6 +2327,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'armin' && sim.isColossal) drawArminHeat(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'jinwoo' && sim.invincibleTimer > 0) drawJinwooNight(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'goku' && sim.invincibleTimer > 0) drawGokuSky(ctx, sim, width, groundScreenY);
+    if (phase !== 'title' && skin.id === 'levi' && sim.invincibleTimer > 0) drawLeviWind(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2405,6 +2427,8 @@ export class PrismDashRenderer {
       const isErenAttackTitan = isEren && !isErenFounding && (sim.titanFormTimer ?? 0) > 0;
       const isArminColossal = isArmin && Boolean(sim.isColossal);
       const isTitanGiant = isErenFounding || isErenAttackTitan || isArminColossal;
+      const leviBlitzing = skin.id === 'levi' &&
+        sim.signature?.leviBlitzes?.some((blitz) => sim.time - blitz.at < LEVI.blitz.travel);
       const isOdmDashing =
         (isEren || isArmin || skin.variant === 'levi') &&
         !isTitanGiant &&
@@ -2428,7 +2452,7 @@ export class PrismDashRenderer {
 
       // Draw Player Pixel-Art Afterimage Ghost Trails (vibrant rainbow-gold during 10s invincibility!)
       const rainbowTrail = ['#facc15', '#34d399', '#38bdf8', '#f472b6', '#fb923c'];
-      for (let ti = 0; ti < (isTitanGiant || isOdmDashing ? 0 : this.trails.length); ti++) {
+      for (let ti = 0; ti < (isTitanGiant || isOdmDashing || leviBlitzing ? 0 : this.trails.length); ti++) {
         const t = this.trails[ti];
         if (!t.active) continue;
         if (t.x + pState.size < worldViewLeft || t.x > worldViewRight) continue;
@@ -2444,6 +2468,7 @@ export class PrismDashRenderer {
         const tint = isInvincible && (skin.id === 'luffy' || skin.id === 'zenitsu')
           ? skin.id === 'zenitsu' ? '#ffe08a' : '#fff3dc'
           : isInvincible && skin.id === 'sukuna' ? (ti % 2 ? '#dc254b' : '#210718')
+          : isInvincible && skin.id === 'levi' ? (ti % 2 ? '#f8fafc' : '#81ba96')
           : isInvincible ? rainbowTrail[(ti + Math.floor(this.ambientTime * 14)) % rainbowTrail.length] : skin.primary;
         drawPixelCharacter(ctx, skin, pState.size, {
           anim: playerAnim,
@@ -2652,11 +2677,16 @@ export class PrismDashRenderer {
             p.flashTimer > 0,
             true
           );
-        } else if (!isOdmDashing) {
+        } else if (!isOdmDashing && !leviBlitzing) {
           // Draw crisp animated pixel humanoid anchored at exact feet position (-p.y)
           ctx.save();
           const grapple = sim.signature?.movement?.armin;
-          if (grapple && sim.signature?.movement) {
+          const spin = skin.id === 'levi' && sim.signature?.effects.find((effect) => effect.material === 'levi-spin');
+          if (spin) {
+            ctx.translate(sx, -(p.y + p.height * 0.5));
+            ctx.rotate(spin.age / spin.duration * Math.PI * 6);
+            ctx.scale(0.84, 0.84);
+          } else if (grapple && sim.signature?.movement) {
             const progress = Math.max(0, Math.min(1, (sim.signature.movement.elapsed - grapple.hang) / ARMIN.grapple.travel));
             ctx.translate(sx, -(p.y + p.height * 0.5));
             ctx.rotate(progress * Math.PI * 2);
@@ -2991,6 +3021,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'armin') drawArminBurst(ctx, sim, width, height, cameraX, scale, groundScreenY);
     if (phase !== 'title' && skin.id === 'jinwoo') drawJinwooArise(ctx, sim, width, height, groundScreenY);
     if (phase !== 'title' && skin.id === 'goku') drawGokuAwaken(ctx, sim, cameraX, scale, groundScreenY);
+    if (phase !== 'title' && skin.id === 'levi') drawLeviScreen(ctx, sim, width, height);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

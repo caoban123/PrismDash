@@ -69,6 +69,8 @@ const PALETTES = {
   'goku-kamehameha': ['#ffffff', '#00e5ff', '#2567cf'],
   'goku-instinct-beam': ['#ffffff', '#60a5fa', '#6678de'],
   'goku-warp': ['#f5fbff', '#e2e8f0', '#60a5fa'],
+  'levi-spin': ['#f8fafc', '#79c69e', '#15803d'],
+  'levi-crescent': ['#f8fafc', '#79c69e', '#52756a'],
 } as const;
 
 type Palette = readonly [string, string, string];
