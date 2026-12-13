@@ -45,7 +45,7 @@ const INSTANT_THRESHOLDS: readonly number[] = [
   0.70, // 2: 2 ngón (double_jump) — instant Frame-1 double jump
   0.68, // 3: Xòe tay (duck) — instant Frame-1 crouch / fast-fall
   0.78, // 4: Ngón cái xuống (pause) — starts 1s hold bar immediately
-  0.76, // 5: Ngón cái lên (ult Q / resume) — instant Frame-1 [Q] & instant 1s hold bar start
+  0.76, // 5: Ngón cái lên — immediate skill request in play, or start the resume hold
 ];
 // Hold hysteresis: keep current action smoothly across slight motion blur without false drop-outs
 const HOLD_MIN_CONFIDENCE = 0.52;

@@ -74,7 +74,7 @@ export const WARMUP_STEPS: readonly WarmupStepDef[] = [
   {
     action: ACTION_RESUME,
     title: 'Ngón cái chỉ lên',
-    hint: 'Chơi / tiếp tục',
+    hint: 'Chiêu ưu tiên B → Q → F / Tiếp tục (giữ 1s)',
     emoji: '👍',
     color: '#a3e635',
   },
@@ -87,6 +87,7 @@ export interface InputCommand {
   doubleJumpHeld?: boolean;
   duckHeld: boolean;
   firePressed?: boolean;
+  strongestSkillPressed?: boolean;
   hollowPurplePressed?: boolean;
   hollowPurpleHeld?: boolean;
   invinciblePressed?: boolean;
@@ -117,8 +118,7 @@ export interface GestureControllerOptions {
    */
   continuousDoubleJumpHold?: boolean;
   /**
-   * When true, holding "👍 Ngón cái lên" (ACTION_RESUME during play) continuously fires [Q] whenever ready.
-   * Still blocked until thumb release immediately after resuming from pause/menu.
+   * When true, holding the Q key continuously requests Q whenever ready.
    */
   continuousSkillHold?: boolean;
 }
@@ -136,6 +136,7 @@ export class UnifiedInputController {
   private pendingJump = false;
   private pendingDoubleJump = false;
   private pendingFire = false;
+  private pendingStrongestSkill = false;
   private pendingHollowPurple = false;
   private pendingInvincible = false;
   private continuousJumpHold: boolean;
@@ -199,7 +200,7 @@ export class UnifiedInputController {
       } else if (action === ACTION_DOUBLE_JUMP) {
         this.pendingDoubleJump = true;
       } else if (action === ACTION_RESUME && !this.blockUltUntilThumbRelease) {
-        this.pendingHollowPurple = true;
+        this.pendingStrongestSkill = true;
       }
       this.prevGestureAction = action;
     }
@@ -241,6 +242,7 @@ export class UnifiedInputController {
           triggerResume = true;
           this.resumeLatched = true;
           this.blockUltUntilThumbRelease = true;
+          this.pendingStrongestSkill = false;
           this.resumeHoldTimer = 0;
         }
       }
@@ -335,10 +337,12 @@ export class UnifiedInputController {
     this.pendingJump = false;
     this.pendingDoubleJump = false;
     this.pendingFire = false;
+    this.pendingStrongestSkill = false;
     this.pendingHollowPurple = false;
     this.pendingInvincible = false;
     this.pauseHoldTimer = 0;
     this.resumeHoldTimer = 0;
+    this.blockUltUntilThumbRelease ||= this.currentGestureAction === ACTION_RESUME;
     this.prevGestureAction = ACTION_RUN;
     this.currentGestureAction = ACTION_RUN;
   }
@@ -359,11 +363,7 @@ export class UnifiedInputController {
           this.keysHeld.has('KeyX') ||
           this.keysHeld.has('KeyE')));
 
-    const hollowPurpleHeld =
-      (this.continuousSkillHold &&
-        this.currentGestureAction === ACTION_RESUME &&
-        !this.blockUltUntilThumbRelease) ||
-      (this.continuousSkillHold && this.keysHeld.has('KeyQ'));
+    const hollowPurpleHeld = this.continuousSkillHold && this.keysHeld.has('KeyQ');
 
     const duckHeld =
       this.currentGestureAction === ACTION_DUCK ||
@@ -378,6 +378,7 @@ export class UnifiedInputController {
       doubleJumpHeld,
       duckHeld,
       firePressed: this.pendingFire,
+      strongestSkillPressed: this.pendingStrongestSkill,
       hollowPurplePressed: this.pendingHollowPurple,
       hollowPurpleHeld,
       invinciblePressed: this.pendingInvincible,
@@ -388,6 +389,7 @@ export class UnifiedInputController {
     this.pendingJump = false;
     this.pendingDoubleJump = false;
     this.pendingFire = false;
+    this.pendingStrongestSkill = false;
     this.pendingHollowPurple = false;
     this.pendingInvincible = false;
     return cmd;

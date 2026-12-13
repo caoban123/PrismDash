@@ -852,8 +852,8 @@ export const GameHud = memo(function GameHud({
                 e.stopPropagation();
                 e.currentTarget.blur();
               }}
-              title={`${orbFullName} (tốn 5 đạn · ${ultimateRange}) — Phím Q hoặc ngón cái lên`}
-              aria-label={`Bắn ${orbFullName} (phím Q hoặc ngón cái lên)`}
+              title={`${orbFullName} (tốn 5 đạn · ${ultimateRange}) — Phím Q`}
+              aria-label={`Bắn ${orbFullName} (phím Q)`}
               className={`arcade-press arcade-cut-xs relative overflow-hidden flex items-center gap-2 px-3.5 py-1.5 border-2 font-mono-num text-xs font-black tracking-wide ${
                 hollowPurpleActive
                   ? 'bg-[#f5d0fe] border-white text-[#2e1065]'
@@ -988,7 +988,7 @@ export const GameHud = memo(function GameHud({
                 : `PHÒNG LUYỆN // NHÂN VẬT MẶC ĐỊNH CHƯA CÓ SKILL · CHỌN SKIN PHÍA TRÊN ĐỂ TEST CHIÊU · SPACE: Nhảy · ↓: Lép · P: Dừng`
               : aiReady
                 ? hasSkills
-                  ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel}`
+                  ? `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · 👍 Chiêu ưu tiên B → Q → F`
                   : `AI ${controlHand === 'Left' ? 'TAY TRÁI' : 'TAY PHẢI'} // 1 ngón: Nhảy · 2 ngón: Nhảy đôi · Xòe: Lép · P: Dừng (Mở khóa skin để có Skill)`
                 : hasSkills
                   ? `SPACE/↑: Nhảy · W/SHIFT: Nhảy đôi · ↓/S: Lép · F: ${beamFullName} · Q: ${orbFullName} · B: ${formLabel} ${formRange ?? `${formDuration}s`} · P: Dừng`

@@ -473,8 +473,8 @@ export function AILabModal({
                     <Check className="h-3 w-3 stroke-[3]" />
                   </span>
                   <span className="text-xs leading-snug text-[#cbd5e1]">
-                    <strong className="text-white block">Giữ ngón cái lên để tung Đại chiêu [Q] liên tiếp</strong>
-                    Giữ ngón cái lên khi đang chơi sẽ tự tung chiêu [Q] tiếp khi đủ 5 đạn.
+                    <strong className="text-white block">Giữ phím Q để tung đại chiêu liên tiếp</strong>
+                    Mỗi lần giơ ngón cái lên, game tung một chiêu theo thứ tự ưu tiên B → Q → F.
                   </span>
                 </button>
               </div>

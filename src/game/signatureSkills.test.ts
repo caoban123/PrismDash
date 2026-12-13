@@ -26,6 +26,7 @@ const idle: InputCommand = {
 const fire = { ...idle, firePressed: true };
 const ultimate = { ...idle, hollowPurplePressed: true };
 const form = { ...idle, invinciblePressed: true };
+const strongest = { ...idle, strongestSkillPressed: true };
 
 function fixture(id: string, ...obstacles: Obstacle[]): SimulationState {
   const state = createSimulation(0);
@@ -47,6 +48,48 @@ function advance(state: SimulationState, seconds: number, command = idle): void 
 function target(id: string, x: number, y = 0, kind: Obstacle['kind'] = 'spike'): Obstacle {
   return { id, x, y, kind, w: 26, h: 28 };
 }
+
+test('Priority skill casts only B, Q, or F in that order for both skill implementations', () => {
+  for (const skin of ['zoro', 'vegeta']) {
+    const state = fixture(skin);
+    stepSimulation(state, 0.05, strongest);
+    assert.equal(state.invincibleUsed, 1);
+    assert.equal(state.ammo, 15);
+    assert.equal(state.hollowPurpleFired, 0);
+    assert.equal(state.kamehamehaFired, 0);
+
+    stepSimulation(state, 0.05, strongest);
+    assert.equal(state.hollowPurpleFired, 1);
+    assert.equal(state.ammo, 10);
+    state.ammo = 4;
+    stepSimulation(state, 0.05, strongest);
+    assert.equal(state.kamehamehaFired, 0, 'A running Q blocks a new F');
+
+    advance(state, 2);
+    stepSimulation(state, 0.05, strongest);
+    assert.equal(state.kamehamehaFired, 1);
+    assert.equal(state.ammo, 1);
+  }
+});
+
+test('Priority skill respects disabled skills, empty resources, and simultaneous manual input', () => {
+  const state = fixture('zoro');
+  state.skillsDisabled = true;
+  advance(state, 0, strongest);
+  assert.equal(state.invincibleUsed, 0);
+  assert.equal(state.ammo, 15);
+  state.skillsDisabled = false;
+  advance(state, 0, { ...strongest, firePressed: true });
+  assert.equal(state.invincibleUsed, 0);
+  assert.equal(state.kamehamehaFired, 1);
+  advance(state, 1);
+  state.energy = 0;
+  state.ammo = 2;
+  advance(state, 0, strongest);
+  assert.equal(state.hollowPurpleFired, 0);
+  assert.equal(state.kamehamehaFired, 1);
+  assert.equal(state.ammo, 2);
+});
 
 for (const id of Object.keys(SIGNATURE_KITS)) {
   test(`${id} binds F/Q/B, consumes the shared costs, and resets casts on skin switch`, () => {

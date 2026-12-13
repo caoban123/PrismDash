@@ -645,7 +645,7 @@ export function stepSimulation(
   const count = Math.ceil(dt * 120);
   const held = {
     ...input, jumpPressed: false, doubleJumpPressed: false, firePressed: false,
-    hollowPurplePressed: false, invinciblePressed: false,
+    hollowPurplePressed: false, invinciblePressed: false, strongestSkillPressed: false,
   };
   const events = stepFrame(state, dt / count, input);
   for (let i = 1; i < count; i += 1) events.push(...stepFrame(state, dt / count, held));
@@ -685,6 +685,19 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     state.ammo = TRAINING_AMMO;
     if (state.invincibleTimer <= 0) {
       state.energy = state.maxEnergy;
+    }
+  }
+
+  if (input.strongestSkillPressed && !state.skillsDisabled &&
+      !input.invinciblePressed && !input.hollowPurplePressed && !input.hollowPurpleHeld && !input.firePressed) {
+    if (state.energy >= state.maxEnergy && state.invincibleTimer <= 0) {
+      input = { ...input, invinciblePressed: true };
+    } else if (!state.kamehameha && !state.hollowPurple && !signature?.cast && !signature?.movement) {
+      if (state.ammo >= HOLLOW_PURPLE_COST) {
+        input = { ...input, hollowPurplePressed: true };
+      } else if (state.ammo >= KAMEHAMEHA_COST) {
+        input = { ...input, firePressed: true };
+      }
     }
   }
 

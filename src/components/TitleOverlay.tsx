@@ -62,7 +62,7 @@ const GESTURE_LIST = [
   { code: '02', name: '2 ngón chữ V', action: 'NHẢY ×2', color: '#ffe600' },
   { code: '03', name: 'Xòe bàn tay', action: 'LÉP XUỐNG', color: '#e85cff' },
   { code: '04', name: 'Ngón cái xuống', action: 'DỪNG 1S', color: '#ff2e63' },
-  { code: '05', name: 'Ngón cái lên', action: 'CHƠI / CHIÊU Q', color: '#a3e635' },
+  { code: '05', name: 'Ngón cái lên', action: 'CHƠI / B → Q → F', color: '#a3e635' },
 ] as const;
 
 export function TitleOverlay({
@@ -497,7 +497,7 @@ export function TitleOverlay({
                           : 'bg-[#050a18] border-white/12 text-[#7c93b8] hover:text-white'
                       }`}
                     >
-                      CHIÊU Q
+                      PHÍM Q
                     </button>
                   </div>
                 </div>

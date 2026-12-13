@@ -286,7 +286,7 @@ test('Kamehameha [F] triggers via F/K/D/ArrowRight and triggerFire only (not act
   assert.equal(ctrl.consumeFrameCommand().firePressed, false);
 });
 
-test('Hollow Purple [Q] triggers via KeyQ, HUD button, and thumbs-up without misfiring after resume', () => {
+test('Thumbs-up requests one priority skill and manual Q remains separate', () => {
   const ctrl = new UnifiedInputController();
 
   // Gestures 0..4 never activate hollowPurplePressed
@@ -300,6 +300,7 @@ test('Hollow Purple [Q] triggers via KeyQ, HUD button, and thumbs-up without mis
     ctrl.applyGestureAction(action);
     const cmd = ctrl.consumeFrameCommand();
     assert.equal(cmd.hollowPurplePressed, false, `Gesture ${action} must NOT trigger Hollow Purple`);
+    assert.equal(cmd.strongestSkillPressed, false);
   }
 
   // Thumbs-up held to resume from pause must NOT accidentally fire [Q] once gameplay resumes
@@ -308,19 +309,19 @@ test('Hollow Purple [Q] triggers via KeyQ, HUD button, and thumbs-up without mis
   assert.equal(sig.triggerResume, true);
   ctrl.clearAll(); // mimics handleResume()
   ctrl.applyGestureAction(ACTION_RESUME); // user still holding thumb up on first playing frame
-  assert.equal(ctrl.consumeFrameCommand().hollowPurplePressed, false, 'Held resume thumb must not misfire [Q]');
+  assert.equal(ctrl.consumeFrameCommand().strongestSkillPressed, false, 'Held resume thumb must not cast');
 
   // After lowering thumb and flashing thumbs-up intentionally during play -> triggers [Q]!
   ctrl.applyGestureAction(ACTION_RUN);
   ctrl.consumeFrameCommand();
   ctrl.applyGestureAction(ACTION_RESUME);
-  const thumbQ = ctrl.consumeFrameCommand();
-  assert.equal(thumbQ.hollowPurplePressed, true, 'Fresh thumbs-up during play triggers [Q]');
-  assert.equal(thumbQ.firePressed, false, 'Thumbs-up must NOT trigger [F]');
+  const thumb = ctrl.consumeFrameCommand();
+  assert.equal(thumb.strongestSkillPressed, true);
+  assert.equal(thumb.hollowPurplePressed, false);
+  assert.equal(thumb.firePressed, false);
 
-  // Holding thumbs-up on subsequent frames does not spam [Q]
   ctrl.applyGestureAction(ACTION_RESUME);
-  assert.equal(ctrl.consumeFrameCommand().hollowPurplePressed, false);
+  assert.equal(ctrl.consumeFrameCommand().strongestSkillPressed, false);
 
   // KeyQ triggers Hollow Purple once, ignores key repeat & held state, and does not trigger Kamehameha
   ctrl.onKeyDown('KeyQ', false);
@@ -414,11 +415,11 @@ test('FastGestureFilter achieves zero-frame delay on clear gestures and preserve
   action = filter.update(false, ACTION_RUN, 0);
   assert.equal(action, ACTION_RUN);
 
-  // Thumbs-up [Q] ult triggers on frame 1 at >=76%
+  // A clear thumbs-up requests the priority skill on the first frame.
   action = filter.update(true, ACTION_RESUME, 0.80);
   assert.equal(action, ACTION_RESUME);
   ctrl.applyGestureAction(action);
-  assert.equal(ctrl.consumeFrameCommand().hollowPurplePressed, true);
+  assert.equal(ctrl.consumeFrameCommand().strongestSkillPressed, true);
 });
 
 test('Left-hand mode horizontally inverts the AI inference frame and matches physical Left hand identically to Right-hand model', () => {
@@ -466,7 +467,7 @@ test('continuousDoubleJumpHold and continuousSkillHold enable seamless repeating
   cmd = ctrl.consumeFrameCommand();
   assert.equal(cmd.doubleJumpHeld, false);
 
-  // Thumbs-up held to resume from pause must STILL NOT misfire continuous [Q] until thumb released
+  // Thumbs-up held to resume remains blocked even with continuous keyboard Q enabled.
   ctrl.applyGestureAction(ACTION_RESUME);
   const sig = ctrl.stepSystemGestures(RESUME_HOLD_SECONDS, 'paused');
   assert.equal(sig.triggerResume, true);
@@ -475,21 +476,22 @@ test('continuousDoubleJumpHold and continuousSkillHold enable seamless repeating
   cmd = ctrl.consumeFrameCommand();
   assert.equal(cmd.hollowPurplePressed, false);
   assert.equal(cmd.hollowPurpleHeld, false);
+  assert.equal(cmd.strongestSkillPressed, false);
 
-  // After lowering thumb and holding thumbs-up during gameplay -> continuous hollowPurpleHeld stays active
   ctrl.applyGestureAction(ACTION_RUN);
   ctrl.consumeFrameCommand();
   ctrl.applyGestureAction(ACTION_RESUME);
   cmd = ctrl.consumeFrameCommand();
-  assert.equal(cmd.hollowPurplePressed, true);
-  assert.equal(cmd.hollowPurpleHeld, true);
+  assert.equal(cmd.strongestSkillPressed, true);
+  assert.equal(cmd.hollowPurpleHeld, false);
 
   ctrl.applyGestureAction(ACTION_RESUME);
   cmd = ctrl.consumeFrameCommand();
-  assert.equal(cmd.hollowPurplePressed, false);
-  assert.equal(cmd.hollowPurpleHeld, true);
+  assert.equal(cmd.strongestSkillPressed, false);
+  assert.equal(cmd.hollowPurpleHeld, false);
 
-  // Turning off continuousSkillHold disables hollowPurpleHeld immediately
+  ctrl.onKeyDown('KeyQ', false);
+  assert.equal(ctrl.consumeFrameCommand().hollowPurpleHeld, true);
   ctrl.setContinuousSkillHold(false);
   cmd = ctrl.consumeFrameCommand();
   assert.equal(cmd.hollowPurpleHeld, false);
