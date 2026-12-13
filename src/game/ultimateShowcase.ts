@@ -11,6 +11,7 @@ import { GOKU } from './goku';
 import { LEVI } from './levi';
 import { STEVE } from './steve';
 import { MARIO } from './mario';
+import { SASUKE } from './sasuke';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -26,7 +27,7 @@ export const ULTIMATE_SHOWCASE = {
   'shadow-ninja': { reach: 29, charge: 0.32 },
   zoro: { reach: ZORO.asura.reach, charge: ZORO.asura.charge },
   ichigo: { reach: 78, radius: 3, charge: 0.43 },
-  sasuke: { reach: 78, radius: 1.8, charge: 0.46 },
+  sasuke: { reach: SASUKE.flame.reach, charge: 0 },
   'gold-knight': { reach: 76, radius: 2, charge: 0.42 },
   levi: { reach: LEVI.blitz.reach, charge: 0 },
   goku: { reach: GOKU.beam.reach, charge: GOKU.beam.charge },
@@ -55,9 +56,11 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'goku-ki' | 'goku-kamehameha' | 'goku-instinct-beam' | 'goku-warp'
   | 'levi-spin' | 'levi-crescent'
   | 'steve-pickaxe' | 'steve-tnt' | 'steve-fuse' | 'steve-fill' | 'steve-summon' | 'steve-lightning'
-  | 'mario-fire' | 'mario-rainbow-fire' | 'mario-shell' | 'mario-dive' | 'mario-wave' | 'mario-mega';
+  | 'mario-fire' | 'mario-rainbow-fire' | 'mario-shell' | 'mario-dive' | 'mario-wave' | 'mario-mega'
+  | 'sasuke-spear' | 'sasuke-chain' | 'sasuke-gaze' | 'sasuke-amaterasu'
+  | 'sasuke-crescent' | 'sasuke-arrow' | 'sasuke-voltage';
 
-const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'prism-king']);
+const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'gold-knight', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);
 
 export function isUltimateShowcase(skinId: string): skinId is keyof typeof ULTIMATE_SHOWCASE {

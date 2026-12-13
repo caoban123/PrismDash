@@ -5,6 +5,7 @@ import { LUFFY, type LuffyToonHit } from './luffy';
 import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
 import { TANJIRO, type TanjiroThread } from './tanjiro';
 import { NARUTO, type NarutoTailHit } from './naruto';
+import { SASUKE } from './sasuke';
 import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
 import { SUKUNA, type SukunaCut, type SukunaCutPattern } from './sukuna';
@@ -37,7 +38,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   'shadow-ninja': { fire: '12m · ba phi tiêu', ultimate: `${ULTIMATE_SHOWCASE['shadow-ninja'].reach}m · quay về`, form: 7 },
   zoro: { fire: `${ZORO.cannon.reach}m · ba cao độ`, ultimate: `${ZORO.asura.reach}m · ba đường giao nhau`, form: ZORO.king.duration },
   ichigo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.ichigo.reach}m · vết chém`, form: 10 },
-  sasuke: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sasuke.reach}m · mũi tên`, form: 10 },
+  sasuke: { fire: `${SASUKE.spear.reach}m · sét lan`, ultimate: `${SASUKE.flame.reach}m · lửa đen`, form: SASUKE.armor.duration },
   'gold-knight': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['gold-knight'].reach}m · cung quét`, form: 10 },
   saitama: { fire: `${SAITAMA.combo.reach}m · ba cú đấm`, ultimate: `${SAITAMA.serious.reach}m · sóng áp lực`, form: SAITAMA.flip.duration },
   sukuna: {
@@ -126,6 +127,7 @@ export interface SignatureRuntime {
   tanjiroThreads?: TanjiroThread[];
   narutoCloakAt?: number;
   narutoTailHits?: NarutoTailHit[];
+  sasukeArmorAt?: number;
   zenitsuTraces?: ZenitsuTrace[];
   zenitsuCounterReady?: boolean;
   zenitsuDodgeAt?: number;
@@ -407,6 +409,8 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     for (const obstacle of sim.obstacles) {
       if (previousAge >= strikeEndsAt) break;
       if (!safeTarget(sim, obstacle, effect.material === 'mario-mega' || effect.material === 'naruto-bomb' || effect.material === 'naruto-vortex' ||
+          effect.material === 'sasuke-amaterasu' || effect.material === 'sasuke-crescent' ||
+          effect.material === 'sasuke-arrow' || effect.material === 'sasuke-voltage' ||
           effect.material === 'naruto-massive' || effect.material === 'luffy-whip' ||
           effect.material === 'luffy-kaminari' || effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-waltz') ||
           effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
@@ -417,6 +421,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
       if (effect.material === 'steve-tnt' && obstacle.kind.endsWith('spike')) {
         hitSweep = shape(point(sweep.from.x, Math.min(sweep.from.y, top)), point(sweep.to.x, Math.min(sweep.to.y, top)), sweep.radius);
       } else if (effect.material === 'mario-mega' || (effect.material === 'mario-shell' && marioShellStops(obstacle)) ||
+          effect.material === 'sasuke-crescent' || effect.material === 'sasuke-arrow' ||
           (effect.material === 'naruto-wind' && narutoWindStops(obstacle)) || effect.material === 'naruto-bomb' ||
           effect.material === 'luffy-kaminari' || effect.material === 'luffy-whip' ||
           effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-waltz' ||
@@ -425,7 +430,9 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
         const fitY = (height: number) => Math.max(y, Math.min(top, height));
         hitSweep = shape(point(sweep.from.x, fitY(sweep.from.y)), point(sweep.to.x, fitY(sweep.to.y)), sweep.radius);
       }
-      const at = contactAt(hitSweep, obstacle.x, y, obstacle.w, obstacle.h);
+      const at = effect.material === 'sasuke-amaterasu' || effect.material === 'sasuke-voltage'
+        ? touchesBeam(hitSweep, obstacle, sim) ? 0 : Infinity
+        : contactAt(hitSweep, obstacle.x, y, obstacle.w, obstacle.h);
       if (Number.isFinite(at)) contacts.push({ obstacle, at, sweep: hitSweep });
     }
     contacts.sort((a, b) => a.at - b.at || a.obstacle.x - b.obstacle.x);
@@ -1212,6 +1219,123 @@ function toonLuffyObstacle(
   return true;
 }
 
+function breakSasukeTrap(sim: SimulationState, target: Obstacle, events: GameEvent[], detail: string): boolean {
+  if (target.destroyed || !isDestructibleObstacle(target, true)) return false;
+  const center = positionOf(target, sim);
+  markDestroyed(sim, target, events, false);
+  events.push({ type: 'sasuke_skill', ...center, w: target.w, h: target.h, detail });
+  return true;
+}
+
+function castSasuke(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const armored = sim.invincibleTimer > 0;
+  const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+  const frame = getPlayfieldFrame(width, height, sim.player.x);
+  const roof = frame.groundScreenY / frame.scale;
+  const burn = (target: Obstacle, state: SimulationState, _at: Point, impacts: GameEvent[]) =>
+    breakSasukeTrap(state, target, impacts, 'burn');
+  const arc = (target: Obstacle, state: SimulationState, _at: Point, impacts: GameEvent[]) =>
+    breakSasukeTrap(state, target, impacts, 'armor-hit');
+
+  if (slot === 'F' && !armored) {
+    const { reach, radius, life, chain, chainRadius, chainLife } = SASUKE.spear;
+    const start = point(origin.x, Math.max(37, origin.y));
+    const end = point(start.x + meters(reach), start.y);
+    const corridor = shape(start, end, radius);
+    let first: Obstacle | undefined;
+    let earliest = Infinity;
+    for (const target of sim.obstacles) {
+      if (!safeTarget(sim, target, true) || target.x >= end.x || target.x + target.w <= start.x) continue;
+      const at = contactAt(corridor, target.x, getObstacleDynamicY(target, sim.time), target.w, target.h);
+      if (at < earliest || (at === earliest && Number.isFinite(at) && target.x < (first?.x ?? Infinity))) {
+        earliest = at;
+        first = target;
+      }
+    }
+    const center = first ? positionOf(first, sim) : end;
+    const tip = point(Math.min(center.x, end.x), center.y);
+    addEffect(runtime, 'lightning', shape(start, tip, radius), 0, life, undefined,
+      { material: 'sasuke-spear', targetable: () => false });
+    events.push({ type: 'sasuke_skill', ...start, detail: 'chidori' });
+    if (!first || !breakSasukeTrap(sim, first, events, 'chidori-hit')) return life;
+    const nearby = sim.obstacles.filter((target) => safeTarget(sim, target, true) && target.x + target.w > origin.x)
+      .map((target) => {
+        const at = positionOf(target, sim);
+        return { target, at, distance: Math.hypot(at.x - center.x, at.y - center.y) };
+      })
+      .filter((target) => target.distance < chainRadius)
+      .sort((a, b) => a.distance - b.distance || a.target.x - b.target.x)
+      .slice(0, chain);
+    for (const { target, at } of nearby) {
+      breakSasukeTrap(sim, target, events, 'chidori-hit');
+      addEffect(runtime, 'lightning', shape(center, at, 9), 0, chainLife, undefined,
+        { material: 'sasuke-chain', targetable: () => false });
+    }
+    sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.23);
+    return life;
+  }
+
+  if (slot === 'F') {
+    const { reach, radius, travel, charge } = SASUKE.sword;
+    const start = point(origin.x, Math.max(58, origin.y));
+    const end = point(start.x + meters(reach) - radius, start.y);
+    addEffect(runtime, 'slash', shape(start, end, radius), charge, travel, (t) => {
+      const head = mix(start, end, 1 - (1 - t) ** 2);
+      return circle(point(head.x, head.y + 33 * Math.sin(t * Math.PI)), radius);
+    }, {
+      material: 'sasuke-crescent',
+      targetable: (target) => getObstacleDynamicY(target, sim.time) < Math.min(roof, 235),
+      onHit: arc,
+    });
+    sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.32);
+    events.push({ type: 'sasuke_skill', ...start, detail: 'sword' });
+    return charge + travel;
+  }
+
+  if (!armored) {
+    const { reach, duration, gaze, drift } = SASUKE.flame;
+    const castX = sim.player.x;
+    const halfHeight = Math.max(135, roof * 0.5);
+    const zone = (dx: number) => shape(point(origin.x + dx, halfHeight), point(origin.x + dx + meters(reach), halfHeight), halfHeight);
+    addEffect(runtime, 'fire', zone(0), 0, duration, (_t, state) => zone((state.player.x - castX) * drift),
+      { material: 'sasuke-amaterasu', onHit: burn });
+    addEffect(runtime, 'shadow', circle(origin, 26), 0, gaze, undefined,
+      { material: 'sasuke-gaze', targetable: () => false });
+    events.push({ type: 'sasuke_skill', ...origin, detail: 'amaterasu' });
+    return duration;
+  }
+
+  const { travel, radius, wake } = SASUKE.arrow;
+  const edge = (state: SimulationState) => {
+    const view = state.viewport ?? { width, height };
+    const camera = getPlayfieldFrame(view.width, view.height, state.player.x);
+    return { right: Math.max(origin.x + radius, camera.cameraX + view.width / camera.scale), top: camera.groundScreenY / camera.scale };
+  };
+  const start = point(origin.x, Math.max(80, origin.y + 35));
+  let visible = edge(sim);
+  addEffect(runtime, 'lightning', shape(start, point(visible.right - radius, start.y), radius), delay, travel, (t, state) => {
+    visible = edge(state);
+    return circle(mix(start, point(visible.right - radius, start.y), t), radius);
+  }, {
+    material: 'sasuke-arrow',
+    targetable: (target) => getObstacleDynamicY(target, sim.time) < visible.top && target.x + target.w > start.x,
+    onHit: arc,
+    onStart: (state, impacts) => {
+      state.shakeTrauma = Math.max(state.shakeTrauma, 0.55);
+      impacts.push({ type: 'sasuke_skill', ...start, detail: 'indra' });
+    },
+    onEnd: (at, state) => {
+      const view = edge(state);
+      const zap = shape(point(start.x, view.top * 0.5), point(view.right, view.top * 0.5), view.top * 0.5);
+      addEffect(runtime, 'lightning', zap, 0, wake, undefined, { material: 'sasuke-voltage', onHit: arc });
+      state.shakeTrauma = Math.max(state.shakeTrauma, 0.71);
+    },
+  });
+  return travel + wake;
+}
+
 function narutoWindStops(target: Obstacle): boolean {
   return target.kind === 'overhead_beam' || target.kind === 'block' || target.kind === 'triple_spike' ||
     target.kind === 'tall_spike' || (target.kind === 'sawblade' && Math.max(target.w, target.h) >= 80);
@@ -1650,13 +1774,6 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
       addEffect(runtime, 'slash', shape(origin, aim(reach - radius), meters(radius)), delay, 0.37, undefined, { material: 'ink' });
       return 0.37;
     }
-    case 'sasuke': {
-      const { reach, radius } = ULTIMATE_SHOWCASE.sasuke;
-      const start = point(origin.x, origin.y + 182);
-      shot(runtime, 'lightning', start, aim(reach - radius, Math.max(24, origin.y - 20)), meters(radius), delay, 0.55,
-        { pierces: true, material: 'indra' });
-      return 0.55;
-    }
     case 'gold-knight': {
       const { reach, radius } = ULTIMATE_SHOWCASE['gold-knight'];
       const tip = aim(reach - radius, origin.y + 240);
@@ -1685,6 +1802,7 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   const delay = instant ? 0 : skinId === 'luffy' && sim.invincibleTimer > 0 ? LUFFY.lightning.charge
     : skinId === 'tanjiro' && sim.invincibleTimer > 0 ? TANJIRO.dragon.sunCharge
     : skinId === 'naruto' && sim.invincibleTimer > 0 ? NARUTO.bomb.charge
+    : skinId === 'sasuke' && sim.invincibleTimer > 0 ? SASUKE.arrow.charge
     : sim.isColossal ? ARMIN.steam.charge
     : skinId === 'jinwoo' && sim.invincibleTimer > 0 ? JINWOO.legion.beamCharge
     : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : 0.32;
@@ -1696,6 +1814,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castTanjiro(sim, runtime, slot, origin, delay);
   } else if (skinId === 'naruto') {
     duration = castNaruto(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'sasuke') {
+    duration = castSasuke(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'sukuna') {
     duration = castSukuna(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'armin') {
@@ -1836,6 +1956,18 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       addEffect(runtime, 'impact', pulse, 0, NARUTO.cloak.intro, undefined, { material: 'naruto-fox', targetable: () => false });
       sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.50);
     }
+    if (skinId === 'sasuke') {
+      runtime.sasukeArmorAt = sim.time;
+      const center = playerCenter(sim);
+      const wave = circle(center, SASUKE.armor.burst);
+      for (const target of sim.obstacles) {
+        if (safeTarget(sim, target, true) &&
+            Number.isFinite(contactAt(wave, target.x, getObstacleDynamicY(target, sim.time), target.w, target.h))) {
+          breakSasukeTrap(sim, target, events, 'armor-hit');
+        }
+      }
+      sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.46);
+    }
     if (skinId === 'zoro') {
       const { reach, radius, charge, travel, linger } = ZORO.king;
       const start = playerCenter(sim);
@@ -1857,11 +1989,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       }, { material: 'saitama-flip' });
     }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
-      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'naruto' ? 'naruto_chakra' : skinId === 'sukuna' ? 'sukuna_domain'
+      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'naruto' ? 'naruto_chakra'
+        : skinId === 'sasuke' ? 'sasuke_skill' : skinId === 'sukuna' ? 'sukuna_domain'
         : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise'
           : skinId === 'goku' ? 'goku_instinct' : skinId === 'levi' ? 'levi_awaken'
             : skinId === 'steve-miner' ? 'steve_creative' : skinId === 'plumber-hero' ? 'mario_star' : 'invincible_start';
-    events.push({ type: formEvent, ...playerCenter(sim), detail: skinId === 'naruto' ? 'naruto-fox' : undefined });
+    events.push({ type: formEvent, ...playerCenter(sim), detail: skinId === 'naruto' ? 'naruto-fox' : skinId === 'sasuke' ? 'armor' : undefined });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
       !runtime.duckWasHeld && !runtime.cast && !runtime.movement) {
@@ -1893,16 +2026,29 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
       if (skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && skinId !== 'luffy' &&
-          skinId !== 'tanjiro' && skinId !== 'naruto' && (slot === 'Q' || (skinId !== 'zenitsu' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
+          skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' &&
+          (slot === 'Q' || (skinId !== 'zenitsu' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'sasuke' &&
+      skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' &&
+      skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'sasuke' && sim.invincibleTimer > 0) {
+    const center = playerCenter(sim);
+    const armor = shape(center, point(center.x, center.y + SASUKE.armor.rise), SASUKE.armor.radius);
+    for (const target of sim.obstacles) {
+      if (safeTarget(sim, target, true) &&
+          Number.isFinite(contactAt(armor, target.x, getObstacleDynamicY(target, sim.time), target.w, target.h))) {
+        breakSasukeTrap(sim, target, events, 'armor-hit');
+      }
+    }
+  }
   if (skinId === 'naruto') {
     if (runtime.effects.some((effect) => effect.material === 'naruto-vortex' && effect.stage === 'active')) {
       sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.42);
@@ -1972,6 +2118,7 @@ export function absorbSignatureHit(
   if (runtime.skinId === 'luffy') return toonLuffyObstacle(sim, runtime, obstacle, events, true);
   if (runtime.skinId === 'tanjiro') return cutTanjiro(sim, runtime, obstacle, events, true, true);
   if (runtime.skinId === 'naruto') return narutoTailStrike(sim, runtime, obstacle, events);
+  if (runtime.skinId === 'sasuke') return breakSasukeTrap(sim, obstacle, events, 'armor-hit');
   if (runtime.skinId === 'zenitsu' && runtime.zenitsuDodgeAt === sim.time &&
       (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
   if (!runtime.charges) return false;

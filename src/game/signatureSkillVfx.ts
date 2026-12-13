@@ -7,6 +7,7 @@ import { drawLuffySkill } from './luffyVfx';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
 import { drawNarutoSkill, drawNarutoTailStrikes } from './narutoVfx';
+import { drawSasukeSkill } from './sasukeVfx';
 import { drawZoroSkill } from './zoroVfx';
 import { drawSaitamaSkill } from './saitamaVfx';
 import { drawSukunaCuts, drawSukunaSkill } from './sukunaVfx';
@@ -105,6 +106,7 @@ export function drawSignatureSkills(
     if (drawLuffySkill(ctx, sim, effect, cameraX)) continue;
     if (drawTanjiroSkill(ctx, sim, effect, cameraX)) continue;
     if (drawNarutoSkill(ctx, sim, skin, effect, cameraX)) continue;
+    if (drawSasukeSkill(ctx, sim, effect, cameraX)) continue;
     if (drawZoroSkill(ctx, sim, skin, effect, cameraX)) continue;
     if (drawSaitamaSkill(ctx, sim, effect, cameraX)) continue;
     if (drawSukunaSkill(ctx, effect, cameraX)) continue;

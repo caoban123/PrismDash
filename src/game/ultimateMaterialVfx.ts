@@ -95,6 +95,13 @@ const PALETTES = {
   'mario-dive': ['#effbff', '#60a5fa', '#143ba4'],
   'mario-wave': ['#effbff', '#38bdf8', '#2563eb'],
   'mario-mega': ['#ffffff', '#fb7185', '#3b82f6'],
+  'sasuke-spear': ['#ffffff', '#38bdf8', '#1e40af'],
+  'sasuke-chain': ['#ffffff', '#7dd3fc', '#2563eb'],
+  'sasuke-amaterasu': ['#dc2626', '#581c87', '#09090b'],
+  'sasuke-gaze': ['#ffd1d1', '#dc2626', '#09090b'],
+  'sasuke-crescent': ['#f3e8ff', '#c084fc', '#7e22ce'],
+  'sasuke-arrow': ['#ffffff', '#73beff', '#7e22ce'],
+  'sasuke-voltage': ['#e0f2fe', '#a78bfa', '#581c87'],
 } as const;
 
 type Palette = readonly [string, string, string];

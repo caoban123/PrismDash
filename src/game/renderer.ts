@@ -20,6 +20,8 @@ import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight } from './tanjiro
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
 import { drawNarutoCloak, drawNarutoSky } from './narutoVfx';
+import { SASUKE } from './sasuke';
+import { drawSasukeArmor, drawSasukeSky } from './sasukeVfx';
 import { ZORO } from './zoro';
 import { drawZoroHaki } from './zoroVfx';
 import { SAITAMA } from './saitama';
@@ -706,6 +708,23 @@ export class PrismDashRenderer {
             }
           }
           break;
+        case 'sasuke_skill': {
+          const burn = ev.detail === 'burn';
+          const chidori = ev.detail === 'chidori-hit';
+          if (ev.detail === 'armor') {
+            this.spawnCallout(ev.x, ev.y + 124, 'TOÀN CHÂN THỂ SUSANOO', '#edcaff');
+            this.spawnShockwave(ev.x, ev.y, SASUKE.armor.burst, '#c084fc', SASUKE.armor.intro);
+          } else if (burn || chidori || ev.detail === 'armor-hit') {
+            for (let i = 0; i < 8; i++) {
+              this.spawnParticle(ev.x + (Math.random() - 0.5) * (ev.w ?? 22) * 0.68, ev.y,
+                (Math.random() - 0.49) * (burn ? 160 : 360), 55 + Math.random() * 255,
+                2 + Math.random() * 5, 0.16 + Math.random() * 0.22,
+                burn ? i % 3 ? '#09090b' : '#dc2626' : chidori ? i % 2 ? '#38bdf8' : '#ffffff'
+                  : i % 2 ? '#c084fc' : '#f5edff', 'shard');
+            }
+          }
+          break;
+        }
         case 'tanjiro_dawn_charge':
           this.spawnShockwave(ev.x, ev.y, TANJIRO.mark.burst, '#f59e0b', 0.30);
           break;
@@ -2363,7 +2382,7 @@ export class PrismDashRenderer {
     };
     const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
     const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin' ||
-      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro' || skin.id === 'naruto';
+      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro' || skin.id === 'naruto' || skin.id === 'sasuke';
     const marioStar = skin.id === 'plumber-hero' && sim.invincibleTimer > 0;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
@@ -2396,6 +2415,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'luffy' && sim.invincibleTimer > 0) drawLuffySky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'tanjiro' && sim.invincibleTimer > 0) drawTanjiroNight(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'naruto' && sim.invincibleTimer > 0) drawNarutoSky(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'sasuke' && sim.invincibleTimer > 0) drawSasukeSky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2645,6 +2665,8 @@ export class PrismDashRenderer {
           drawSukunaAura(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'jinwoo') {
           drawJinwooAura(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'sasuke') {
+          drawSasukeArmor(ctx, sim, cameraX);
         } else if (skin.id === 'goku') {
           drawGokuAura(ctx, sim, skin, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu' && skin.id !== 'steve-miner' && !marioStar) {
@@ -3101,6 +3123,8 @@ export class PrismDashRenderer {
           effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-sunburst');
         const kuramaBomb = skin.id === 'naruto' && sim.signature?.effects.some((effect) =>
           effect.material === 'naruto-bomb' || effect.material === 'naruto-bomb-blast');
+        const indraArrow = skin.id === 'sasuke' && sim.signature?.effects.some((effect) =>
+          effect.material === 'sasuke-arrow' || effect.material === 'sasuke-voltage');
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
         const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
         const legionBeam = sim.signature?.effects.some((effect) => effect.material === 'jinwoo-legion-beam');
@@ -3153,6 +3177,11 @@ export class PrismDashRenderer {
         } : hellFuga ? {
           chargeMain: 'PHỤC MA · KHAI', chargeSub: 'RYOMEN SUKUNA', main: 'HỎA NGỤC FUGA',
           sub: 'NGỌN LỬA CỦA LÃNH ĐỊA',
+        } : skin.id === 'sasuke' ? {
+          compact: true,
+          chargeMain: indraArrow ? 'SUSANOO · GIƯƠNG CUNG' : 'MANGEKYOU SHARINGAN', chargeSub: 'UCHIHA SASUKE',
+          main: indraArrow ? 'MŨI TÊN INDRA' : 'THIÊN CHIẾU · AMATERASU',
+          sub: indraArrow ? 'SUSANOO · LÔI ĐỘN' : `HẮC HỎA · ${SASUKE.flame.reach}M`,
         } : skin.id === 'naruto' ? {
           compact: true,
           chargeMain: kuramaBomb ? 'KURAMA · NÉN CHAKRA' : 'PHONG ĐỘN · TỤ LỰC', chargeSub: 'NARUTO UZUMAKI',

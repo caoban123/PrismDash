@@ -385,6 +385,24 @@ export class GameAudioEngine {
         if (king || detail === 'zoro-haki') this.playTone(106, 'sine', now, king ? 0.38 : 0.17, 0.12, 45);
         break;
       }
+      case 'sasuke_skill':
+        if (detail === 'chidori') {
+          this.playNoiseBurst(now, 0.16, 0.11, 4450, 1020, 1.17);
+          this.playTone(620, 'triangle', now, 0.13, 0.067, 290);
+        } else if (detail === 'amaterasu') {
+          this.playTone(244, 'sine', now, 0.24, 0.10, 63);
+          this.playNoiseBurst(now + 0.025, 0.23, 0.11, 1360, 390);
+        } else if (detail === 'armor' || detail === 'indra') {
+          this.playTone(detail === 'indra' ? 145 : 91, 'sine', now, 0.35, 0.16, 38);
+          this.playNoiseBurst(now, 0.29, 0.13, 2680, 398, 1.02);
+          this.playTone(430, 'triangle', now + 0.084, 0.22, 0.072, 692);
+        } else if (detail === 'sword') {
+          this.playNoiseBurst(now, 0.19, 0.093, 2750, 870);
+          this.playTone(193, 'triangle', now, 0.16, 0.077, 91);
+        } else {
+          this.playNoiseBurst(now, 0.053, 0.035, detail === 'burn' ? 1360 : 2940, 680);
+        }
+        break;
       case 'naruto_chakra':
         if (detail === 'naruto-smoke') {
           this.playNoiseBurst(now, 0.11, 0.069, 1340, 360);

@@ -15,6 +15,8 @@ import { drawZenitsuSkills } from './zenitsuVfx';
 import { TANJIRO } from './tanjiro';
 import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight, drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
 import { NARUTO } from './naruto';
+import { SASUKE } from './sasuke';
+import { drawSasukeArmor, drawSasukeSkill, drawSasukeSky } from './sasukeVfx';
 import { drawNarutoCloak, drawNarutoSkill, drawNarutoSky, drawNarutoTailStrikes } from './narutoVfx';
 import { ZORO } from './zoro';
 import { drawZoroHaki, drawZoroSkill } from './zoroVfx';
@@ -686,6 +688,128 @@ test('Naruto effects and cloak draw finite and balanced Canvas paths', () => {
   }
   assert.deepEqual([...materials].sort(), ['naruto-bomb', 'naruto-bomb-blast', 'naruto-clone', 'naruto-fox',
     'naruto-massive', 'naruto-rasengan-burst', 'naruto-smoke', 'naruto-vortex', 'naruto-wind']);
+});
+
+test('Chidori stops at its first trap and arcs to just two nearby hazards', () => {
+  const first = target('first', 230);
+  const highSaw = target('saw', 252, 94, 'sawblade');
+  const next = target('next', 300);
+  const third = target('third', 350);
+  const downstream = target('downstream', 525);
+  const sasuke = fixture('sasuke', downstream, third, highSaw, next, first);
+  advance(sasuke, 0, fire);
+  assert.ok(first.destroyed && highSaw.destroyed && next.destroyed);
+  assert.ok(!third.destroyed && !downstream.destroyed);
+  assert.equal(sasuke.signature?.effects.filter((effect) => effect.material === 'sasuke-chain').length, SASUKE.spear.chain);
+  const empty = fixture('sasuke');
+  const far = target('past spear', 44 + SASUKE.spear.reach * 24 + 2);
+  empty.obstacles = [far];
+  advance(empty, 0, fire);
+  const spear = empty.signature?.effects.find((effect) => effect.material === 'sasuke-spear');
+  assert.ok(spear);
+  assert.equal(spear.shape.to.x - spear.shape.from.x, SASUKE.spear.reach * 24);
+  assert.ok(!far.destroyed);
+});
+
+test('Amaterasu burns the 70m strip immediately and catches new hazards for 0.7s', () => {
+  const low = target('low', 282);
+  const high = target('beam', 1120, 172, 'overhead_beam');
+  const coin = target('coin', 658, 32, 'coin');
+  const outside = target('outside', 44 + SASUKE.flame.reach * 24 + 6);
+  const sasuke = fixture('sasuke', low, high, coin, outside);
+  advance(sasuke, 0, ultimate);
+  assert.ok(low.destroyed && high.destroyed && !coin.destroyed && !outside.destroyed);
+  const zone = sasuke.signature?.effects.find((effect) => effect.material === 'sasuke-amaterasu');
+  assert.ok(zone);
+  assert.equal(zone.duration, SASUKE.flame.duration);
+  advance(sasuke, 0.31);
+  const entering = target('entering', 740, 106, 'sawblade');
+  sasuke.obstacles.push(entering);
+  advance(sasuke, 0);
+  assert.ok(entering.destroyed);
+  advance(sasuke, 0.48);
+  const later = target('late', 830);
+  sasuke.obstacles.push(later);
+  advance(sasuke, 0);
+  assert.ok(!later.destroyed);
+});
+
+test('Susanoo protects and sweeps both height lanes for ten seconds', () => {
+  const first = target('burst', 131);
+  const sasuke = fixture('sasuke', first);
+  advance(sasuke, 0, form);
+  assert.ok(first.destroyed);
+  assert.equal(sasuke.invincibleTimer, SASUKE.armor.duration);
+  const overhead = target('armor contact', 79, 105, 'overhead_beam');
+  const pit = { ...target('pit', -100, -180, 'pit'), w: 280 };
+  sasuke.obstacles = [overhead, pit];
+  advance(sasuke, 0.25);
+  assert.ok(overhead.destroyed && sasuke.status === 'running');
+  assert.equal(sasuke.player.y, 0);
+  const low = target('sword-low', 770);
+  const high = target('sword-high', 44 + SASUKE.sword.reach * 24 - 4, 136, 'sawblade');
+  const far = target('outside', high.x + 12, 0, 'block');
+  sasuke.obstacles = [low, high, far];
+  advance(sasuke, 0.55, fire);
+  assert.ok(low.destroyed && high.destroyed && !far.destroyed);
+  advance(sasuke, 10);
+  assert.equal(sasuke.invincibleTimer, 0);
+});
+
+test('Indra clears the visible lane ahead and voltage catches a late hazard', () => {
+  const sasuke = fixture('sasuke');
+  const width = 840;
+  const height = 420;
+  sasuke.viewport = { width, height };
+  const frame = getPlayfieldFrame(width, height, sasuke.player.x);
+  const edge = frame.cameraX + width / frame.scale;
+  const low = target('ground', 380);
+  const high = target('roof', edge - 24, frame.groundScreenY / frame.scale - 31, 'overhead_beam');
+  const coin = target('coin', 420, 45, 'coin');
+  const beyond = target('outside', edge + 8);
+  sasuke.obstacles = [low, high, coin, beyond];
+  advance(sasuke, 0, form);
+  advance(sasuke, 0.49, ultimate);
+  assert.ok(low.destroyed && high.destroyed && !coin.destroyed && !beyond.destroyed);
+  assert.ok(sasuke.signature?.effects.some((effect) => effect.material === 'sasuke-voltage'));
+  const incoming = target('voltage', edge - 70, 93, 'sawblade');
+  sasuke.obstacles.push(incoming);
+  advance(sasuke, 0);
+  assert.ok(incoming.destroyed);
+});
+
+test('Sasuke draws the seven skill materials and translucent armor with balanced Canvas state', () => {
+  const sasuke = fixture('sasuke', target('shaft', 226), target('arc', 281, 70, 'sawblade'));
+  const seen = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    sasuke.ammo = 15;
+    stepSimulation(sasuke, 1 / 120, command);
+    for (let i = 0; i < 98; i++) {
+      for (const effect of sasuke.signature?.effects ?? []) {
+        assert.ok(drawSasukeSkill(ctx, sasuke, effect, 20));
+        if (effect.material) seen.add(effect.material);
+      }
+      if (sasuke.invincibleTimer > 0) {
+        drawSasukeArmor(ctx, sasuke, 20);
+        drawSasukeSky(ctx, sasuke, 600, 400);
+      }
+      assert.equal(depth, 0);
+      stepSimulation(sasuke, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['sasuke-amaterasu', 'sasuke-arrow', 'sasuke-chain', 'sasuke-crescent',
+    'sasuke-gaze', 'sasuke-spear', 'sasuke-voltage']);
 });
 
 test('Shadow Ninja consumes its mark and the double absorbs a single front hit', () => {
@@ -1435,7 +1559,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'tanjiro', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'tanjiro', 'eren', 'armin', 'naruto', 'sasuke', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -1461,7 +1585,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['flash', 'gold', 'indra', 'ink', 'ion',
+  assert.deepEqual([...materials].sort(), ['flash', 'gold', 'ink', 'ion',
     'prism', 'steel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
