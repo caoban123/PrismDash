@@ -502,7 +502,7 @@ export function advanceSignatureMovement(
     if (move.zenitsu === 'dodge') runtime.zenitsuDodgeAt = sim.time;
   }
   if (move.strikeRadius && (!move.armin || clamped > 0)) {
-    const strike = shape(oldCenter, playerCenter(sim), move.strikeRadius);
+    const strike = shape(oldCenter, playerCenter(sim), Math.max(move.strikeRadius, p.size * 0.5));
     for (const obstacle of sim.obstacles) {
       if (safeTarget(sim, obstacle) && Number.isFinite(contactAt(strike, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h))) {
         breakObstacle(sim, obstacle, events);
