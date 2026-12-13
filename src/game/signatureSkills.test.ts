@@ -25,6 +25,7 @@ import { drawSukunaAura, drawSukunaCuts, drawSukunaScreen, drawSukunaShrine, dra
 import { ARMIN } from './armin';
 import { drawArminBurst, drawArminGrapple, drawArminHeat, drawArminSkill } from './arminVfx';
 import { getPlayfieldFrame } from './playfield';
+import { drawColossalTitanForm } from './erenVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -714,7 +715,11 @@ test('Armin effects draw balanced Canvas geometry and cap the white flash at 0.1
     for (let i = 0; i < 158; i++) {
       for (const effect of state.signature!.effects) assert.equal(drawArminSkill(ctx, effect, 25), true);
       drawArminGrapple(ctx, state, 25);
-      if (state.isColossal) drawArminHeat(ctx, state, 960, 410);
+      if (state.isColossal) {
+        drawArminHeat(ctx, state, 960, 410);
+        drawColossalTitanForm(ctx, 165, state.player.y, state.player.size, 'run', state.time,
+          state.invincibleTimer, ARMIN.titan.duration, false, true);
+      }
       drawArminBurst(ctx, state, 960, 540, 25, 0.85, 410);
       assert.equal(depth, 0);
       stepSimulation(state, 1 / 120, idle);

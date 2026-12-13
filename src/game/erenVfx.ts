@@ -2212,7 +2212,7 @@ export function drawColossalTitanForm(
 
   // Crisp diegetic Colossal Titan countdown badge clearly above his crown (or clamped cleanly in view)
   if (timeLeft > 0.05) {
-    const labelY = Math.max(-445, -totalH * duckCompress - 16);
+    const labelY = -baseSize * duckCompress - 16;
     const barW = 134;
     const frac = Math.max(0, Math.min(1, timeLeft / Math.max(0.1, totalDuration)));
     ctx.save();
