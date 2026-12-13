@@ -3,6 +3,7 @@ import { ZENITSU } from './zenitsu';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
 import { ZORO } from './zoro';
+import { SAITAMA } from './saitama';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -22,7 +23,7 @@ export const ULTIMATE_SHOWCASE = {
   'gold-knight': { reach: 76, radius: 2, charge: 0.42 },
   levi: { reach: 31, charge: 0.32 },
   goku: { reach: 32, radius: 9, charge: 0.6 },
-  saitama: { reach: 78, radius: 2.6, charge: 0.31 },
+  saitama: { reach: SAITAMA.serious.reach, charge: SAITAMA.serious.charge },
   sukuna: { reach: 76, radius: 5, charge: 0.48 },
   eren: { reach: 9, height: 28, charge: 0.34 },
   armin: { reach: 10, height: 30, charge: 0.34 },
@@ -36,9 +37,10 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'rubber' | 'luffy-impact' | 'luffy-bounce'
   | 'tanjiro-water' | 'tanjiro-wheel' | 'tanjiro-rise' | 'tanjiro-dawn'
   | 'naruto-clone' | 'naruto-wind' | 'naruto-vortex' | 'naruto-chakra-wind' | 'naruto-chakra-vortex' | 'naruto-fox'
-  | 'zoro-cannon' | 'zoro-asura' | 'zoro-haki' | 'zoro-king';
+  | 'zoro-cannon' | 'zoro-asura' | 'zoro-haki' | 'zoro-king'
+  | 'saitama-combo' | 'saitama-serious' | 'saitama-serious-powered' | 'saitama-flip';
 
-const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'saitama', 'sukuna', 'jinwoo', 'prism-king']);
+const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'sukuna', 'jinwoo', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);
 
 export function isUltimateShowcase(skinId: string): skinId is keyof typeof ULTIMATE_SHOWCASE {

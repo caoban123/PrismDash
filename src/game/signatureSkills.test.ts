@@ -18,6 +18,8 @@ import { NARUTO } from './naruto';
 import { drawNarutoCloak, drawNarutoSkill } from './narutoVfx';
 import { ZORO } from './zoro';
 import { drawZoroHaki, drawZoroSkill } from './zoroVfx';
+import { SAITAMA } from './saitama';
+import { drawSaitamaFocus, drawSaitamaSkill } from './saitamaVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -432,6 +434,69 @@ test('Zoro sword paths, Asura spirits and Haki aura draw finite Canvas geometry'
   assert.deepEqual([...materials].sort(), ['zoro-asura', 'zoro-cannon', 'zoro-haki', 'zoro-king']);
 });
 
+test('Saitama combo staggers three punch lanes and preserves targets beyond its reach', () => {
+  const low = target('low', 558);
+  const high = target('high', 552, 105, 'sawblade');
+  const far = target('far', 44 + SAITAMA.combo.reach * 24 + 4);
+  const state = fixture('saitama', low, high, far);
+  advance(state, 0.48, fire);
+  assert.ok(low.destroyed && !high.destroyed);
+  advance(state, 0.35);
+  assert.ok(high.destroyed && !far.destroyed);
+  assert.equal(state.ammo, 12);
+});
+
+test('Saitama flips the ground with B and widens the next Serious Punch during focus', () => {
+  const edge = target('edge', 44 + SAITAMA.flip.reach * 24 - 6, 74, 'sawblade');
+  const far = target('far', 44 + SAITAMA.flip.reach * 24 + 6, 74, 'sawblade');
+  const powered = fixture('saitama', edge, far);
+  advance(powered, 0.36, strongest);
+  assert.equal(powered.energy, 0);
+  assert.equal(powered.ammo, 15);
+  assert.ok(!edge.destroyed);
+  advance(powered, 1.25);
+  assert.ok(edge.destroyed && !far.destroyed);
+
+  for (const [state, boosted] of [[fixture('saitama'), false], [powered, true]] as const) {
+    const high = target('high', 1680, 144, 'sawblade');
+    const edge = target('edge', 44 + SAITAMA.serious.reach * 24 - 6, 25, 'sawblade');
+    const far = target('far', 44 + SAITAMA.serious.reach * 24 + 6, 25, 'sawblade');
+    state.obstacles = [high, edge, far];
+    advance(state, 1.46, ultimate);
+    assert.equal(high.destroyed === true, boosted);
+    assert.ok(edge.destroyed && !far.destroyed);
+  }
+});
+
+test('Saitama pressure rings and terrain debris draw balanced Canvas paths', () => {
+  const state = fixture('saitama');
+  const materials = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth += 1;
+        if (name === 'restore') depth -= 1;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, ultimate]) {
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 190; i++) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawSaitamaSkill(ctx, state, effect, 25), true);
+        if (effect.stage === 'active' && effect.material) materials.add(effect.material);
+      }
+      if (state.invincibleTimer > 0) drawSaitamaFocus(ctx, state, 25);
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['saitama-combo', 'saitama-flip', 'saitama-serious', 'saitama-serious-powered']);
+});
+
 test('Every playable ultimate draws its own atmosphere and impact at wide and compact sizes', () => {
   const visuals = new Set<string>();
   const timing = { elapsed: 0.54, chargeDuration: 0.32, duration: 1.2, phase: 'beam' as const };
@@ -545,7 +610,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -572,7 +637,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion',
-    'luffy-impact', 'meteor', 'pressure', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
+    'luffy-impact', 'meteor', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;

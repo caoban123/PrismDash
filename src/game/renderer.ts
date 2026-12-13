@@ -21,6 +21,8 @@ import { NARUTO } from './naruto';
 import { drawNarutoCloak } from './narutoVfx';
 import { ZORO } from './zoro';
 import { drawZoroHaki } from './zoroVfx';
+import { SAITAMA } from './saitama';
+import { drawSaitamaFocus } from './saitamaVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -581,6 +583,9 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'saitama_punch':
+          if (ev.detail !== 'saitama-combo') this.spawnShockwave(ev.x, ev.y, 151, '#fff1dd', 0.42);
+          break;
         case 'zoro_sword':
           if (ev.detail === 'zoro-king') this.spawnShockwave(ev.x, ev.y, 137, '#70ffad', 0.48);
           break;
@@ -2203,7 +2208,8 @@ export class PrismDashRenderer {
     const legacyUltimate = sim.hollowPurple?.active ? sim.hollowPurple : null;
     const dawn = sim.signature?.effects.find((effect) => effect.material === 'tanjiro-dawn');
     const king = sim.signature?.effects.find((effect) => effect.material === 'zoro-king');
-    const formStrike = dawn ?? king;
+    const flip = sim.signature?.effects.find((effect) => effect.material === 'saitama-flip');
+    const formStrike = dawn ?? king ?? flip;
     const formStrikeCutIn = formStrike && {
       elapsed: formStrike.age,
       chargeDuration: formStrike.delay,
@@ -2412,6 +2418,8 @@ export class PrismDashRenderer {
           drawNarutoCloak(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'zoro') {
           drawZoroHaki(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'saitama') {
+          drawSaitamaFocus(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2865,6 +2873,12 @@ export class PrismDashRenderer {
         } : king ? {
           chargeMain: 'ENMA · TỤ HAKI', chargeSub: 'RORONOA ZORO', main: 'DIÊM VƯƠNG · TAM THIÊN',
           sub: `TAM KIẾM PHÁI · ${ZORO.king.reach}M`,
+        } : flip ? {
+          chargeMain: 'NGHIÊM TÚC · DỒN LỰC', chargeSub: 'SAITAMA', main: 'LẬT BÀN NGHIÊM TÚC',
+          sub: `SÓNG CHẤN ĐỘNG · ${SAITAMA.flip.reach}M`,
+        } : skin.id === 'saitama' ? {
+          chargeMain: 'NGHIÊM TÚC · TỤ LỰC', chargeSub: 'SAITAMA', main: 'CÚ ĐẤM NGHIÊM TÚC',
+          sub: `SÓNG ÁP LỰC · ${SAITAMA.serious.reach}M`,
         } : skin.id === 'zoro' ? {
           chargeMain: asuraHaki ? 'A TU LA · PHỦ HAKI' : 'CỬU KIẾM PHÁI · A TU LA',
           chargeSub: 'RORONOA ZORO', main: 'A TU LA · VONG GIẢ HÝ', sub: `BA ĐƯỜNG KIẾM · ${ZORO.asura.reach}M`,

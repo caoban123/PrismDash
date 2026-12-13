@@ -592,16 +592,19 @@ export function drawCharacterDomainBackdrop(
     ctx.restore();
   }
 
-  // 3. Saitama [B] or [Q] Serious Punch: Iconic black & white manga radial speed-lines around screen border!
-  if (skin.variant === 'saitama' && (isB || (hp && hp.active && hp.phase === 'beam'))) {
-    const isUltBurst = Boolean(hp && hp.active && hp.phase === 'beam' && hp.elapsed - hp.chargeDuration < 0.16);
+  const saitamaImpact = skin.variant === 'saitama' && sim.signature?.effects.find(
+    (effect) => effect.stage === 'active' && effect.material !== 'saitama-combo' && effect.age - effect.delay < 0.40,
+  );
+  if (saitamaImpact) {
+    const elapsed = saitamaImpact.age - saitamaImpact.delay;
+    const isUltBurst = elapsed < 0.13;
     ctx.save();
     if (isUltBurst) {
-      // Brief iconic black-and-white manga impact flash!
-      const ft = 1 - (hp!.elapsed - hp!.chargeDuration) / 0.16;
-      ctx.fillStyle = `rgba(255, 255, 255, ${(ft * 0.52).toFixed(3)})`;
+      const ft = 1 - elapsed / 0.13;
+      ctx.fillStyle = `rgba(255, 251, 235, ${(ft * 0.28).toFixed(3)})`;
       ctx.fillRect(0, 0, width, height);
     }
+    ctx.globalAlpha = 1 - elapsed / 0.40;
     ctx.strokeStyle = isUltBurst ? 'rgba(9, 9, 11, 0.78)' : 'rgba(255, 255, 255, 0.22)';
     ctx.lineWidth = isUltBurst ? 3.5 : 1.8;
     const cx = width * 0.45;

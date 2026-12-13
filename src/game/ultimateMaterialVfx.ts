@@ -45,6 +45,10 @@ const PALETTES = {
   'zoro-asura': ['#f6e8ff', '#9678f3', '#28164a'],
   'zoro-haki': ['#fff0d5', '#f64c63', '#430d25'],
   'zoro-king': ['#edfff3', '#35e591', '#082d24'],
+  'saitama-combo': ['#fff1cc', '#d9533d', '#9a2927'],
+  'saitama-serious': ['#fffdf2', '#ffe1b9', '#76504b'],
+  'saitama-serious-powered': ['#fffdf2', '#f88a69', '#883928'],
+  'saitama-flip': ['#fff4ce', '#f5a771', '#774236'],
 } as const;
 
 type Palette = readonly [string, string, string];

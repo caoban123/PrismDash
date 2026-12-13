@@ -383,6 +383,7 @@ export type GameEventType =
   | 'tanjiro_sword'
   | 'naruto_chakra'
   | 'zoro_sword'
+  | 'saitama_punch'
   | 'tanjiro_dawn_charge'
   | 'zenitsu_cut'
   | 'zenitsu_focus'

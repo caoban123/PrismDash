@@ -6,6 +6,7 @@ import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
 import { ZORO } from './zoro';
+import { SAITAMA } from './saitama';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -30,7 +31,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   ichigo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.ichigo.reach}m · vết chém`, form: 10 },
   sasuke: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sasuke.reach}m · mũi tên`, form: 10 },
   'gold-knight': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['gold-knight'].reach}m · cung quét`, form: 10 },
-  saitama: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.saitama.reach}m · sóng nén`, form: 10 },
+  saitama: { fire: `${SAITAMA.combo.reach}m · ba cú đấm`, ultimate: `${SAITAMA.serious.reach}m · sóng áp lực`, form: SAITAMA.flip.duration },
   sukuna: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sukuna.reach}m · tên lửa`, form: 10 },
   jinwoo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.jinwoo.reach}m · quân bóng`, form: 10 },
   'prism-king': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['prism-king'].reach}m · ba dải`, form: 10 },
@@ -264,6 +265,11 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     }
     if (!wasActive && effect.material?.startsWith('zoro-')) {
       events.push({ type: 'zoro_sword', ...next.from, detail: effect.material });
+    }
+    if (!wasActive && effect.material?.startsWith('saitama-')) {
+      const heavy = effect.material !== 'saitama-combo';
+      if (heavy) sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.48);
+      events.push({ type: 'saitama_punch', ...effect.origin, detail: effect.material });
     }
     const previous = wasActive ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
@@ -623,6 +629,27 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
       });
       return (isF ? spec.charge : 0) + (levels.length - 1) * spec.stagger + spec.travel;
     }
+    case 'saitama': {
+      if (isF) {
+        const { reach, radius, charge, stagger, travel } = SAITAMA.combo;
+        const lanes = [-12, 34, 86];
+        lanes.forEach((height, i) => {
+          const end = point(aim(reach - radius / PIXELS_PER_METER).x, Math.max(16, origin.y + height));
+          addEffect(runtime, 'fist', shape(origin, end, radius), charge + i * stagger, travel,
+            (t) => circle(mix(origin, end, t), radius), { material: 'saitama-combo' });
+        });
+        return charge + (lanes.length - 1) * stagger + travel;
+      }
+      const { reach, radius, poweredRadius, travel, linger } = SAITAMA.serious;
+      const maxRadius = powered ? poweredRadius : radius;
+      const end = aim(reach - maxRadius / PIXELS_PER_METER);
+      addEffect(runtime, 'impact', shape(origin, end, maxRadius), delay, travel + linger, (t) => {
+        const flight = Math.min(1, t * (travel + linger) / travel);
+        const radius = maxRadius * (0.42 + 0.58 * Math.sin(flight * Math.PI / 2));
+        return circle(mix(origin, end, flight), radius);
+      }, { material: powered ? 'saitama-serious-powered' : 'saitama-serious' });
+      return travel + linger;
+    }
     default:
       return 0;
   }
@@ -649,12 +676,6 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
       addEffect(runtime, 'slash', shape(origin, tip, meters(radius)), delay, 0.62,
         (t) => shape(origin, point(tip.x, origin.y + 240 - t * 300), meters(radius)), { material: 'gold' });
       return 0.62;
-    }
-    case 'saitama': {
-      const { reach, radius } = ULTIMATE_SHOWCASE.saitama;
-      const end = aim(reach - radius);
-      shot(runtime, 'impact', origin, end, meters(radius), delay, 0.52, { pierces: true, material: 'pressure' });
-      return 0.52;
     }
     case 'sukuna': {
       const { reach, radius } = ULTIMATE_SHOWCASE.sukuna;
@@ -835,6 +856,16 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
         return circle(point(p.x, p.y + 39 * Math.sin(flight * Math.PI)), radius);
       }, { material: 'zoro-king' });
     }
+    if (skinId === 'saitama') {
+      const { reach, radius, charge, travel, linger } = SAITAMA.flip;
+      const left = sim.player.x + sim.player.size;
+      const start = point(left, 23);
+      const end = point(left + meters(reach) - radius, 76);
+      addEffect(runtime, 'impact', shape(start, end, radius), charge, travel + linger, (t) => {
+        const flight = Math.min(1, t * (travel + linger) / travel);
+        return circle(mix(start, end, flight), radius * (0.32 + 0.68 * flight));
+      }, { material: 'saitama-flip' });
+    }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
@@ -868,12 +899,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }

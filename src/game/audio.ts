@@ -216,6 +216,14 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'saitama_punch': {
+        const combo = detail === 'saitama-combo';
+        const flip = detail === 'saitama-flip';
+        this.playTone(combo ? 149 : 79, 'sine', now, combo ? 0.10 : 0.40, combo ? 0.13 : 0.22, combo ? 53 : 33);
+        this.playNoiseBurst(now, combo ? 0.10 : 0.44, combo ? 0.09 : 0.16, flip ? 960 : 1840, 380);
+        if (flip) this.playNoiseBurst(now + 0.12, 0.48, 0.08, 510, 330);
+        break;
+      }
       case 'zoro_sword': {
         const king = detail === 'zoro-king';
         const cannon = detail === 'zoro-cannon';
