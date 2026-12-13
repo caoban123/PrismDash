@@ -10,10 +10,11 @@ import { JINWOO } from './jinwoo';
 import { GOKU } from './goku';
 import { LEVI } from './levi';
 import { STEVE } from './steve';
+import { MARIO } from './mario';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
-  'plumber-hero': { reach: 27, radius: 5, charge: 0.32 },
+  'plumber-hero': { reach: MARIO.shell.reach, radius: MARIO.shell.blast, charge: MARIO.shell.charge },
   'steve-miner': { reach: STEVE.tnt.reach, charge: STEVE.tnt.charge },
   vegeta: { reach: 78, radius: 3, charge: 0.65 },
   'dan-brawler': { reach: 9, radius: 4, charge: 0.32 },
@@ -51,7 +52,8 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'jinwoo-daggers' | 'jinwoo-echo' | 'jinwoo-authority' | 'jinwoo-legion-beam'
   | 'goku-ki' | 'goku-kamehameha' | 'goku-instinct-beam' | 'goku-warp'
   | 'levi-spin' | 'levi-crescent'
-  | 'steve-pickaxe' | 'steve-tnt' | 'steve-fuse' | 'steve-fill' | 'steve-summon' | 'steve-lightning';
+  | 'steve-pickaxe' | 'steve-tnt' | 'steve-fuse' | 'steve-fill' | 'steve-summon' | 'steve-lightning'
+  | 'mario-fire' | 'mario-rainbow-fire' | 'mario-shell' | 'mario-dive' | 'mario-wave' | 'mario-mega';
 
 const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);

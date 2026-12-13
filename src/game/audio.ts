@@ -230,6 +230,29 @@ export class GameAudioEngine {
         this.playNoiseBurst(now, 0.24, 0.12, 2700, 513);
         this.playTone(120, 'sine', now, 0.15, 0.087, 58);
         break;
+      case 'mario_fire':
+        this.playTone(540, 'triangle', now, 0.12, 0.057, 180);
+        break;
+      case 'mario_coin':
+        this.playTone(680, 'square', now, 0.045, 0.034, 790);
+        this.playTone(1060, 'triangle', now + 0.045, 0.15, 0.051, 1310);
+        break;
+      case 'mario_shell':
+        this.playNoiseBurst(now, 0.16, 0.075, 1500, 390);
+        this.playTone(detail === 'mega' ? 166 : 240, 'triangle', now, 0.21, 0.085, 540);
+        break;
+      case 'mario_launch':
+        this.playTone(detail === '1-UP!' ? 560 : 268, 'triangle', now, 0.09, 0.037, 605);
+        break;
+      case 'mario_wave':
+        this.playNoiseBurst(now, 0.26, 0.13, 3400, 490);
+        this.playTone(138, 'sine', now, 0.24, 0.092, 49);
+        break;
+      case 'mario_star':
+        for (const [i, tone] of [415, 523, 784, 932].entries()) {
+          this.playTone(tone, 'triangle', now + 0.16 + i * 0.055, 0.19, 0.05, tone * 1.05);
+        }
+        break;
       case 'steve_pickaxe':
         this.playNoiseBurst(now, 0.07, 0.07, 2500, 900);
         break;

@@ -14,11 +14,12 @@ import { JINWOO, type ShadowMinion, type ShadowSample } from './jinwoo';
 import { GOKU, type GokuAfterimage } from './goku';
 import { LEVI, type LeviBlitz } from './levi';
 import { STEVE, type SteveCrack, type SteveXp } from './steve';
+import { MARIO, marioFireBounce, marioShellStops, type MarioLaunch } from './mario';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
   'steve-miner': { fire: `${STEVE.pickaxe.reach}m · hút XP`, ultimate: `${STEVE.tnt.reach}m · TNT nảy`, form: STEVE.creative.duration },
-  'plumber-hero': { fire: '16m · nảy sàn', ultimate: `${ULTIMATE_SHOWCASE['plumber-hero'].reach}m · vùng lửa`, form: 6 },
+  'plumber-hero': { fire: `${MARIO.fire.reach}m · bật xu`, ultimate: `${MARIO.shell.reach}m · bổ nhào`, form: MARIO.star.duration },
   levi: { fire: `${LEVI.spin.reach}m · giữ độ cao`, ultimate: `${LEVI.blitz.reach}m · tối đa ${LEVI.blitz.maxTargets} mục tiêu`, form: LEVI.awakening.duration },
   gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
   goku: { fire: `${GOKU.ki.reach}m · ba quả Ki`, ultimate: `${GOKU.beam.reach}m · tia bám độ cao`, form: GOKU.instinct.duration },
@@ -141,6 +142,9 @@ export interface SignatureRuntime {
   steveCracks?: SteveCrack[];
   steveMining?: Obstacle[];
   steveCreativeAt?: number;
+  marioStarAt?: number;
+  marioLaunches?: MarioLaunch[];
+  marioCoins?: Array<Point & { at: number }>;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -392,13 +396,18 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     const contacts: { obstacle: Obstacle; at: number; sweep: SkillShape }[] = [];
     for (const obstacle of sim.obstacles) {
       if (effect.strikeEnd !== undefined && effect.age - effect.delay > effect.duration * effect.strikeEnd) break;
-      if (!safeTarget(sim, obstacle) || effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
+      if (!safeTarget(sim, obstacle, effect.material === 'mario-mega') ||
+          effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
       const y = getObstacleDynamicY(obstacle, sim.time);
       const top = y + obstacle.h;
       // TNT drops onto spike tips below its arc so the fuse lands where the blast can reach the trap.
-      const hitSweep = effect.material === 'steve-tnt' && obstacle.kind.endsWith('spike')
-        ? shape(point(sweep.from.x, Math.min(sweep.from.y, top)), point(sweep.to.x, Math.min(sweep.to.y, top)), sweep.radius)
-        : sweep;
+      let hitSweep = sweep;
+      if (effect.material === 'steve-tnt' && obstacle.kind.endsWith('spike')) {
+        hitSweep = shape(point(sweep.from.x, Math.min(sweep.from.y, top)), point(sweep.to.x, Math.min(sweep.to.y, top)), sweep.radius);
+      } else if (effect.material === 'mario-mega' || (effect.material === 'mario-shell' && marioShellStops(obstacle))) {
+        const fitY = (height: number) => Math.max(y, Math.min(top, height));
+        hitSweep = shape(point(sweep.from.x, fitY(sweep.from.y)), point(sweep.to.x, fitY(sweep.to.y)), sweep.radius);
+      }
       const at = contactAt(hitSweep, obstacle.x, y, obstacle.w, obstacle.h);
       if (Number.isFinite(at)) contacts.push({ obstacle, at, sweep: hitSweep });
     }
@@ -1083,6 +1092,96 @@ function castSteve(
   return spec.travel + spec.fuse + 0.12;
 }
 
+function launchMarioObstacle(
+  sim: SimulationState, runtime: SignatureRuntime, obstacle: Obstacle, events: GameEvent[], detail?: string,
+): boolean {
+  if (obstacle.destroyed || !isDestructibleObstacle(obstacle, true)) return false;
+  const at = positionOf(obstacle, sim);
+  const snapshot = { ...obstacle, y: at.y - obstacle.h / 2, moveAmpY: 0 };
+  markDestroyed(sim, obstacle, events, false);
+  (runtime.marioLaunches ??= []).push({ obstacle: snapshot, at: sim.time, vx: 195 + Math.min(150, sim.speed * 0.28), spin: 12 });
+  events.push({ type: 'mario_launch', ...at, detail });
+  return true;
+}
+
+function castMario(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const powered = sim.invincibleTimer > 0;
+  if (slot === 'F') {
+    const { reach, radius, delay: stagger, travel, drop, coinEnergy } = MARIO.fire;
+    const count = powered ? 3 : 2;
+    const r = powered ? radius * 1.5 : radius;
+    for (let i = 0; i < count; i++) {
+      const end = point(origin.x + meters(reach) - r, r);
+      const bounceCount = i === 0 ? 3 : 4;
+      const peak = powered ? 38 + i * 29 : 24 + i * 12;
+      addEffect(runtime, 'fire', shape(origin, end, r), powered ? 0 : i * stagger, travel + i * 0.025, (t, state) => {
+        const x = mix(origin, end, t).x;
+        if (t < drop) return circle(point(x, r + Math.max(10, origin.y - r) * (1 - (t / drop) ** 1.45)), r);
+        const bounce = marioFireBounce(t, bounceCount);
+        const lastGround = mix(origin, end, drop + Math.floor(bounce) * (1 - drop) / (bounceCount - 1));
+        if (terrainAt(lastGround, state)) return null;
+        const u = bounce % 1;
+        return circle(point(x, r + 4 * peak * u * (1 - u)), r);
+      }, {
+        material: powered ? 'mario-rainbow-fire' : 'mario-fire', pierces: false,
+        targetable: (target) => target.kind.endsWith('spike') || target.kind === 'sawblade',
+        onHit: (target, state, _at, impacts) => {
+          if (!breakObstacle(state, target, impacts, false)) return;
+          state.energy = Math.min(state.maxEnergy, state.energy + coinEnergy);
+          const coin = positionOf(target, state);
+          (runtime.marioCoins ??= []).push({ ...coin, at: state.time });
+          impacts.push({ type: 'mario_coin', ...coin, detail: '+100' });
+        },
+      });
+    }
+    events.push({ type: 'mario_fire', ...origin });
+    return travel + (count - 1) * (0.025 + (powered ? 0 : stagger));
+  }
+
+  const { reach, radius, travel, dive, blast, wave } = MARIO.shell;
+  const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+  const frame = getPlayfieldFrame(width, height, sim.player.x);
+  const maxY = frame.groundScreenY / frame.scale;
+  const r = powered ? radius * MARIO.star.shellScale : radius;
+  const start = point(origin.x, powered ? 66 : 24);
+  const end = point(Math.max(origin.x + meters(reach), powered ? frame.cameraX + width / frame.scale : 0) - r, start.y);
+  let hits = 0;
+  const launch = (target: Obstacle, state: SimulationState, impacts: GameEvent[]) => {
+    const label = ['+200', '+400', '+800', '1-UP!'][Math.min(hits, 3)];
+    if (launchMarioObstacle(state, runtime, target, impacts, label)) hits++;
+  };
+  addEffect(runtime, 'fire', shape(start, end, r), delay, travel, (t) => circle(mix(start, end, t), r), {
+    material: powered ? 'mario-mega' : 'mario-shell',
+    targetable: (target) => getObstacleDynamicY(target, sim.time) < maxY && (powered ||
+      marioShellStops(target) || target.kind.endsWith('spike') || target.kind === 'sawblade'),
+    stopsOn: !powered ? marioShellStops : undefined,
+    onHit: (target, state, _at, impacts) => {
+      if (powered || !marioShellStops(target)) launch(target, state, impacts);
+    },
+    onEnd: powered ? undefined : (at) => {
+      const landing = point(at.x + 22, Math.max(44, at.y * 0.44));
+      addEffect(runtime, 'fire', shape(at, landing, r), 0, dive, (t) =>
+        circle(point(mix(at, landing, t).x, Math.max(26, mix(at, landing, t).y) + 82 * Math.sin(Math.PI * t)), r), {
+        material: 'mario-dive', targetable: () => false,
+        onEnd: (impact, state, impacts) => {
+          const pulse = circle(impact, meters(blast));
+          const targets = state.obstacles.filter((target) => !target.destroyed && isDestructibleObstacle(target, true) &&
+            Number.isFinite(contactAt(pulse, target.x, getObstacleDynamicY(target, state.time), target.w, target.h)));
+          targets.sort((a, b) => a.x - b.x);
+          for (const target of targets) launch(target, state, impacts);
+          state.shakeTrauma = Math.max(0.55, state.shakeTrauma);
+          impacts.push({ type: 'mario_wave', ...impact });
+          addEffect(runtime, 'impact', pulse, 0, wave, undefined, { material: 'mario-wave', targetable: () => false });
+        },
+      });
+    },
+  });
+  events.push({ type: 'mario_shell', ...start, detail: powered ? 'mega' : undefined });
+  return travel + (powered ? 0 : dive + 0.17);
+}
+
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
   const isF = slot === 'F';
   const powered = sim.invincibleTimer > 0;
@@ -1320,7 +1419,8 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
 function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, events: GameEvent[]): boolean {
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
-  const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku' || skinId === 'steve-miner') && sim.invincibleTimer > 0);
+  const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku' || skinId === 'steve-miner' ||
+    skinId === 'plumber-hero') && sim.invincibleTimer > 0);
   const delay = instant ? 0 : sim.isColossal ? ARMIN.steam.charge
     : skinId === 'jinwoo' && sim.invincibleTimer > 0 ? JINWOO.legion.beamCharge
     : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : 0.32;
@@ -1338,24 +1438,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castLevi(sim, runtime, slot, origin, events);
   } else if (skinId === 'steve-miner') {
     duration = castSteve(sim, runtime, slot, origin, delay, events);
-  } else if (skinId === 'plumber-hero' && slot === 'F') {
-    duration = 0.82;
-    for (let n = 0; n < 3; n += 1) {
-      addEffect(runtime, 'fire', circle(origin, 13), n * 0.11, 0.6, (t, state) => {
-        const position = point(origin.x + meters(16) * t, 13 + Math.abs(Math.sin(t * Math.PI * 3)) * 41);
-        return terrainAt(position, state) ? null : circle(position, 13);
-      }, { pierces: false });
-    }
   } else if (skinId === 'plumber-hero') {
-    duration = 1.72;
-    const { reach, radius } = ULTIMATE_SHOWCASE['plumber-hero'];
-    const destination = horizontal(reach);
-    addEffect(runtime, 'fire', shape(origin, destination, 32), delay, 0.52,
-      (t) => circle(mix(origin, destination, t), 32), {
-        pierces: false,
-        material: 'star',
-        onEnd: (hit) => addEffect(runtime, 'fire', circle(hit, meters(radius)), 0, 1.2, undefined, { material: 'embers' }),
-      });
+    duration = castMario(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'gojo' && slot === 'F') {
     addEffect(runtime, 'impact', shape(origin, horizontal(8), 25), 0, 0.26, undefined, {
       onHit: (obstacle, state, _hit, events) => {
@@ -1435,6 +1519,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     if (skinId === 'armin') startArminColossal(sim, runtime, events);
     if (skinId === 'goku') awakenGoku(sim, runtime, events);
     if (skinId === 'steve-miner') runtime.steveCreativeAt = sim.time;
+    if (skinId === 'plumber-hero') runtime.marioStarAt = sim.time;
     if (skinId === 'levi') {
       runtime.leviAwakenAt = sim.time;
       const pulse = circle(playerCenter(sim), LEVI.awakening.burst);
@@ -1497,7 +1582,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain'
         : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise'
           : skinId === 'goku' ? 'goku_instinct' : skinId === 'levi' ? 'levi_awaken'
-            : skinId === 'steve-miner' ? 'steve_creative' : 'invincible_start';
+            : skinId === 'steve-miner' ? 'steve_creative' : skinId === 'plumber-hero' ? 'mario_star' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -1529,12 +1614,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (skinId !== 'levi' && skinId !== 'steve-miner' && (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
+      if (skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && skinId !== 'levi' && skinId !== 'steve-miner' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -1544,6 +1629,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   }
   advanceEffects(sim, runtime, dt, events);
   if (skinId === 'steve-miner') advanceSteve(sim, runtime, dt, events);
+  if (runtime.marioLaunches?.length) runtime.marioLaunches = runtime.marioLaunches.filter((launch) => sim.time - launch.at < MARIO.launch.life);
+  if (runtime.marioCoins?.length) runtime.marioCoins = runtime.marioCoins.filter((coin) => sim.time - coin.at < MARIO.fire.coinLife);
   if (skinId === 'levi') advanceLevi(sim, runtime, events);
   if (runtime.gokuImages?.length) runtime.gokuImages = runtime.gokuImages.filter((image) => sim.time - image.at < GOKU.instinct.afterimage);
   if (skinId === 'jinwoo') updateShadowLegion(sim, runtime, events);
@@ -1587,10 +1674,7 @@ export function absorbSignatureHit(
     events.push({ type: 'goku_counter', ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h });
     return true;
   }
-  if (runtime.skinId === 'plumber-hero' && (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) {
-    breakObstacle(sim, obstacle, events);
-    return true;
-  }
+  if (runtime.skinId === 'plumber-hero') return launchMarioObstacle(sim, runtime, obstacle, events);
   if (runtime.skinId === 'zenitsu' && runtime.zenitsuDodgeAt === sim.time &&
       (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
   if (!runtime.charges) return false;

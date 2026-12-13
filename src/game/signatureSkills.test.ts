@@ -31,6 +31,8 @@ import { GOKU } from './goku';
 import { drawGokuAura, drawGokuAwaken, drawGokuSkill, drawGokuSky } from './gokuVfx';
 import { LEVI } from './levi';
 import { STEVE } from './steve';
+import { MARIO } from './mario';
+import { drawMarioSkill, drawMarioStarSky, drawMarioWorld } from './marioVfx';
 import { drawPixelCharacter } from './pixelCharacter';
 import { drawSteveCreative, drawSteveSkill, drawSteveWorld } from './steveVfx';
 import { drawLeviBlitz, drawLeviScreen, drawLeviSkill, drawLeviWind } from './leviVfx';
@@ -167,27 +169,66 @@ test('Steve floats in Creative, breaks repeated contact hazards, and previews fi
   assert.ok(inside.destroyed && !outside.destroyed);
 });
 
-test('Plumber bouncing fire is blocked by a pit and the star burst persists at impact', () => {
+test('Mario throws two bouncing fireballs that pop coins and stop at unsupported landings', () => {
   const beyond = target('beyond', 300);
   const pit = { ...target('pit', 110, -150, 'pit'), w: 95 };
   const fireballs = fixture('plumber-hero', beyond, pit);
-  advance(fireballs, 0.8, fire);
+  advance(fireballs, 0, fire);
+  const pair = fireballs.signature?.effects;
+  assert.ok(pair);
+  assert.equal(pair.length, 2);
+  const shot = pair[0];
+  assert.ok(shot);
+  const empty = fixture('plumber-hero');
+  const end = shot.track(1, empty);
+  assert.ok(end);
+  assert.equal(end.to.x + end.radius - shot.origin.x, MARIO.fire.reach * 24);
+  for (const [i, ball] of pair.entries()) {
+    const hops = 2 + i;
+    for (let bounce = 0; bounce < hops; bounce++) {
+      const ground = MARIO.fire.drop + (1 - MARIO.fire.drop) * bounce / hops;
+      const apex = ground + (1 - MARIO.fire.drop) * 0.5 / hops;
+      assert.ok(Math.abs((ball.track(ground, empty)?.to.y ?? 0) - MARIO.fire.radius) < 0.001);
+      assert.ok((ball.track(apex, empty)?.to.y ?? 0) > MARIO.fire.radius + 20);
+    }
+  }
+  assert.equal(shot.track(MARIO.fire.drop, fireballs), null);
+  advance(fireballs, 0.8);
   assert.ok(!beyond.destroyed);
-  const first = target('first', 154);
-  const second = target('second', 190);
-  const far = target('far', 385);
-  const star = fixture('plumber-hero', first, second, far);
-  advance(star, 0.85, ultimate);
-  assert.equal(first.destroyed, true);
-  assert.equal(second.destroyed, true);
-  assert.ok(!far.destroyed);
-  assert.ok(star.signature?.effects.some((effect) => effect.duration === 1.2));
-  const defense = fixture('plumber-hero', target('contact-spike', 24));
-  advance(defense, 0, form);
-  assert.equal(defense.obstacles[0].destroyed, true);
-  defense.obstacles = [target('laser', 20, 15, 'overhead_beam')];
-  advance(defense, 0);
-  assert.equal(defense.status, 'crashed');
+
+  const spike = target('spike', 105);
+  const runner = fixture('plumber-hero', spike);
+  runner.energy = 0;
+  advance(runner, 0.2, fire);
+  assert.ok(spike.destroyed);
+  assert.equal(runner.signature?.marioCoins?.length, 1);
+  assert.equal(runner.energy, MARIO.fire.coinEnergy);
+  assert.equal(runner.signature?.marioLaunches, undefined);
+});
+
+test('Super Star lasts ten seconds, flings every contact hazard and empowers F and Q', () => {
+  const mario = fixture('plumber-hero');
+  advance(mario, 0, form);
+  assert.equal(mario.invincibleTimer, MARIO.star.duration);
+  for (const [i, kind] of (['spike', 'sawblade', 'block', 'overhead_beam'] as const).entries()) {
+    const hazard = target(`contact-${i}`, 24, 15, kind);
+    mario.obstacles = [hazard];
+    advance(mario, 0);
+    assert.ok(hazard.destroyed && mario.status === 'running', kind);
+  }
+  assert.deepEqual(mario.signature?.marioLaunches?.map((launch) => launch.obstacle.kind), ['spike', 'sawblade', 'block', 'overhead_beam']);
+  advance(mario, 0, fire);
+  assert.equal(mario.signature?.effects.filter((effect) => effect.material === 'mario-rainbow-fire' && effect.stage === 'active').length, 3);
+  advance(mario, 0.8);
+  const high = target('high', 234, 138, 'overhead_beam');
+  const far = target('far', 890, 0, 'block');
+  mario.obstacles = [high, far];
+  advance(mario, 0, ultimate);
+  assert.equal(mario.signature?.effects.find((effect) => effect.material === 'mario-mega')?.shape.radius, MARIO.shell.radius * MARIO.star.shellScale);
+  advance(mario, 0.5);
+  assert.ok(high.destroyed && far.destroyed);
+  advance(mario, 9);
+  assert.equal(mario.invincibleTimer, 0);
 });
 
 test('Levi F spins without an anchor and holds only his altitude for a quarter second', () => {
@@ -1219,24 +1260,71 @@ test('Steve renders each skill phase, Creative chat, and the armor glint with fi
   assert.equal(seen.size, 11);
 });
 
-test('Star travels 27m before bursting, leaving a five-meter field for 1.2s', () => {
-  const plumber = fixture('plumber-hero');
-  advance(plumber, 0.12, ultimate);
-  const shot = plumber.signature?.effects[0];
-  assert.ok(shot);
-  assert.equal(shot.shape.to.x - shot.shape.from.x, ULTIMATE_SHOWCASE['plumber-hero'].reach * 24);
-  advance(plumber, 0.8);
-  const field = plumber.signature?.effects.find((effect) => effect.material === 'embers');
-  assert.ok(field);
-  assert.equal(field.duration, 1.2);
-  assert.equal(field.shape.radius, ULTIMATE_SHOWCASE['plumber-hero'].radius * 24);
-  assert.equal(field.shape.from.x, 44 + ULTIMATE_SHOWCASE['plumber-hero'].reach * 24);
-  const inside = target('inside', field.shape.from.x + field.shape.radius - 4);
-  const outside = target('outside', field.shape.from.x + field.shape.radius + 4);
-  plumber.obstacles = [inside, outside];
-  advance(plumber, 0.1);
-  assert.equal(inside.destroyed, true);
-  assert.ok(!outside.destroyed);
+test('Blue shell bowls through low traps, scores a combo and dives before blasting ground and air', () => {
+  const low = [160, 238, 310, 398].map((x) => target(`low-${x}`, x));
+  const beam = target('beam', 560, 145, 'overhead_beam');
+  const saw = target('saw', 614, 102, 'sawblade');
+  const floor = target('floor', 660);
+  const outside = target('outside', 910);
+  const mario = fixture('plumber-hero', ...low, beam, saw, floor, outside);
+  const combo: string[] = [];
+  for (let i = 0; i < 42; i++) {
+    const events = stepSimulation(mario, 1 / 120, i === 0 ? ultimate : idle);
+    for (const event of events) if (event.type === 'mario_launch' && event.detail) combo.push(event.detail);
+  }
+  assert.deepEqual(combo, ['+200', '+400', '+800', '1-UP!']);
+  assert.ok(mario.signature?.effects.some((effect) => effect.material === 'mario-dive'));
+  assert.ok(!beam.destroyed && !saw.destroyed && !floor.destroyed);
+  advance(mario, 0.25);
+  assert.ok(beam.destroyed && saw.destroyed && floor.destroyed && !outside.destroyed);
+  assert.ok(mario.signature?.effects.some((effect) => effect.material === 'mario-wave'));
+});
+
+test('A shell with a clear path reaches 75m before diving', () => {
+  const mario = fixture('plumber-hero');
+  advance(mario, 0, ultimate);
+  const shell = mario.signature?.effects[0];
+  assert.ok(shell);
+  assert.equal(shell.shape.to.x + shell.shape.radius - shell.origin.x, MARIO.shell.reach * 24);
+  advance(mario, MARIO.shell.charge + MARIO.shell.travel + 0.03);
+  assert.ok(mario.signature?.effects.some((effect) => effect.material === 'mario-dive'));
+  advance(mario, MARIO.shell.dive);
+  assert.ok(mario.signature?.effects.some((effect) => effect.material === 'mario-wave'));
+});
+
+test('Mario effects render finite geometry and balance Canvas state', () => {
+  const seen = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const powered of [false, true]) {
+    for (const command of [fire, ultimate]) {
+      const mario = fixture('plumber-hero', target('spike', 120), target('beam', 400, 90, 'overhead_beam'));
+      if (powered) {
+        advance(mario, 0, form);
+        drawMarioStarSky(ctx, mario, 580, 420);
+      }
+      advance(mario, 0, command);
+      for (let i = 0; i < 125; i++) {
+        for (const effect of mario.signature?.effects ?? []) {
+          assert.equal(drawMarioSkill(ctx, mario, effect, -30), true);
+          seen.add(effect.material ?? '');
+        }
+        drawMarioWorld(ctx, mario, -30);
+        advance(mario, 0);
+      }
+    }
+  }
+  assert.equal(seen.size, 6);
+  assert.equal(depth, 0);
 });
 
 test('Gojo reaches 78m with the expanding sphere and preserves the untouched pit', () => {
@@ -1280,7 +1368,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'steve-miner', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'steve-miner', 'plumber-hero', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -1306,8 +1394,8 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'gold', 'haki', 'indra', 'ink', 'ion',
-    'luffy-impact', 'prism', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
+  assert.deepEqual([...materials].sort(), ['flash', 'gold', 'haki', 'indra', 'ink', 'ion',
+    'luffy-impact', 'prism', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;

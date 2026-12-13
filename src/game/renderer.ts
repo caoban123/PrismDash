@@ -33,6 +33,8 @@ import { drawGokuAura, drawGokuAwaken, drawGokuSky } from './gokuVfx';
 import { LEVI } from './levi';
 import { drawLeviScreen, drawLeviWind } from './leviVfx';
 import { drawSteveCreative } from './steveVfx';
+import { MARIO } from './mario';
+import { drawMarioStarSky, marioHue } from './marioVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -603,6 +605,19 @@ export class PrismDashRenderer {
           }
           break;
         }
+        case 'mario_coin':
+          this.spawnCallout(ev.x + 19, ev.y + 38, '+100', '#fde047');
+          for (let i = 0; i < 8; i++) {
+            this.spawnParticle(ev.x, ev.y, (i - 3.5) * 42, 75 + i * 20, 3 + i % 3, 0.27,
+              i % 2 ? '#fff6b0' : '#ff8629', 'diamond');
+          }
+          break;
+        case 'mario_launch':
+          if (ev.detail) this.spawnCallout(ev.x, ev.y + 40, ev.detail, ev.detail === '1-UP!' ? '#b6fc59' : '#c9f5ff');
+          break;
+        case 'mario_wave':
+          this.spawnShockwave(ev.x, ev.y, 180, '#7dd3fc', 0.34);
+          break;
         case 'steve_block': {
           const palette = ev.detail === 'tnt' ? ['#f8fafc', '#94a3b8', '#f97316']
             : ev.detail === 'fill' ? ['#ffffff', '#ecfeff', '#a5f3fc']
@@ -2315,7 +2330,9 @@ export class PrismDashRenderer {
       phase: formStrike.stage === 'warning' ? 'charge' as const : 'beam' as const,
     };
     const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
-    const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin';
+    const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin' ||
+      skin.id === 'plumber-hero';
+    const marioStar = skin.id === 'plumber-hero' && sim.invincibleTimer > 0;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2343,6 +2360,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'jinwoo' && sim.invincibleTimer > 0) drawJinwooNight(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'goku' && sim.invincibleTimer > 0) drawGokuSky(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'levi' && sim.invincibleTimer > 0) drawLeviWind(ctx, sim, width, height);
+    if (phase !== 'title' && marioStar) drawMarioStarSky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2432,6 +2450,23 @@ export class PrismDashRenderer {
         } else {
           this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
         }
+      }
+
+      for (const launch of sim.signature?.marioLaunches ?? []) {
+        const { obstacle } = launch;
+        const t = sim.time - launch.at;
+        const centerX = obstacle.x + obstacle.w * 0.5 - cameraX;
+        const centerY = -obstacle.y - obstacle.h * 0.5;
+        const x = centerX + launch.vx * t;
+        const y = centerY - MARIO.launch.speed * t + MARIO.launch.gravity * t * t * 0.5;
+        if (x + obstacle.w < 0 || x - obstacle.w > width / scale || y > (height - groundScreenY) / scale + obstacle.h) continue;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(t * launch.spin);
+        ctx.scale(1, -1);
+        ctx.translate(-centerX, -centerY);
+        this.drawObstacle(ctx, obstacle, cameraX, launch.at, biome, beatPulse);
+        ctx.restore();
       }
 
       // Resolve current pixel-art animation state for player & afterimages
@@ -2547,7 +2582,7 @@ export class PrismDashRenderer {
           drawJinwooAura(ctx, sim, cameraX);
         } else if (skin.id === 'goku') {
           drawGokuAura(ctx, sim, skin, cameraX);
-        } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu' && skin.id !== 'steve-miner') {
+        } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu' && skin.id !== 'steve-miner' && !marioStar) {
           drawCharacterFormOverlay(
             ctx,
             skin,
@@ -2726,6 +2761,7 @@ export class PrismDashRenderer {
             ctx.scale(softSX, softSY);
             ctx.translate(0, -p.size * 0.5);
           }
+          if (marioStar) ctx.filter = `hue-rotate(${marioHue(sim.time)}deg) saturate(1.65) brightness(1.32)`;
           drawPixelCharacter(ctx, skin, p.size, {
             anim: playerAnim,
             time: this.ambientTime,
@@ -3019,6 +3055,11 @@ export class PrismDashRenderer {
           compact: true,
           chargeMain: 'CHÂM NGÒI TNT', chargeSub: 'STEVE',
           main: instant ? 'MƯA TNT & SÉT' : 'PHÁO TNT', sub: instant ? '/summon' : 'STEVE',
+        } : skin.id === 'plumber-hero' ? {
+          compact: true,
+          chargeMain: 'MAI RÙA XANH · LẤY ĐÀ', chargeSub: 'MARIO',
+          main: instant ? 'MAI RÙA KHỔNG LỒ' : 'MAI RÙA XANH CÓ CÁNH',
+          sub: instant ? 'SUPER STAR · MEGA SHELL' : `BỔ NHÀO · ${MARIO.shell.reach}M`,
         } : dawn ? {
           chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
           sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,

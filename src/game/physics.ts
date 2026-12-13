@@ -10,6 +10,7 @@ import type { InputCommand } from './gestureController';
 import { absorbSignatureHit, advanceGokuBeam, advanceSignatureMovement, signatureLanded, stepSignatureSkills, takeLuffyBounce } from './signatureSkills';
 import { ARMIN } from './armin';
 import { STEVE } from './steve';
+import { MARIO } from './mario';
 import { LUFFY } from './luffy';
 import { usesLegacyFireAndForm } from './ultimateShowcase';
 import type {
@@ -778,12 +779,13 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const isInvincible = isArminColossalTitan || (legacyFireAndForm && (state.invincibleTimer > 0 || isErenAttackTitan));
   const isGodMode = isInvincible || isTraining;
   const steveFlying = signature?.skinId === 'steve-miner' && state.invincibleTimer > 0;
+  const marioStar = signature?.skinId === 'plumber-hero' && state.invincibleTimer > 0;
   const hoverHeight = steveFlying ? STEVE.creative.lift : 0;
-  const hasPitProtection = steveFlying || (isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0));
+  const hasPitProtection = steveFlying || marioStar || (isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0));
   const smashColor = isErenFoundingTitan ? '#4ade80' : isArminColossalTitan ? '#fb923c' : isInvincible ? '#facc15' : '#2ceaa3';
 
   // Smoothly approach target speed
-  const targetSpeed = state.baseSpeed * state.speedMultiplier * (isArminColossalTitan ? ARMIN.titan.speed : 1);
+  const targetSpeed = state.baseSpeed * state.speedMultiplier * (isArminColossalTitan ? ARMIN.titan.speed : marioStar ? MARIO.star.speed : 1);
   state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 6);
 
   // Buffer inputs
@@ -1499,7 +1501,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         p.y <= topY + 8;
 
       if (landingOnTop || ridingMovingDown) {
-        if (steveFlying && absorbSignatureHit(state, obs, prevX, events)) continue;
+        if ((steveFlying || marioStar) && absorbSignatureHit(state, obs, prevX, events)) continue;
         p.y = topY;
         p.vy = 0;
         landed = true;

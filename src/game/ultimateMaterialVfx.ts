@@ -77,6 +77,12 @@ const PALETTES = {
   'steve-fill': ['#ecfeff', '#22d3ee', '#0e7490'],
   'steve-summon': ['#ffffff', '#22d3ee', '#ef4444'],
   'steve-lightning': ['#ffffff', '#67e8f9', '#a855f7'],
+  'mario-fire': ['#fff4b1', '#ff6b00', '#e52521'],
+  'mario-rainbow-fire': ['#fff4b1', '#f472b6', '#a855f7'],
+  'mario-shell': ['#effbff', '#5ac8ff', '#2563eb'],
+  'mario-dive': ['#effbff', '#60a5fa', '#143ba4'],
+  'mario-wave': ['#effbff', '#38bdf8', '#2563eb'],
+  'mario-mega': ['#ffffff', '#fb7185', '#3b82f6'],
 } as const;
 
 type Palette = readonly [string, string, string];
