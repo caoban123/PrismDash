@@ -389,6 +389,12 @@ export class RobustGestureBrain {
     detectForVideo: (image: HTMLCanvasElement, timestampMs: number) => MediaPipeResult;
     close?: () => void;
   } | null = null;
+  private worker: Worker | null = null;
+  private workerReady = false;
+  private workerBusy = false;
+  private workerFailed = false;
+  private workerDelegate: 'GPU' | 'CPU' | 'main' = 'main';
+  private workerSessionId = 0;
   private video: HTMLVideoElement | null = null;
   private stream: MediaStream | null = null;
   private running = false;
@@ -471,6 +477,10 @@ export class RobustGestureBrain {
     return this.controlHand;
   }
 
+  public getWorkerDelegate(): 'GPU' | 'CPU' | 'main' {
+    return this.workerDelegate;
+  }
+
   /**
    * Switches seamlessly between Right hand (original) and Left hand (horizontally inverted AI frame)
    * with zero camera restart or model reload.
@@ -478,6 +488,7 @@ export class RobustGestureBrain {
   public setControlHand(hand: ControlHand): void {
     if (this.controlHand === hand) return;
     this.controlHand = hand;
+    this.workerSessionId += 1;
     // Force transform refresh on next infer frame and clear previous hand lock
     this.cachedVideoW = 0;
     this.cachedVideoH = 0;
@@ -769,7 +780,110 @@ export class RobustGestureBrain {
     throw lastError ?? new Error('Không thể mở luồng video từ webcam');
   }
 
-  private async ensureHandLandmarker(): Promise<void> {
+  private async tryStartWorker(): Promise<boolean> {
+    if (this.worker && this.workerReady) return true;
+    if (this.workerFailed) return false;
+    if (
+      typeof Worker === 'undefined' ||
+      typeof createImageBitmap !== 'function' ||
+      typeof OffscreenCanvas === 'undefined'
+    ) {
+      this.workerFailed = true;
+      return false;
+    }
+
+    let pendingWorker: Worker | null = null;
+    try {
+      const worker = new Worker(new URL('./handWorker.ts', import.meta.url), { type: 'module' });
+      pendingWorker = worker;
+      const delegate = await new Promise<'GPU' | 'CPU'>((resolve, reject) => {
+        const timeout = window.setTimeout(() => {
+          reject(new Error('Hand worker init timeout'));
+        }, 14000);
+
+        worker.onmessage = (event: MessageEvent) => {
+          const msg = event.data as
+            | { type: 'ready'; delegate: 'GPU' | 'CPU' }
+            | { type: 'error'; message: string };
+          if (msg.type === 'ready') {
+            window.clearTimeout(timeout);
+            resolve(msg.delegate);
+          } else if (msg.type === 'error') {
+            window.clearTimeout(timeout);
+            reject(new Error(msg.message));
+          }
+        };
+
+        worker.onerror = (err) => {
+          window.clearTimeout(timeout);
+          reject(err);
+        };
+
+        worker.postMessage({ type: 'init' });
+      });
+
+      this.worker = worker;
+      this.workerReady = true;
+      this.workerBusy = false;
+      this.workerDelegate = delegate;
+
+      worker.onmessage = (event: MessageEvent) => {
+        const msg = event.data as {
+          type?: string;
+          landmarks?: HandLandmark[][];
+          handedness?: Array<Array<{ categoryName?: string }>>;
+          startedAt?: number;
+          session?: number;
+        };
+        if (msg.type !== 'result') return;
+        this.workerBusy = false;
+        if (!this.running || msg.session !== this.workerSessionId) return;
+        const now = performance.now();
+        const dur = typeof msg.startedAt === 'number' ? Math.max(0.5, now - msg.startedAt) : 8;
+        this.applyDetectionResult(
+          { landmarks: msg.landmarks, handedness: msg.handedness },
+          now,
+          dur
+        );
+      };
+
+      worker.onerror = () => {
+        this.workerBusy = false;
+        this.workerReady = false;
+        this.workerFailed = true;
+        this.workerDelegate = 'main';
+        try {
+          worker.terminate();
+        } catch {
+          // Ignore terminate error
+        }
+        this.worker = null;
+        // Transparently spin up main-thread fallback if worker ever crashes mid-session
+        if (this.running) {
+          void this.ensureMainThreadLandmarker().catch(() => {});
+        }
+      };
+
+      return true;
+    } catch {
+      this.workerFailed = true;
+      this.workerReady = false;
+      this.workerBusy = false;
+      this.workerDelegate = 'main';
+      const toClose = this.worker ?? pendingWorker;
+      if (toClose) {
+        try {
+          toClose.terminate();
+        } catch {
+          // Ignore terminate error
+        }
+        this.worker = null;
+      }
+      return false;
+    }
+  }
+
+  private async ensureMainThreadLandmarker(): Promise<void> {
     if (this.handLandmarker) return;
 
     const mediapipe = await import(/* @vite-ignore */ MEDIAPIPE_URL);
@@ -796,6 +910,7 @@ export class RobustGestureBrain {
         baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate: 'CPU' },
       });
     }
+    this.workerDelegate = 'main';
 
     // Pre-warm GPU shaders / WASM pipeline on inferCanvas so the very first real gesture has zero cold-start stall
     if (this.handLandmarker && this.inferCanvas) {
@@ -807,6 +922,12 @@ export class RobustGestureBrain {
         // Ignore warm-up errors
       }
     }
+  }
+
+  private async ensureHandLandmarker(): Promise<void> {
+    const workerOk = await this.tryStartWorker();
+    if (workerOk) return;
+    await this.ensureMainThreadLandmarker();
   }
 
   public async start(options?: {
@@ -903,6 +1024,8 @@ export class RobustGestureBrain {
 
   public stop(): void {
     this.running = false;
+    this.workerSessionId += 1;
+    this.workerBusy = false;
     this.inferFrameReady = false;
     if (this.rafId) {
       window.cancelAnimationFrame(this.rafId);
@@ -953,6 +1076,9 @@ export class RobustGestureBrain {
   }
 
   private shouldRunInfer(now: number): boolean {
+    // In Web Worker mode, MediaPipe runs completely off the main thread:
+    // rely solely on !this.workerBusy backpressure for maximum FPS with zero main-thread stutter.
+    if (this.worker && this.workerReady) return !this.workerBusy;
     // Zero artificial throttle on normal GPU/fast-CPU devices (avgInferMs <= 24ms -> 0ms cooldown!).
     // Only apply a tiny safety valve on very slow CPU-only devices so the 60fps game loop never stalls.
     if (this.avgInferMs <= 24) return true;
@@ -983,9 +1109,36 @@ export class RobustGestureBrain {
   };
 
   private detect(now: number): void {
-    if (!this.handLandmarker || !this.inferCanvas || !window.GESTURE_WEIGHTS) return;
+    if (!this.inferCanvas || !window.GESTURE_WEIGHTS) return;
     if (!this.drawInferFrame()) return;
 
+    // Preferred path: off-main-thread Web Worker MediaPipe (zero 60fps Canvas stalls)
+    if (this.worker && this.workerReady) {
+      if (this.workerBusy) return;
+      this.workerBusy = true;
+      const session = this.workerSessionId;
+      const ts = Math.max(this.lastDetectTimestamp + 1, Math.floor(now));
+      this.lastDetectTimestamp = ts;
+      const startedAt = performance.now();
+      this.lastInferRunAt = now;
+
+      createImageBitmap(this.inferCanvas)
+        .then((bitmap) => {
+          if (!this.running || !this.worker || !this.workerReady || session !== this.workerSessionId) {
+            bitmap.close();
+            this.workerBusy = false;
+            return;
+          }
+          this.worker.postMessage({ type: 'detect', bitmap, ts, startedAt, session }, [bitmap]);
+        })
+        .catch(() => {
+          this.workerBusy = false;
+        });
+      return;
+    }
+
+    // Graceful fallback: main-thread MediaPipe
+    if (!this.handLandmarker) return;
     const ts = Math.max(this.lastDetectTimestamp + 1, Math.floor(now));
     this.lastDetectTimestamp = ts;
 
@@ -997,8 +1150,12 @@ export class RobustGestureBrain {
       return;
     }
     const dur = performance.now() - t0;
-    this.avgInferMs = this.avgInferMs * 0.75 + dur * 0.25;
     this.lastInferRunAt = now;
+    this.applyDetectionResult(result, now, dur);
+  }
+
+  private applyDetectionResult(result: MediaPipeResult, now: number, dur: number): void {
+    this.avgInferMs = this.avgInferMs * 0.75 + dur * 0.25;
 
     const landmarks = this.findControlHandFast(result, now);
 
