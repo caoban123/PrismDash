@@ -366,6 +366,7 @@ export const GameHud = memo(function GameHud({
   const kit = equippedSkin.skills;
   const signature = SIGNATURE_KITS[equippedSkin.id];
   const gearFive = equippedSkin.id === 'luffy' && invincibleActive;
+  const hinokami = equippedSkin.id === 'tanjiro' && invincibleActive;
   const isArminColossalNow = equippedSkin.variant === 'armin' && invincibleActive;
   const isMonarch = equippedSkin.id === 'jinwoo' && invincibleActive;
   const ultraInstinct = equippedSkin.id === 'goku' && invincibleActive;
@@ -374,7 +375,7 @@ export const GameHud = memo(function GameHud({
   const superStar = equippedSkin.id === 'plumber-hero' && invincibleActive;
   const fireRange = gearFive
     ? `${LUFFY.whip.reach}m · đập bẹp bẫy`
-    : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang`
+    : hinokami ? `${TANJIRO.wheel.sunReach}m · vòng lửa` : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang`
       : isMonarch ? `${JINWOO.knives.reach * 2}m · hai phân thân`
         : ultraInstinct ? `${GOKU.warp.reach}m · dịch chuyển`
           : ackerman ? `${LEVI.crescent.reach}m · bán nguyệt`
@@ -382,21 +383,20 @@ export const GameHud = memo(function GameHud({
               : superStar ? `${MARIO.fire.reach}m · 3 quả cầu lửa` : signature?.fire ?? '20m';
   const titan = equippedSkin.id === 'eren' ? ULTIMATE_SHOWCASE.eren : null;
   const ultimateRange = gearFive ? 'quét toàn màn hình phía trước'
-    : isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
+    : hinokami ? 'Hỏa Long xuyên màn hình' : isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
     : isMonarch ? 'tia xuyên màn hình'
       : ultraInstinct ? `${GOKU.beam.reach}m · ${GOKU.beam.instinctDuration}s`
         : ackerman ? 'quét toàn màn hình' : creative ? '3 TNT · toàn màn hình'
           : superStar ? 'hất văng toàn màn hình' : signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
-  const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m`
-    : equippedSkin.id === 'naruto' ? `${NARUTO.cloak.reach}m`
+  const formRange = equippedSkin.id === 'naruto' ? `${NARUTO.cloak.reach}m`
       : equippedSkin.id === 'zoro' ? `${ZORO.king.reach}m`
         : equippedSkin.id === 'saitama' ? `${SAITAMA.flip.reach}m` : undefined;
   const hasSkills = Boolean(kit);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
   const isErenAttackNow = equippedSkin.variant === 'eren' && !invincibleActive && titanFormActive;
-  const beamLabel = gearFive ? 'DAWN WHIP' : isArminColossalNow
+  const beamLabel = gearFive ? 'DAWN WHIP' : hinokami ? 'VIÊN VŨ' : isArminColossalNow
     ? 'QUÉT TAY'
     : isErenFoundingNow
       ? 'TITAN VÔ TRI'
@@ -404,7 +404,7 @@ export const GameHud = memo(function GameHud({
         ? 'BÚA CHIẾN'
         : isMonarch ? 'ẢNH BỘ' : ultraInstinct ? 'PHÁ GIÁP' : ackerman ? 'ĐẠI XOÁY'
           : creative ? '/FILL AIR' : superStar ? 'LỬA CẦU VỒNG' : kit?.beamShort ?? 'KAMEHAMEHA';
-  const beamFullName = gearFive ? 'Dawn Whip · Cú Đấm Khổng Lồ' : isArminColossalNow
+  const beamFullName = gearFive ? 'Dawn Whip · Cú Đấm Khổng Lồ' : hinokami ? 'Viên Vũ · Vòng Lửa Mặt Trời' : isArminColossalNow
     ? 'Quét Tay Khổng Lồ'
     : isErenFoundingNow
       ? 'Triệu Hồi Titan Vô Tri'
@@ -413,10 +413,10 @@ export const GameHud = memo(function GameHud({
         : isMonarch ? 'Ảnh Bộ · Liên Trảm' : ultraInstinct ? 'Dịch Chuyển Phá Giáp'
           : ackerman ? 'Đại Xoáy Kiếm Khí' : creative ? 'Lệnh /fill air'
             : superStar ? 'Mưa Cầu Lửa Cầu Vồng' : kit?.beamName ?? 'Kamehameha';
-  const orbLabel = gearFive ? 'KAMINARI' : isArminColossalNow ? 'XẢ HƠI NƯỚC'
+  const orbLabel = gearFive ? 'KAMINARI' : hinokami ? 'HỎA LONG' : isArminColossalNow ? 'XẢ HƠI NƯỚC'
     : isMonarch ? 'XUNG PHONG' : ultraInstinct ? 'KAMEHAMEHA UI' : ackerman ? 'LIÊN HOÀN TRẢM'
       : creative ? '/SUMMON' : superStar ? 'MEGA SHELL' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
-  const orbFullName = gearFive ? 'Bắt Sét · Kaminari' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt'
+  const orbFullName = gearFive ? 'Bắt Sét · Kaminari' : hinokami ? 'Nhật Vựng Long Đầu Vũ' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt'
     : isMonarch ? 'Quân Đoàn Xung Phong' : ultraInstinct ? 'Kamehameha Vô Cực'
       : ackerman ? 'Liên Hoàn Trảm Toàn Màn Hình' : creative ? 'Mưa TNT & Sét · /summon'
         : superStar ? 'Mai Rùa Khổng Lồ' : kit?.orbName ?? 'Hư Thức: Tử';
@@ -616,6 +616,7 @@ export const GameHud = memo(function GameHud({
           title={
             invincibleActive
               ? gearFive ? 'Gear 5 · Bật văng bẫy khi chạm. F đập bẹp, Q ném sét.'
+                : hinokami ? 'Thế Giới Trong Suốt tự cắt bẫy gần. F thành Viên Vũ, Q triệu hồi Hỏa Long.'
                 : equippedSkin.id === 'zenitsu' ? 'Cúi để lướt né, rồi bấm F phản kích. Hồi lượt né khi đáp đất.'
                 : equippedSkin.id === 'naruto' ? `F thêm một phân thân trên cao. Q mở rộng bán kính xoáy lên ${NARUTO.wind.chakraBlastRadius}m.`
                 : equippedSkin.id === 'zoro' ? 'A Tu La phủ Haki. Cả ba đường kiếm đều quét rộng hơn.'

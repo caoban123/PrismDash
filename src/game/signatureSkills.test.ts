@@ -13,7 +13,7 @@ import { drawLuffyGear, drawLuffyIntro, drawLuffySkill, drawLuffySky, drawLuffyT
 import { ZENITSU } from './zenitsu';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { TANJIRO } from './tanjiro';
-import { drawTanjiroEmbers, drawTanjiroSkill } from './tanjiroVfx';
+import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight, drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
 import { NARUTO } from './naruto';
 import { drawNarutoCloak, drawNarutoSkill } from './narutoVfx';
 import { ZORO } from './zoro';
@@ -1368,7 +1368,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'tanjiro', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -1395,7 +1395,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['flash', 'gold', 'indra', 'ink', 'ion',
-    'prism', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
+    'prism', 'steel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;
@@ -1652,46 +1652,87 @@ test('Zenitsu VFX draws charge, traces and form without leaking Canvas state', (
   assert.ok(edges > 800);
 });
 
-test('Tanjiro water stays low while the second Sun cut reaches a higher lane', () => {
-  const waterLow = target('water-target', 494);
-  const waterHigh = target('water-above', 494, 104, 'sawblade');
-  const waterFar = target('water-far', 44 + TANJIRO.water.reach * 24 + 6);
-  const water = fixture('tanjiro', waterLow, waterHigh, waterFar);
-  advance(water, 0.75, fire);
-  assert.ok(waterLow.destroyed && !waterHigh.destroyed && !waterFar.destroyed);
-
-  const low = target('under-wheel', 746);
-  const high = target('rising-lane', 716, 164, 'sawblade');
-  const far = target('past-edge', 44 + TANJIRO.sun.reach * 24 + 4, 187);
-  const sun = fixture('tanjiro', low, high, far);
-  const events = stepSimulation(sun, 1 / 120, ultimate);
-  for (let i = 0; i < 98; i += 1) events.push(...stepSimulation(sun, 1 / 120, idle));
-  assert.ok(low.destroyed && !high.destroyed);
-  for (let i = 0; i < 48; i += 1) events.push(...stepSimulation(sun, 1 / 120, idle));
-  assert.ok(high.destroyed && !far.destroyed);
-  assert.deepEqual(events.filter((event) => event.type === 'tanjiro_sword').map((event) => event.detail), ['tanjiro-wheel', 'tanjiro-rise']);
+test('Water Wheel marks the nearest trap before cutting and sweeps 24m', () => {
+  const nearest = target('nearest', 158);
+  const saw = target('saw', 365, 54, 'sawblade');
+  const far = target('outside', 44 + TANJIRO.wheel.reach * 24 + 6);
+  const state = fixture('tanjiro', far, saw, nearest);
+  advance(state, 0.05, fire);
+  assert.equal(state.signature?.tanjiroThreads?.length, 1);
+  assert.equal(state.signature?.tanjiroThreads?.[0].target, nearest);
+  assert.ok(!nearest.destroyed && !saw.destroyed);
+  advance(state, 0.06);
+  assert.ok(nearest.destroyed && !saw.destroyed);
+  assert.ok(state.signature?.tanjiroThreads?.[0].severedAt !== undefined);
+  advance(state, 0.55);
+  assert.ok(saw.destroyed && !far.destroyed);
 });
 
-test('Tanjiro B spends energy for a charged crescent that sweeps low and high up to 42m', () => {
-  const near = target('first', 150);
-  const high = target('above', 514, 148, 'sawblade');
-  const edge = target('dawn-edge', 44 + TANJIRO.dawn.reach * 24 - 4, 28, 'sawblade');
-  const far = target('past-edge', 44 + TANJIRO.dawn.reach * 24 + 4, 28, 'sawblade');
-  const state = fixture('tanjiro', near, high, edge, far);
-  const events = stepSimulation(state, 1 / 120, form);
+test('Constant Flux follows a growing sinusoid to 75m and leaves a foam burst', () => {
+  const low = target('low', 268, 0, 'triple_spike');
+  const saw = target('saw', 1120, 107, 'sawblade');
+  const beam = target('beam', 1430, 155, 'overhead_beam');
+  const outside = target('outside', 44 + TANJIRO.dragon.reach * 24 + 6);
+  const state = fixture('tanjiro', low, saw, beam, outside);
+  advance(state, 0, ultimate);
+  const dragon = state.signature?.effects[0];
+  assert.ok(dragon);
+  assert.equal(dragon.shape.to.x + dragon.shape.radius, 44 + TANJIRO.dragon.reach * 24);
+  const crest = dragon.track(0.125, state);
+  const trough = dragon.track(0.375, state);
+  assert.ok(crest && trough);
+  assert.ok(crest.to.y - trough.to.y > 90 && trough.radius > crest.radius);
+  advance(state, 0.89);
+  assert.ok(low.destroyed && saw.destroyed && beam.destroyed && !outside.destroyed);
+  assert.ok(state.signature?.effects.some((effect) => effect.material === 'tanjiro-foam'));
+});
+
+test('Ten-second Hinokami marks incoming hazards and switches F to a 40m fire wheel', () => {
+  const close = target('activation', 92);
+  const incoming = target('incoming', 112, 0, 'sawblade');
+  const state = fixture('tanjiro', close);
+  advance(state, 0, form);
   assert.equal(state.energy, 0);
   assert.equal(state.ammo, 15);
-  assert.equal(state.signature?.effects[0].stage, 'warning');
-  advance(state, TANJIRO.dawn.charge - 0.07, form);
-  assert.equal(state.signature?.effects.length, 1);
-  assert.ok(!near.destroyed && !high.destroyed && !edge.destroyed);
-  for (let i = 0; i < 165; i += 1) events.push(...stepSimulation(state, 1 / 120, idle));
-  assert.ok(near.destroyed && high.destroyed && edge.destroyed && !far.destroyed);
-  assert.equal(events.filter((event) => event.type === 'tanjiro_sword' && event.detail === 'tanjiro-dawn').length, 1);
+  assert.equal(state.invincibleTimer, TANJIRO.mark.duration);
+  assert.ok(close.destroyed);
+  state.obstacles = [incoming];
+  advance(state, 0.03);
+  assert.ok(state.signature?.tanjiroThreads?.some((thread) => thread.target === incoming && thread.fire));
+  assert.ok(!incoming.destroyed);
+  incoming.x = 77;
+  advance(state, 0.12);
+  assert.ok(incoming.destroyed && state.status === 'running');
+  const beam = target('waltz', 44 + TANJIRO.wheel.sunReach * 24 - 10, 114, 'overhead_beam');
+  const beyond = target('beyond', 44 + TANJIRO.wheel.sunReach * 24 + 8);
+  state.obstacles = [beam, beyond];
+  advance(state, 0.54, fire);
+  assert.ok(beam.destroyed && !beyond.destroyed);
+  assert.ok(state.signature?.effects.some((effect) => effect.material === 'tanjiro-scorch'));
+  advance(state, 10);
   assert.equal(state.invincibleTimer, 0);
 });
 
-test('Tanjiro water, sun and dawn produce finite balanced Canvas paths', () => {
+test('Solar Heat Haze doubles the dragon radius and clears high traps across a wide viewport', () => {
+  const state = fixture('tanjiro');
+  state.viewport = { width: 2700, height: 620 };
+  const frame = getPlayfieldFrame(2700, 620, state.player.x);
+  const right = frame.cameraX + 2700 / frame.scale;
+  const high = target('high', right - 28, frame.groundScreenY / frame.scale - 30, 'overhead_beam');
+  const ground = target('ground', 1036);
+  const outside = target('outside', right + 5);
+  state.obstacles = [ground, high, outside];
+  advance(state, 0, form);
+  advance(state, 0, ultimate);
+  const dragon = state.signature?.effects.find((effect) => effect.material === 'tanjiro-sun-dragon');
+  assert.ok(dragon);
+  assert.equal(dragon.track(0, state)?.radius, TANJIRO.dragon.radius * 2);
+  advance(state, 0.85);
+  assert.ok(ground.destroyed && high.destroyed && !outside.destroyed);
+  assert.ok(state.signature?.effects.some((effect) => effect.material === 'tanjiro-sunburst'));
+});
+
+test('Tanjiro water, sun, and opening threads produce finite balanced Canvas paths', () => {
   let saves = 0;
   const ctx = new Proxy({}, {
     get(_target, name) {
@@ -1703,19 +1744,28 @@ test('Tanjiro water, sun and dawn produce finite balanced Canvas paths', () => {
       };
     },
   }) as CanvasRenderingContext2D;
-  const state = fixture('tanjiro');
   const rendered = new Set<string>();
-  for (const [command, frames] of [[fire, 90], [ultimate, 143], [form, 188]] as const) {
-    stepSimulation(state, 1 / 120, command);
-    for (let i = 0; i < frames; i += 1) {
-      for (const effect of state.signature!.effects) {
-        assert.equal(drawTanjiroSkill(ctx, state, effect, 9), true);
-        if (effect.stage === 'active' && effect.material) rendered.add(effect.material);
+  for (const marked of [false, true]) {
+    const state = fixture('tanjiro', target('thread', 180));
+    if (marked) advance(state, 0, form);
+    for (const command of [fire, ultimate]) {
+      stepSimulation(state, 1 / 120, command);
+      for (let i = 0; i < 146; i++) {
+        for (const effect of state.signature!.effects) {
+          assert.equal(drawTanjiroSkill(ctx, state, effect, 9), true);
+          if (effect.stage === 'active' && effect.material) rendered.add(effect.material);
+        }
+        drawTanjiroThreads(ctx, state, 9);
+        if (marked) {
+          drawTanjiroEmbers(ctx, state, 9);
+          drawTanjiroNight(ctx, state, 580, 420);
+          drawTanjiroIntro(ctx, state, 580, 420);
+        }
+        assert.equal(saves, 0);
+        stepSimulation(state, 1 / 120, idle);
       }
-      drawTanjiroEmbers(ctx, state, 9);
-      assert.equal(saves, 0);
-      stepSimulation(state, 1 / 120, idle);
     }
   }
-  assert.deepEqual([...rendered].sort(), ['tanjiro-dawn', 'tanjiro-rise', 'tanjiro-water', 'tanjiro-wheel']);
+  assert.deepEqual([...rendered].sort(), ['tanjiro-foam', 'tanjiro-mark', 'tanjiro-scorch', 'tanjiro-sun-dragon',
+    'tanjiro-sunburst', 'tanjiro-waltz', 'tanjiro-water-dragon', 'tanjiro-wheel']);
 });

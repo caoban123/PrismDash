@@ -5,7 +5,7 @@ import { drawUltimateWorldAccent, type UltimateTiming } from './ultimateEffects'
 import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { drawLuffySkill } from './luffyVfx';
 import { drawZenitsuSkills } from './zenitsuVfx';
-import { drawTanjiroSkill } from './tanjiroVfx';
+import { drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
 import { drawNarutoSkill } from './narutoVfx';
 import { drawZoroSkill } from './zoroVfx';
 import { drawSaitamaSkill } from './saitamaVfx';
@@ -124,6 +124,7 @@ export function drawSignatureSkills(
   if (runtime.skinId === 'levi') drawLeviBlitz(ctx, sim, skin, cameraX);
   if (runtime.skinId === 'steve-miner') drawSteveWorld(ctx, sim, cameraX);
   if (runtime.skinId === 'plumber-hero') drawMarioWorld(ctx, sim, cameraX);
+  if (runtime.skinId === 'tanjiro') drawTanjiroThreads(ctx, sim, cameraX);
   if (runtime.skinId === 'zenitsu') {
     drawZenitsuSkills(ctx, sim, cameraX);
     return;

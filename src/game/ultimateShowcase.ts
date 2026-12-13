@@ -21,7 +21,7 @@ export const ULTIMATE_SHOWCASE = {
   luffy: { reach: LUFFY.roc.reach, charge: LUFFY.roc.charge },
   'cyber-agent': { reach: 29, radius: 2, charge: 0.32 },
   zenitsu: { reach: ZENITSU.dragon.reach, charge: ZENITSU.dragon.charge },
-  tanjiro: { reach: TANJIRO.sun.reach, charge: TANJIRO.sun.charge },
+  tanjiro: { reach: TANJIRO.dragon.reach, charge: TANJIRO.dragon.charge },
   naruto: { reach: NARUTO.wind.reach, charge: NARUTO.wind.charge },
   'shadow-ninja': { reach: 29, charge: 0.32 },
   zoro: { reach: ZORO.asura.reach, charge: ZORO.asura.charge },
@@ -42,7 +42,8 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'heat' | 'haki' | 'ion' | 'thunder' | 'sun' | 'wind' | 'steel' | 'jade' | 'ink'
   | 'indra' | 'gold' | 'cables' | 'genki' | 'pressure' | 'fuga' | 'rupture' | 'steam' | 'shadows' | 'prism'
   | 'rubber' | 'luffy-impact' | 'luffy-bounce' | 'luffy-gatling' | 'luffy-roc' | 'luffy-whip' | 'luffy-kaminari' | 'luffy-thunder'
-  | 'tanjiro-water' | 'tanjiro-wheel' | 'tanjiro-rise' | 'tanjiro-dawn'
+  | 'tanjiro-wheel' | 'tanjiro-waltz' | 'tanjiro-water-dragon' | 'tanjiro-sun-dragon'
+  | 'tanjiro-foam' | 'tanjiro-sunburst' | 'tanjiro-scorch' | 'tanjiro-mark'
   | 'naruto-clone' | 'naruto-wind' | 'naruto-vortex' | 'naruto-chakra-wind' | 'naruto-chakra-vortex' | 'naruto-fox'
   | 'zoro-cannon' | 'zoro-asura' | 'zoro-haki' | 'zoro-king'
   | 'saitama-combo' | 'saitama-serious' | 'saitama-serious-powered' | 'saitama-flip'

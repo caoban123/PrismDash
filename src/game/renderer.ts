@@ -16,7 +16,7 @@ import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
 import { LUFFY } from './luffy';
 import { drawLuffyGear, drawLuffyIntro, drawLuffySky, drawLuffyToonPuff, luffyToonPose } from './luffyVfx';
-import { drawTanjiroEmbers } from './tanjiroVfx';
+import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight } from './tanjiroVfx';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
 import { drawNarutoCloak } from './narutoVfx';
@@ -700,8 +700,21 @@ export class PrismDashRenderer {
           }
           break;
         case 'tanjiro_dawn_charge':
-          this.spawnShockwave(ev.x, ev.y, 76, '#df5c3e', 0.30);
+          this.spawnShockwave(ev.x, ev.y, TANJIRO.mark.burst, '#f59e0b', 0.30);
           break;
+        case 'tanjiro_cut': {
+          const fire = ev.detail?.startsWith('sun');
+          const burst = ev.detail?.endsWith('burst');
+          const size = burst ? 23 : 8;
+          if (burst) this.spawnShockwave(ev.x, ev.y, fire ? 140 : 83, fire ? '#ffcd78' : '#a5ecff', 0.35);
+          for (let i = 0; i < size; i++) {
+            const spread = (i / size - 0.5) * (burst ? 550 : 260);
+            this.spawnParticle(ev.x, ev.y, spread, 35 + Math.random() * (burst ? 290 : 150),
+              2 + Math.random() * 4, 0.16 + Math.random() * 0.26,
+              fire ? i % 3 ? '#fb6d23' : '#fff2ba' : i % 3 ? '#38bdf8' : '#f0f9ff', fire ? 'shard' : 'diamond');
+          }
+          break;
+        }
         case 'zenitsu_focus':
           this.spawnCallout(ev.x, ev.y + 58, 'THẦN TỐC · LÔI QUANG', '#ffecac');
           this.spawnShockwave(ev.x, ev.y, 95, '#f2cd57', 0.36);
@@ -2332,10 +2345,9 @@ export class PrismDashRenderer {
     const biome = BIOMES[sim.biomeIndex % BIOMES.length];
     const signatureUltimate = sim.signature?.cast?.slot === 'Q' ? sim.signature.cast : null;
     const legacyUltimate = sim.hollowPurple?.active ? sim.hollowPurple : null;
-    const dawn = sim.signature?.effects.find((effect) => effect.material === 'tanjiro-dawn');
     const king = sim.signature?.effects.find((effect) => effect.material === 'zoro-king');
     const flip = sim.signature?.effects.find((effect) => effect.material === 'saitama-flip');
-    const formStrike = dawn ?? king ?? flip;
+    const formStrike = king ?? flip;
     const formStrikeCutIn = formStrike && {
       elapsed: formStrike.age,
       chargeDuration: formStrike.delay,
@@ -2344,7 +2356,7 @@ export class PrismDashRenderer {
     };
     const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
     const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin' ||
-      skin.id === 'plumber-hero' || skin.id === 'luffy';
+      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro';
     const marioStar = skin.id === 'plumber-hero' && sim.invincibleTimer > 0;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
@@ -2375,6 +2387,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'levi' && sim.invincibleTimer > 0) drawLeviWind(ctx, sim, width, height);
     if (phase !== 'title' && marioStar) drawMarioStarSky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'luffy' && sim.invincibleTimer > 0) drawLuffySky(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'tanjiro' && sim.invincibleTimer > 0) drawTanjiroNight(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -3064,6 +3077,8 @@ export class PrismDashRenderer {
       } else {
         const kaminari = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
           effect.material === 'luffy-kaminari' || effect.material === 'luffy-thunder');
+        const solarDragon = skin.id === 'tanjiro' && sim.signature?.effects.some((effect) =>
+          effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-sunburst');
         const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
         const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
@@ -3092,9 +3107,11 @@ export class PrismDashRenderer {
           chargeMain: 'MAI RÙA XANH · LẤY ĐÀ', chargeSub: 'MARIO',
           main: instant ? 'MAI RÙA KHỔNG LỒ' : 'MAI RÙA XANH CÓ CÁNH',
           sub: instant ? 'SUPER STAR · MEGA SHELL' : `BỔ NHÀO · ${MARIO.shell.reach}M`,
-        } : dawn ? {
-          chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
-          sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
+        } : skin.id === 'tanjiro' ? {
+          compact: true,
+          chargeMain: solarDragon ? 'HÁCH ĐAO · TỤ HỎA' : 'HƠI THỞ CỦA NƯỚC', chargeSub: 'KAMADO TANJIRO',
+          main: solarDragon ? 'NHẬT VỰNG LONG ĐẦU VŨ' : 'SINH SINH LƯU CHUYỂN',
+          sub: solarDragon ? 'HƠI THỞ MẶT TRỜI' : `THỨC THỨ MƯỜI · ${TANJIRO.dragon.reach}M`,
         } : king ? {
           chargeMain: 'ENMA · TỤ HAKI', chargeSub: 'RORONOA ZORO', main: 'DIÊM VƯƠNG · TAM THIÊN',
           sub: `TAM KIẾM PHÁI · ${ZORO.king.reach}M`,
@@ -3133,6 +3150,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'levi') drawLeviScreen(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'steve-miner') drawSteveCreative(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'luffy') drawLuffyIntro(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'tanjiro') drawTanjiroIntro(ctx, sim, width, height);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

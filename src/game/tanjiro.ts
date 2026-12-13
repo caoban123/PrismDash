@@ -1,5 +1,16 @@
+import type { Obstacle } from './types';
+
 export const TANJIRO = {
-  water: { reach: 20, radius: 29, charge: 0.055, duration: 0.62 },
-  sun: { reach: 32, charge: 0.32, wheelDuration: 0.49, riseDelay: 0.25, riseDuration: 0.57 },
-  dawn: { reach: 42, radius: 82, charge: 0.44, duration: 1.10, travelFraction: 0.75 },
+  wheel: { reach: 24, sunReach: 40, radius: 43, sunRadius: 75, charge: 0.08, travel: 0.43, wake: 0.39 },
+  dragon: { reach: 75, charge: 0.15, sunCharge: 0.10, travel: 0.69, radius: 49, height: 76, amplitude: 48, splash: 0.38 },
+  mark: { duration: 10, intro: 0.30, burst: 125, detect: 120, guard: 63 },
+  thread: { warning: 0.08, sever: 0.13 },
 } as const;
+
+export interface TanjiroThread {
+  target: Obstacle;
+  at: number;
+  fire: boolean;
+  mode: 'wheel' | 'guard';
+  severedAt?: number;
+}

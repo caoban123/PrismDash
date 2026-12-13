@@ -3,7 +3,7 @@ import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER, PLAYER_S
 import type { GameEvent, Obstacle, SimulationState } from './types';
 import { LUFFY, type LuffyToonHit } from './luffy';
 import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
-import { TANJIRO } from './tanjiro';
+import { TANJIRO, type TanjiroThread } from './tanjiro';
 import { NARUTO } from './naruto';
 import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
@@ -28,7 +28,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   luffy: { fire: `${LUFFY.jet.reach}m · ${LUFFY.jet.punchCount} cú đấm`, ultimate: `${LUFFY.roc.reach}m · Red Roc`, form: LUFFY.gear.duration },
   'cyber-agent': { fire: '18m · đánh dấu', ultimate: `${ULTIMATE_SHOWCASE['cyber-agent'].reach}m · pháo từ trên`, form: 8 },
   zenitsu: { fire: `${ZENITSU.flash.reach}m · phản kích ${ZENITSU.flash.counterReach}m`, ultimate: `${ZENITSU.dragon.reach}m · ba nhịp lướt`, form: ZENITSU.form.duration },
-  tanjiro: { fire: `${TANJIRO.water.reach}m · rồng xuyên`, ultimate: `${TANJIRO.sun.reach}m · hai đường chém`, form: TANJIRO.dawn.charge + TANJIRO.dawn.duration },
+  tanjiro: { fire: `${TANJIRO.wheel.reach}m · Thủy Xa`, ultimate: `${TANJIRO.dragon.reach}m · Rồng Nước`, form: TANJIRO.mark.duration },
   naruto: {
     fire: `${NARUTO.clones.reach}m · 2 phân thân`,
     ultimate: `${NARUTO.wind.reach}m + xoáy ${NARUTO.wind.blastRadius}m`,
@@ -122,6 +122,8 @@ export interface SignatureRuntime {
   luffyBounceAt?: number;
   luffyGearAt?: number;
   luffyToonHits?: LuffyToonHit[];
+  tanjiroMarkAt?: number;
+  tanjiroThreads?: TanjiroThread[];
   zenitsuTraces?: ZenitsuTrace[];
   zenitsuCounterReady?: boolean;
   zenitsuDodgeAt?: number;
@@ -359,7 +361,8 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (!wasActive) effect.onStart?.(sim, events);
     const next = effect.track(Math.min(1, (effect.age - effect.delay) / effect.duration), sim);
     if (!next) { effect.remaining = 0; continue; }
-    if (!wasActive && effect.material?.startsWith('tanjiro-')) {
+    if (!wasActive && (effect.material === 'tanjiro-wheel' || effect.material === 'tanjiro-waltz' ||
+        effect.material === 'tanjiro-water-dragon' || effect.material === 'tanjiro-sun-dragon')) {
       events.push({ type: 'tanjiro_sword', ...next.from, detail: effect.material });
     }
     if (!wasActive && effect.material?.startsWith('naruto-')) {
@@ -401,7 +404,8 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     const contacts: { obstacle: Obstacle; at: number; sweep: SkillShape }[] = [];
     for (const obstacle of sim.obstacles) {
       if (previousAge >= strikeEndsAt) break;
-      if (!safeTarget(sim, obstacle, effect.material === 'mario-mega' || effect.material === 'luffy-whip' || effect.material === 'luffy-kaminari') ||
+      if (!safeTarget(sim, obstacle, effect.material === 'mario-mega' || effect.material === 'luffy-whip' ||
+          effect.material === 'luffy-kaminari' || effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-waltz') ||
           effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
       const y = getObstacleDynamicY(obstacle, sim.time);
       const top = y + obstacle.h;
@@ -411,6 +415,8 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
         hitSweep = shape(point(sweep.from.x, Math.min(sweep.from.y, top)), point(sweep.to.x, Math.min(sweep.to.y, top)), sweep.radius);
       } else if (effect.material === 'mario-mega' || (effect.material === 'mario-shell' && marioShellStops(obstacle)) ||
           effect.material === 'luffy-kaminari' || effect.material === 'luffy-whip' ||
+          effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-waltz' ||
+          (effect.material === 'tanjiro-water-dragon' && (obstacle.kind.endsWith('spike') || obstacle.kind === 'overhead_beam')) ||
           (effect.material === 'luffy-roc' && obstacle.kind === 'overhead_beam')) {
         const fitY = (height: number) => Math.max(y, Math.min(top, height));
         hitSweep = shape(point(sweep.from.x, fitY(sweep.from.y)), point(sweep.to.x, fitY(sweep.to.y)), sweep.radius);
@@ -1202,6 +1208,102 @@ function toonLuffyObstacle(
   return true;
 }
 
+function cutTanjiro(
+  sim: SimulationState, runtime: SignatureRuntime, target: Obstacle, events: GameEvent[], fire: boolean, thread = false,
+): boolean {
+  if (target.destroyed || !isDestructibleObstacle(target, fire)) return false;
+  const at = positionOf(target, sim);
+  markDestroyed(sim, target, events, false);
+  const opening = runtime.tanjiroThreads?.find((line) => line.target === target && line.severedAt === undefined);
+  if (opening) opening.severedAt = sim.time;
+  else if (thread) (runtime.tanjiroThreads ??= []).push({ target, at: sim.time, fire, mode: 'guard', severedAt: sim.time });
+  events.push({ type: 'tanjiro_cut', ...at, w: target.w, h: target.h, detail: fire ? 'sun' : 'water' });
+  return true;
+}
+
+function advanceTanjiroMark(sim: SimulationState, runtime: SignatureRuntime, events: GameEvent[]): void {
+  const marked = sim.invincibleTimer > 0;
+  if (runtime.tanjiroThreads?.length) {
+    runtime.tanjiroThreads = runtime.tanjiroThreads.filter((thread) => thread.severedAt !== undefined
+      ? sim.time - thread.severedAt < TANJIRO.thread.sever
+      : !thread.target.destroyed && (thread.mode === 'guard' ? marked : sim.time - thread.at < TANJIRO.wheel.charge + 0.04));
+  }
+  if (!marked) return;
+  const center = playerCenter(sim);
+  const detect = circle(center, TANJIRO.mark.detect);
+  const guard = circle(center, TANJIRO.mark.guard);
+  const threads = runtime.tanjiroThreads ??= [];
+  for (const target of sim.obstacles) {
+    if (!safeTarget(sim, target, true)) continue;
+    const y = getObstacleDynamicY(target, sim.time);
+    if (!Number.isFinite(contactAt(detect, target.x, y, target.w, target.h))) continue;
+    let thread = threads.find((line) => line.target === target && line.mode === 'guard');
+    if (!thread) {
+      thread = { target, at: sim.time, fire: true, mode: 'guard' };
+      threads.push(thread);
+    }
+    if (sim.time - thread.at >= TANJIRO.thread.warning &&
+        Number.isFinite(contactAt(guard, target.x, y, target.w, target.h))) {
+      cutTanjiro(sim, runtime, target, events, true, true);
+    }
+  }
+  runtime.tanjiroThreads = threads.filter((thread) => thread.mode === 'wheel' || thread.severedAt !== undefined ||
+    Number.isFinite(contactAt(detect, thread.target.x, getObstacleDynamicY(thread.target, sim.time), thread.target.w, thread.target.h)));
+}
+
+function castTanjiro(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number,
+): number {
+  const fire = sim.invincibleTimer > 0;
+  if (slot === 'F') {
+    const { reach, sunReach, radius, sunRadius, charge, travel, wake } = TANJIRO.wheel;
+    const size = fire ? sunRadius : radius;
+    const low = point(origin.x, Math.max(32, origin.y - 9));
+    const right = low.x + meters(fire ? sunReach : reach);
+    const end = point(right - size, low.y);
+    const band = shape(point(low.x, low.y + 12), point(right, low.y + 12), size);
+    const canWheelHit = (target: Obstacle) => target.kind.endsWith('spike') || target.kind === 'sawblade';
+    const opening = !fire ? sim.obstacles.reduce<Obstacle | undefined>((nearest, target) =>
+      safeTarget(sim, target) && canWheelHit(target) && touchesBeam(band, target, sim) &&
+      (!nearest || target.x < nearest.x) ? target : nearest, undefined) : undefined;
+    if (opening) (runtime.tanjiroThreads ??= []).push({ target: opening, at: sim.time, fire: false, mode: 'wheel' });
+    addEffect(runtime, fire ? 'fire' : 'water', shape(low, end, size), charge, travel, (t) =>
+      circle(point(mix(low, end, t).x, low.y + Math.sin(t * Math.PI) * (fire ? 34 : 22)), size), {
+        material: fire ? 'tanjiro-waltz' : 'tanjiro-wheel',
+        targetable: fire ? (target) => getObstacleDynamicY(target, sim.time) < low.y + size * 1.75 : canWheelHit,
+        onStart: (state, events) => { if (opening) cutTanjiro(state, runtime, opening, events, false); },
+        onHit: (target, state, _at, events) => { cutTanjiro(state, runtime, target, events, fire); },
+        onEnd: fire ? () => addEffect(runtime, 'fire', shape(point(low.x, 5), point(right, 5), size), 0, wake, undefined,
+          { material: 'tanjiro-scorch', targetable: () => false }) : undefined,
+      });
+    return charge + travel;
+  }
+
+  const { reach, travel, radius, height, amplitude, splash } = TANJIRO.dragon;
+  const size = radius * (fire ? 2 : 1);
+  const { width, height: screenH } = sim.viewport ?? { width: 960, height: 540 };
+  const frame = getPlayfieldFrame(width, screenH, sim.player.x);
+  const maxY = fire ? frame.groundScreenY / frame.scale : Math.min(210, frame.groundScreenY / frame.scale);
+  const endSize = size * 1.19;
+  const span = Math.max(meters(reach), fire ? frame.cameraX + width / frame.scale - origin.x : 0);
+  const base = height + Math.max(0, origin.y - 24) * 0.27;
+  const source = point(origin.x, base);
+  const end = point(origin.x + span - endSize, base);
+  addEffect(runtime, fire ? 'fire' : 'water', shape(source, end, endSize), delay, travel, (t) =>
+    circle(point(mix(source, end, t).x, base + Math.sin(t * Math.PI * 4) * amplitude), size * (1 + 0.19 * t)), {
+      material: fire ? 'tanjiro-sun-dragon' : 'tanjiro-water-dragon',
+      targetable: (target) => getObstacleDynamicY(target, sim.time) < maxY,
+      onHit: (target, state, _at, events) => { cutTanjiro(state, runtime, target, events, fire); },
+      onEnd: (at, state, events) => {
+        state.shakeTrauma = Math.max(state.shakeTrauma, fire ? 0.66 : 0.36);
+        events.push({ type: 'tanjiro_cut', ...at, detail: fire ? 'sun-burst' : 'water-burst' });
+        addEffect(runtime, 'impact', circle(at, endSize * 1.16), 0, splash, undefined,
+          { material: fire ? 'tanjiro-sunburst' : 'tanjiro-foam', targetable: () => false });
+      },
+    });
+  return travel + 0.18;
+}
+
 function castLuffy(
   sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
 ): number {
@@ -1370,28 +1472,6 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         delay, ZENITSU.dragon.durationPerCut, 16, ZENITSU.dragon.radius);
       runtime.movement!.zenitsu = 'dragon';
       return ZENITSU.dragon.durationPerCut * 3 + ZENITSU.dragon.gap * 2;
-    case 'tanjiro':
-      if (isF) {
-        const { radius, reach, charge, duration } = TANJIRO.water;
-        const floor = Math.max(13, origin.y - 14);
-        const end = point(aim(reach - radius / PIXELS_PER_METER).x, floor);
-        addEffect(runtime, 'water', shape(origin, end, radius), charge, duration,
-          (t) => circle(point(mix(origin, end, t).x, floor + Math.abs(Math.sin(t * Math.PI * 2)) * 28), radius),
-          { material: 'tanjiro-water' });
-        return charge + duration;
-      }
-      {
-        const { reach, wheelDuration, riseDelay, riseDuration } = TANJIRO.sun;
-        const low = point(origin.x, Math.max(19, origin.y - 14));
-        const wheelEnd = point(aim(reach - 36 / PIXELS_PER_METER).x, low.y);
-        addEffect(runtime, 'fire', shape(low, wheelEnd, 36), delay, wheelDuration, (t) =>
-          circle(point(mix(low, wheelEnd, t).x, low.y + Math.sin(t * Math.PI) * 25), 36), { material: 'tanjiro-wheel' });
-        const riser = point(aim(reach - 42 / PIXELS_PER_METER).x, origin.y + 168);
-        addEffect(runtime, 'fire', shape(low, riser, 42), delay + riseDelay, riseDuration, (t) =>
-          circle(point(mix(low, riser, t).x, low.y + (riser.y - low.y) * Math.sin(t * Math.PI / 2)), 42),
-          { material: 'tanjiro-rise' });
-        return riseDelay + riseDuration;
-      }
     case 'naruto':
       if (isF) {
         const { reach, radius, charge, stagger, travel } = NARUTO.clones;
@@ -1519,6 +1599,7 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku' || skinId === 'steve-miner' ||
     skinId === 'plumber-hero') && sim.invincibleTimer > 0);
   const delay = instant ? 0 : skinId === 'luffy' && sim.invincibleTimer > 0 ? LUFFY.lightning.charge
+    : skinId === 'tanjiro' && sim.invincibleTimer > 0 ? TANJIRO.dragon.sunCharge
     : sim.isColossal ? ARMIN.steam.charge
     : skinId === 'jinwoo' && sim.invincibleTimer > 0 ? JINWOO.legion.beamCharge
     : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : 0.32;
@@ -1526,6 +1607,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   const horizontal = (distance: number, elevation = 0) => point(origin.x + meters(distance), origin.y + elevation);
   if (skinId === 'luffy') {
     duration = castLuffy(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'tanjiro') {
+    duration = castTanjiro(sim, runtime, slot, origin, delay);
   } else if (skinId === 'sukuna') {
     duration = castSukuna(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'armin') {
@@ -1642,15 +1725,16 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       runtime.luffyGearAt = sim.time;
     }
     if (skinId === 'tanjiro') {
-      const { reach, radius, charge, duration, travelFraction } = TANJIRO.dawn;
-      const left = sim.player.x + sim.player.size;
-      const low = Math.max(32, sim.player.y + 27);
-      const start = point(left, low);
-      const end = point(left + meters(reach) - radius, low);
-      addEffect(runtime, 'fire', shape(start, end, radius), charge, duration, (t) => {
-        const travel = Math.min(1, t / travelFraction);
-        return circle(point(mix(start, end, travel).x, low + 66 * Math.sin(Math.PI * travel)), radius);
-      }, { material: 'tanjiro-dawn' });
+      runtime.tanjiroMarkAt = sim.time;
+      const pulse = circle(playerCenter(sim), TANJIRO.mark.burst);
+      for (const target of sim.obstacles) {
+        if (safeTarget(sim, target, true) &&
+            Number.isFinite(contactAt(pulse, target.x, getObstacleDynamicY(target, sim.time), target.w, target.h))) {
+          cutTanjiro(sim, runtime, target, events, true);
+        }
+      }
+      addEffect(runtime, 'impact', pulse, 0, TANJIRO.mark.intro, undefined, { material: 'tanjiro-mark', targetable: () => false });
+      sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.42);
     }
     if (skinId === 'naruto') {
       const { reach, radius, charge, travel } = NARUTO.cloak;
@@ -1717,7 +1801,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && skinId !== 'luffy' && (slot === 'Q' || (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
+      if (skinId !== 'levi' && skinId !== 'steve-miner' && skinId !== 'plumber-hero' && skinId !== 'luffy' &&
+          skinId !== 'tanjiro' && (slot === 'Q' || (skinId !== 'zenitsu' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
@@ -1727,6 +1812,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'tanjiro') advanceTanjiroMark(sim, runtime, events);
   if (runtime.luffyToonHits?.length) runtime.luffyToonHits = runtime.luffyToonHits.filter((hit) => sim.time - hit.at < LUFFY.toon.life);
   if (skinId === 'steve-miner') advanceSteve(sim, runtime, dt, events);
   if (runtime.marioLaunches?.length) runtime.marioLaunches = runtime.marioLaunches.filter((launch) => sim.time - launch.at < MARIO.launch.life);
@@ -1776,6 +1862,7 @@ export function absorbSignatureHit(
   }
   if (runtime.skinId === 'plumber-hero') return launchMarioObstacle(sim, runtime, obstacle, events);
   if (runtime.skinId === 'luffy') return toonLuffyObstacle(sim, runtime, obstacle, events, true);
+  if (runtime.skinId === 'tanjiro') return cutTanjiro(sim, runtime, obstacle, events, true, true);
   if (runtime.skinId === 'zenitsu' && runtime.zenitsuDodgeAt === sim.time &&
       (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
   if (!runtime.charges) return false;

@@ -207,13 +207,18 @@ export class GameAudioEngine {
         this.playTone(576, 'triangle', now + 0.11, 0.29, 0.08, 846);
         break;
       case 'tanjiro_sword': {
-        const water = detail === 'tanjiro-water';
-        const dawn = detail === 'tanjiro-dawn';
-        const rising = detail === 'tanjiro-rise';
-        this.playNoiseBurst(now, dawn ? 0.43 : water ? 0.24 : 0.20, dawn ? 0.18 : 0.10, water ? 1750 : 2700, water ? 690 : 520);
-        this.playTone(rising ? 540 : water ? 465 : 310, 'triangle', now + 0.02, 0.13, 0.088, rising ? 845 : 188);
-        if (dawn) this.playTone(92, 'sine', now, 0.41, 0.19, 40);
-        else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
+        const fire = detail === 'tanjiro-waltz' || detail === 'tanjiro-sun-dragon';
+        const dragon = detail?.endsWith('dragon');
+        this.playNoiseBurst(now, dragon ? 0.42 : 0.19, fire ? 0.15 : 0.10, fire ? 2680 : 1580, fire ? 440 : 720);
+        this.playTone(fire ? 345 : 472, 'triangle', now + 0.015, 0.14, 0.08, fire ? 160 : 654);
+        if (dragon && fire) this.playTone(103, 'sine', now, 0.36, 0.15, 43);
+        break;
+      }
+      case 'tanjiro_cut': {
+        const burst = detail?.endsWith('burst');
+        const fire = detail?.startsWith('sun');
+        this.playNoiseBurst(now, burst ? 0.23 : 0.055, burst ? 0.13 : 0.029, fire ? 2910 : 2100, 630);
+        if (burst) this.playTone(fire ? 164 : 430, 'sine', now, 0.19, 0.076, 93);
         break;
       }
       case 'levi_spin':

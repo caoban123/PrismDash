@@ -384,6 +384,7 @@ export interface PlayerState {
 
 export type GameEventType =
   | 'tanjiro_sword'
+  | 'tanjiro_cut'
   | 'naruto_chakra'
   | 'zoro_sword'
   | 'saitama_punch'

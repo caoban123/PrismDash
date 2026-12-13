@@ -447,7 +447,7 @@ export function drawPixelCharacter(
   const time = Number.isFinite(rawTime) && rawTime > 0 ? rawTime : 0;
 
   const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku' &&
-    skin.variant !== 'miner' && skin.variant !== 'luffy';
+    skin.variant !== 'miner' && skin.variant !== 'luffy' && skin.variant !== 'tanjiro';
   const warningBlink = isWarning && Math.floor(time * 16) % 2 === 0;
   const isTransformed = invincible && !warningBlink;
   const wave = Math.round(Math.sin(time * (anim === 'run' ? 18 : 6.5)));
@@ -1599,6 +1599,12 @@ function drawHead(
       // Iconic forehead Demon Slayer scar + Hanafuda earring pixel!
       px(x + 2, y + 2, isTransformed ? '#ef4444' : '#991b1b');
       px(x + 3, y + 2, isTransformed ? '#f97316' : '#7f1d1d');
+      if (isTransformed) {
+        px(x + 1, y + 1, '#dc2626');
+        px(x + 2, y + 1, '#fca12a');
+        px(x + 4, y + 1, '#b91c1c');
+        px(x + 2, y + 2, '#fef08a');
+      }
       px(x, y + 5, '#f8fafc'); // Hanafuda card earring
       px(x, y + 6, '#ef4444');
     } else if (variant === 'zoro') {
