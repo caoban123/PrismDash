@@ -52,9 +52,11 @@ const HOLD_MIN_CONFIDENCE = 0.52;
 // Borderline transition band (only waits 2 frames when confidence is low/ambiguous)
 const FALLBACK_CONFIDENCE = 0.56;
 const STABLE_FRAMES = 2;
-// Max window (ms) & wrist distance to survive a 1-frame MediaPipe handedness flicker during rapid finger snaps
-const HAND_FLICKER_GRACE_MS = 350;
-const HAND_FLICKER_MAX_DIST = 0.28;
+// Bounded window (ms), frame cap & wrist radius to survive a genuine 1-2 frame MediaPipe handedness flicker
+// during rapid finger snaps WITHOUT ever locking indefinitely onto the wrong hand!
+const HAND_FLICKER_GRACE_MS = 140;
+const HAND_FLICKER_MAX_FRAMES = 2;
+const HAND_FLICKER_MAX_DIST = 0.16;
 
 const ACTION_RUN: GestureActionCode = 0;
 const ACTION_JUMP: GestureActionCode = 1;
@@ -225,8 +227,108 @@ function predictProbabilitiesFast(landmarks: HandLandmark[], fw: FlattenedWeight
 
 interface MediaPipeResult {
   landmarks: HandLandmark[][];
-  handedness?: Array<Array<{ categoryName: string }>>;
-  handednesses?: Array<Array<{ categoryName: string }>>;
+  handedness?: Array<Array<{ categoryName: string; score?: number }>>;
+  handednesses?: Array<Array<{ categoryName: string; score?: number }>>;
+}
+
+/**
+ * Selects only the active control hand ('Right' or 'Left') from MediaPipe multi-hand results.
+ * Survives brief 1-2 frame handedness flickers during fast snaps without ever locking onto the wrong hand.
+ */
+export class ControlHandSelector {
+  private lastConfirmedHandAt = 0;
+  private lastConfirmedWristX = 0.5;
+  private lastConfirmedWristY = 0.5;
+  private flickerFrames = 0;
+
+  public reset(): void {
+    this.lastConfirmedHandAt = 0;
+    this.lastConfirmedWristX = 0.5;
+    this.lastConfirmedWristY = 0.5;
+    this.flickerFrames = 0;
+  }
+
+  public select(result: MediaPipeResult, controlHand: ControlHand, now: number): HandLandmark[] | null {
+    const landmarksList = result.landmarks;
+    if (!landmarksList || landmarksList.length === 0) {
+      this.flickerFrames = 0;
+      return null;
+    }
+
+    const handednessList =
+      result.handedness && result.handedness.length > 0
+        ? result.handedness
+        : result.handednesses;
+
+    // 1. Exact control hand match (supports both Right-hand and inverted-image Left-hand modes)
+    if (handednessList && handednessList.length > 0) {
+      let bestMatch: HandLandmark[] | null = null;
+      let bestScore = -Infinity;
+      for (let i = 0; i < landmarksList.length; i++) {
+        const entry = handednessList[i]?.[0];
+        const rawLabel = entry?.categoryName;
+        if (!rawLabel || !isTargetControlHand(rawLabel, controlHand)) continue;
+        const lm = landmarksList[i];
+        const wrist = lm[WRIST];
+        let score = entry?.score ?? 1;
+        // If two hands both receive the target label, prefer the one closest to our previously tracked wrist
+        if (wrist && this.lastConfirmedHandAt > 0 && now - this.lastConfirmedHandAt <= 500) {
+          const dx = wrist.x - this.lastConfirmedWristX;
+          const dy = wrist.y - this.lastConfirmedWristY;
+          score -= Math.sqrt(dx * dx + dy * dy) * 0.5;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestMatch = lm;
+        }
+      }
+
+      if (bestMatch) {
+        const wrist = bestMatch[WRIST];
+        this.lastConfirmedHandAt = now;
+        this.flickerFrames = 0;
+        if (wrist) {
+          this.lastConfirmedWristX = wrist.x;
+          this.lastConfirmedWristY = wrist.y;
+        }
+        return bestMatch;
+      }
+    }
+
+    // 2. Strictly bounded flicker guard: tolerate at most 1-2 consecutive mislabeled frames
+    //    within 140ms of the LAST CONFIRMED target hand — NEVER refresh lastConfirmedHandAt here!
+    if (
+      this.lastConfirmedHandAt > 0 &&
+      this.flickerFrames < HAND_FLICKER_MAX_FRAMES &&
+      now - this.lastConfirmedHandAt <= HAND_FLICKER_GRACE_MS
+    ) {
+      let bestLm: HandLandmark[] | null = null;
+      let bestDistSq = HAND_FLICKER_MAX_DIST * HAND_FLICKER_MAX_DIST;
+      for (let i = 0; i < landmarksList.length; i++) {
+        const lm = landmarksList[i];
+        const wrist = lm[WRIST];
+        if (!wrist) continue;
+        const dx = wrist.x - this.lastConfirmedWristX;
+        const dy = wrist.y - this.lastConfirmedWristY;
+        const dSq = dx * dx + dy * dy;
+        if (dSq <= bestDistSq) {
+          bestDistSq = dSq;
+          bestLm = lm;
+        }
+      }
+      if (bestLm) {
+        this.flickerFrames += 1;
+        const wrist = bestLm[WRIST];
+        if (wrist) {
+          this.lastConfirmedWristX = wrist.x;
+          this.lastConfirmedWristY = wrist.y;
+        }
+        return bestLm;
+      }
+    }
+
+    return null;
+  }
 }
 
 /**
@@ -418,10 +520,8 @@ export class RobustGestureBrain {
   private cropW = 0;
   private cropH = 0;
 
-  // Tracked control-hand wrist to survive 1-frame MediaPipe handedness flickers during fast finger snaps
-  private lastRightHandAt = 0;
-  private lastRightWristX = 0.5;
-  private lastRightWristY = 0.5;
+  // Strict Right/Left control-hand selector with bounded flicker guard
+  private handSelector = new ControlHandSelector();
 
   private filter = new FastGestureFilter();
 
@@ -492,7 +592,7 @@ export class RobustGestureBrain {
     // Force transform refresh on next infer frame and clear previous hand lock
     this.cachedVideoW = 0;
     this.cachedVideoH = 0;
-    this.lastRightHandAt = 0;
+    this.handSelector.reset();
     this.filter.reset();
     this.state.handFound = false;
     this.state.className = '';
@@ -595,11 +695,13 @@ export class RobustGestureBrain {
       this.cropY = (vh - sh) * 0.5;
       this.cropW = sw;
       this.cropH = sh;
-      if (mirrorForAi) {
-        pen.setTransform(-1, 0, 0, 1, INFER_WIDTH, 0);
-      } else {
-        pen.setTransform(1, 0, 0, 1, 0, 0);
-      }
+    }
+
+    // Apply exact mirror transform every frame so Right/Left orientation can never drift out of sync
+    if (mirrorForAi) {
+      pen.setTransform(-1, 0, 0, 1, INFER_WIDTH, 0);
+    } else {
+      pen.setTransform(1, 0, 0, 1, 0, 0);
     }
 
     pen.drawImage(video, this.cropX, this.cropY, this.cropW, this.cropH, 0, 0, INFER_WIDTH, INFER_HEIGHT);
@@ -662,55 +764,7 @@ export class RobustGestureBrain {
   }
 
   private findControlHandFast(result: MediaPipeResult, now: number): HandLandmark[] | null {
-    const landmarksList = result.landmarks;
-    if (!landmarksList || landmarksList.length === 0) return null;
-    const handednessList = result.handedness ?? result.handednesses;
-
-    // 1. Exact control hand match (supports both Right-hand and inverted-image Left-hand modes)
-    if (handednessList) {
-      for (let i = 0; i < landmarksList.length; i++) {
-        const rawLabel = handednessList[i]?.[0]?.categoryName;
-        if (!rawLabel) continue;
-        if (isTargetControlHand(rawLabel, this.controlHand)) {
-          const lm = landmarksList[i];
-          const wrist = lm[WRIST];
-          if (wrist) {
-            this.lastRightHandAt = now;
-            this.lastRightWristX = wrist.x;
-            this.lastRightWristY = wrist.y;
-          }
-          return lm;
-        }
-      }
-    }
-
-    // 2. Handedness-flicker guard: if MediaPipe briefly mislabels the actively tracked right hand
-    //    during a fast finger snap, keep tracking it seamlessly instead of dropping a frame!
-    if (now - this.lastRightHandAt <= HAND_FLICKER_GRACE_MS) {
-      let bestLm: HandLandmark[] | null = null;
-      let bestDistSq = HAND_FLICKER_MAX_DIST * HAND_FLICKER_MAX_DIST;
-      for (let i = 0; i < landmarksList.length; i++) {
-        const lm = landmarksList[i];
-        const wrist = lm[WRIST];
-        if (!wrist) continue;
-        const dx = wrist.x - this.lastRightWristX;
-        const dy = wrist.y - this.lastRightWristY;
-        const dSq = dx * dx + dy * dy;
-        if (dSq <= bestDistSq) {
-          bestDistSq = dSq;
-          bestLm = lm;
-        }
-      }
-      if (bestLm) {
-        const wrist = bestLm[WRIST];
-        this.lastRightHandAt = now;
-        this.lastRightWristX = wrist.x;
-        this.lastRightWristY = wrist.y;
-        return bestLm;
-      }
-    }
-
-    return null;
+    return this.handSelector.select(result, this.controlHand, now);
   }
 
   private async acquireStream(deviceId?: string): Promise<MediaStream> {
@@ -831,7 +885,7 @@ export class RobustGestureBrain {
         const msg = event.data as {
           type?: string;
           landmarks?: HandLandmark[][];
-          handedness?: Array<Array<{ categoryName: string }>>;
+          handedness?: Array<Array<{ categoryName: string; score?: number }>>;
           startedAt?: number;
           session?: number;
         };
@@ -889,11 +943,10 @@ export class RobustGestureBrain {
     const mediapipe = await import(/* @vite-ignore */ MEDIAPIPE_URL);
     const vision = await mediapipe.FilesetResolver.forVisionTasks(WASM_URL);
 
-    // numHands: 1 is a massive latency win: once 1 hand is tracked, MediaPipe skips the
-    // full-frame Palm Detector CNN on every frame and runs ONLY the ultra-fast cropped ROI tracker (~2-5ms GPU)!
+    // numHands: 2 lets MediaPipe detect both hands so Right/Left hand filtering works even when both hands are visible
     const commonOpts = {
       runningMode: 'VIDEO' as const,
-      numHands: 1,
+      numHands: 2,
       minHandDetectionConfidence: 0.4,
       minHandPresenceConfidence: 0.38,
       minTrackingConfidence: 0.35,
@@ -1001,7 +1054,7 @@ export class RobustGestureBrain {
     this.avgInferMs = 8;
     this.cachedVideoW = 0;
     this.cachedVideoH = 0;
-    this.lastRightHandAt = 0;
+    this.handSelector.reset();
     this.filter.reset();
     this.state.ready = false;
 
@@ -1037,7 +1090,7 @@ export class RobustGestureBrain {
     }
     this.cachedVideoW = 0;
     this.cachedVideoH = 0;
-    this.lastRightHandAt = 0;
+    this.handSelector.reset();
     this.filter.reset();
     this.state = {
       ready: false,

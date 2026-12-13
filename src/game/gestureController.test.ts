@@ -15,6 +15,7 @@ import {
   UnifiedInputController,
 } from './gestureController';
 import {
+  ControlHandSelector,
   FastGestureFilter,
   isTargetControlHand,
   shouldMirrorInferFrame,
@@ -432,6 +433,79 @@ test('Left-hand mode horizontally inverts the AI inference frame and matches phy
   assert.equal(shouldMirrorInferFrame('Left'), false);
   assert.equal(isTargetControlHand('Left', 'Left'), true);
   assert.equal(isTargetControlHand('Right', 'Left'), false);
+
+  // Dual-hand tracking: picks only the active control hand even when both hands are visible
+  const mkHand = (wx: number, wy: number) =>
+    Array.from({ length: 21 }, (_, idx) => ({ x: wx + idx * 0.001, y: wy, z: 0 }));
+  const wrongHand = mkHand(0.3, 0.5);
+  const targetHand = mkHand(0.7, 0.5);
+
+  const selector = new ControlHandSelector();
+  // Both hands present -> selects matching control hand regardless of array order
+  assert.equal(
+    selector.select(
+      {
+        landmarks: [wrongHand, targetHand],
+        handedness: [[{ categoryName: 'Right', score: 0.99 }], [{ categoryName: 'Left', score: 0.98 }]],
+      },
+      'Right',
+      1000
+    ),
+    targetHand
+  );
+
+  // Empty handedness[] falls back cleanly to populated handednesses[]
+  assert.equal(
+    selector.select(
+      {
+        landmarks: [targetHand],
+        handedness: [],
+        handednesses: [[{ categoryName: 'Left', score: 0.97 }]],
+      },
+      'Left',
+      1020
+    ),
+    targetHand
+  );
+
+  // Flicker guard survives a brief 1-2 frame mislabel, then strictly rejects persistent wrong hand (never infinite-locks!)
+  const swappedHand = mkHand(0.71, 0.51);
+  assert.equal(
+    selector.select(
+      { landmarks: [swappedHand], handedness: [[{ categoryName: 'Right', score: 0.99 }]] },
+      'Right',
+      1040
+    ),
+    swappedHand,
+    'Frame 1 flicker allowed within 140ms'
+  );
+  assert.equal(
+    selector.select(
+      { landmarks: [swappedHand], handedness: [[{ categoryName: 'Right', score: 0.99 }]] },
+      'Right',
+      1060
+    ),
+    swappedHand,
+    'Frame 2 flicker allowed within 140ms'
+  );
+  assert.equal(
+    selector.select(
+      { landmarks: [swappedHand], handedness: [[{ categoryName: 'Right', score: 0.99 }]] },
+      'Right',
+      1080
+    ),
+    null,
+    'Frame 3 persistent wrong hand must be strictly rejected'
+  );
+  assert.equal(
+    selector.select(
+      { landmarks: [swappedHand], handedness: [[{ categoryName: 'Right', score: 0.99 }]] },
+      'Right',
+      1100
+    ),
+    null,
+    'Wrong hand stays rejected on subsequent frames'
+  );
 });
 
 test('continuousDoubleJumpHold and continuousSkillHold enable seamless repeating holds with independent on/off toggles', () => {

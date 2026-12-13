@@ -31,9 +31,9 @@ let delegateUsed: 'GPU' | 'CPU' = 'CPU';
 
 let landmarker: {
   detectForVideo: (image: ImageBitmap, timestampMs: number) => {
-    landmarks?: unknown[];
-    handedness?: unknown[];
-    handednesses?: unknown[];
+    landmarks?: Array<Array<{ x: number; y: number; z: number }>>;
+    handedness?: Array<Array<{ categoryName: string; score?: number }>>;
+    handednesses?: Array<Array<{ categoryName: string; score?: number }>>;
   };
 } | null = null;
 
@@ -42,10 +42,10 @@ async function init(): Promise<void> {
   const mediapipe = await import(/* @vite-ignore */ MEDIAPIPE_URL);
   const vision = await mediapipe.FilesetResolver.forVisionTasks(WASM_URL);
 
-  // numHands: 1 lets MediaPipe skip the full-frame palm detector once tracking locks (~2-5ms GPU)
+  // numHands: 2 lets MediaPipe detect both hands so Right/Left hand filtering works even when the other hand is in view
   const commonOpts = {
     runningMode: 'VIDEO' as const,
-    numHands: 1,
+    numHands: 2,
     minHandDetectionConfidence: 0.4,
     minHandPresenceConfidence: 0.38,
     minTrackingConfidence: 0.35,
@@ -85,13 +85,22 @@ scope.onmessage = async (event: MessageEvent) => {
 
   if (message.type === 'detect') {
     const { bitmap, ts, startedAt, session } = message;
-    let landmarks: unknown[] = [];
-    let handedness: unknown[] = [];
+    let landmarks: Array<Array<{ x: number; y: number; z: number }>> = [];
+    let handedness: Array<Array<{ categoryName: string; score?: number }>> = [];
     try {
       if (landmarker) {
         const result = landmarker.detectForVideo(bitmap, ts);
-        landmarks = result.landmarks ?? [];
-        handedness = result.handedness ?? result.handednesses ?? [];
+        const rawLandmarks = result.landmarks ?? [];
+        const rawHandedness =
+          result.handedness && result.handedness.length > 0
+            ? result.handedness
+            : (result.handednesses ?? []);
+        landmarks = rawLandmarks.map((hand) =>
+          hand.map((pt) => ({ x: pt.x, y: pt.y, z: pt.z }))
+        );
+        handedness = rawHandedness.map((cats) =>
+          cats.map((c) => ({ categoryName: c.categoryName, score: c.score }))
+        );
       }
     } catch {
       // Malformed/transient frame -> report no hand cleanly
