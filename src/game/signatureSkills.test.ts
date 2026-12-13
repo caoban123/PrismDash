@@ -1126,6 +1126,22 @@ test('TNT arcs, bounces once, then fuses before breaking ground and overhead tra
   assert.ok(hit.destroyed && beam.destroyed && !miss.destroyed);
 });
 
+test('A large solid block stops TNT before it can bounce', () => {
+  const block = { ...target('solid', 415, 0, 'block'), w: 92, h: 135 };
+  const nearby = target('saw', 465, 85, 'sawblade');
+  const end = target('end', 1540);
+  const steve = fixture('steve-miner', block, nearby, end);
+  const step = 1 / 120;
+  stepSimulation(steve, step, ultimate);
+  for (let i = 0; i < 27; i++) {
+    assert.ok(!stepSimulation(steve, step, idle).some((event) => event.type === 'steve_bounce'));
+  }
+  assert.ok(steve.signature?.effects.some((effect) => effect.material === 'steve-fuse' && effect.stage === 'warning'));
+  assert.ok(!block.destroyed);
+  advance(steve, 0.5);
+  assert.ok(block.destroyed && nearby.destroyed && !end.destroyed);
+});
+
 test('Creative summon drops three TNT charges and clears the visible viewport', () => {
   const steve = fixture('steve-miner');
   const width = 560;
@@ -1135,15 +1151,17 @@ test('Creative summon drops three TNT charges and clears the visible viewport', 
   const edge = cameraX + width / scale;
   const spike = target('near', 125);
   const beam = target('beam', edge - 45, 115, 'overhead_beam');
-  const beyond = target('outside', edge + 5);
+  const entering = target('entering viewport after cast', edge + 5);
+  const beyond = target('outside', edge + 55);
   const above = target('above', 125, groundScreenY / scale + 8, 'sawblade');
-  steve.obstacles = [spike, beam, beyond, above];
+  steve.obstacles = [spike, beam, entering, beyond, above];
   advance(steve, 0, form);
   advance(steve, 0.2, ultimate);
   assert.equal(steve.signature?.effects.filter((effect) => effect.material === 'steve-summon').length, 3);
   assert.ok(!spike.destroyed && !beam.destroyed);
+  steve.player.x += 30;
   advance(steve, 0.5);
-  assert.ok(spike.destroyed && beam.destroyed && !beyond.destroyed && !above.destroyed);
+  assert.ok(spike.destroyed && beam.destroyed && entering.destroyed && !beyond.destroyed && !above.destroyed);
 });
 
 test('Steve renders each skill phase, Creative chat, and the armor glint with finite Canvas geometry', () => {

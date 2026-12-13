@@ -971,24 +971,38 @@ function advanceSteve(sim: SimulationState, runtime: SignatureRuntime, dt: numbe
   }
 }
 
-function armSteveTnt(runtime: SignatureRuntime, impact: Point, sector?: Obstacle[]): void {
+function armSteveTnt(runtime: SignatureRuntime, impact: Point, sector?: number): void {
   const { blast, fuse, smoke } = STEVE.tnt;
   const radius = meters(blast);
   const blastShape = circle(impact, radius);
+  const summoned = sector !== undefined;
   addEffect(runtime, 'fire', blastShape, fuse, smoke, undefined, {
-    material: sector ? 'steve-lightning' : 'steve-fuse',
+    material: summoned ? 'steve-lightning' : 'steve-fuse',
     targetable: () => false,
     onStart: (state, events) => {
-      for (const target of sector ?? state.obstacles) {
-        if (sector || (safeTarget(state, target) &&
-            Number.isFinite(contactAt(blastShape, target.x, getObstacleDynamicY(target, state.time), target.w, target.h)))) {
-          breakSteveBlock(state, runtime, target, events, 'tnt');
+      const { left, right, top, bottom } = getSteveViewport(state);
+      const span = right - left;
+      for (const target of state.obstacles) {
+        const y = getObstacleDynamicY(target, state.time);
+        if (summoned) {
+          if (target.x + target.w <= left || target.x >= right || y >= top || y + target.h <= bottom) continue;
+          const column = Math.max(0, Math.min(2, Math.floor((target.x + target.w * 0.5 - left) * 3 / span)));
+          if (column !== sector) continue;
+        } else if (!safeTarget(state, target) || !Number.isFinite(contactAt(blastShape, target.x, y, target.w, target.h))) {
+          continue;
         }
+        breakSteveBlock(state, runtime, target, events, 'tnt');
       }
-      state.shakeTrauma = Math.max(state.shakeTrauma, sector ? 0.88 : 0.70);
-      events.push({ type: 'steve_blast', ...impact, detail: sector ? 'summon' : undefined });
+      state.shakeTrauma = Math.max(state.shakeTrauma, summoned ? 0.88 : 0.70);
+      events.push({ type: 'steve_blast', ...impact, detail: summoned ? 'summon' : undefined });
     },
   });
+}
+
+function getSteveViewport(state: SimulationState) {
+  const { width, height } = state.viewport ?? { width: 960, height: 540 };
+  const { cameraX, groundScreenY, scale } = getPlayfieldFrame(width, height, state.player.x);
+  return { left: cameraX, right: cameraX + width / scale, top: groundScreenY / scale, bottom: (groundScreenY - height) / scale };
 }
 
 function castSteve(
@@ -1030,23 +1044,12 @@ function castSteve(
 
   const spec = STEVE.tnt;
   if (creative) {
-    const { width, height } = sim.viewport ?? { width: 960, height: 540 };
-    const { cameraX, groundScreenY, scale } = getPlayfieldFrame(width, height, sim.player.x);
-    const span = width / scale;
-    const top = groundScreenY / scale;
-    const bottom = (groundScreenY - height) / scale;
-    const sectors: Obstacle[][] = [[], [], []];
-    for (const obstacle of sim.obstacles) {
-      const y = getObstacleDynamicY(obstacle, sim.time);
-      if (obstacle.destroyed || !isDestructibleObstacle(obstacle, true) ||
-          obstacle.x + obstacle.w <= cameraX || obstacle.x >= cameraX + span || y >= top || y + obstacle.h <= bottom) continue;
-      sectors[Math.max(0, Math.min(2, Math.floor((obstacle.x + obstacle.w * 0.5 - cameraX) * 3 / span)))].push(obstacle);
-    }
-    for (const [i, offset] of [0.34, 0.60, 0.86].entries()) {
-      const start = point(cameraX + span * offset, top + 44);
+    const { left, right, top } = getSteveViewport(sim);
+    for (const [sector, offset] of [0.26, 0.54, 0.83].entries()) {
+      const start = point(left + (right - left) * offset, top + 44);
       const end = point(start.x, spec.body);
       addEffect(runtime, 'fire', shape(start, end, spec.body), 0, STEVE.summon.fall, (t) => circle(mix(start, end, t ** 1.38), spec.body),
-        { material: 'steve-summon', targetable: () => false, onEnd: (at) => armSteveTnt(runtime, at, sectors[i]) });
+        { material: 'steve-summon', targetable: () => false, onEnd: (at) => armSteveTnt(runtime, at, sector) });
     }
     events.push({ type: 'steve_command', ...origin, detail: 'summon' });
     return STEVE.summon.fall + spec.fuse + 0.12;
