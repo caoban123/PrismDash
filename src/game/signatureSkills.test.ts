@@ -30,6 +30,9 @@ import { JINWOO } from './jinwoo';
 import { GOKU } from './goku';
 import { drawGokuAura, drawGokuAwaken, drawGokuSkill, drawGokuSky } from './gokuVfx';
 import { LEVI } from './levi';
+import { STEVE } from './steve';
+import { drawPixelCharacter } from './pixelCharacter';
+import { drawSteveCreative, drawSteveSkill, drawSteveWorld } from './steveVfx';
 import { drawLeviBlitz, drawLeviScreen, drawLeviSkill, drawLeviWind } from './leviVfx';
 import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight, drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
 
@@ -125,30 +128,43 @@ for (const id of Object.keys(SIGNATURE_KITS)) {
   });
 }
 
-test('Miner finds the high saw on return, drops a localized meteor, and spends two guards', () => {
-  const high = target('saw', 160, 86, 'sawblade');
-  const far = target('far', 415);
-  const miner = fixture('steve-miner', high, far);
-  advance(miner, 0.35, fire);
-  assert.ok(!high.destroyed);
-  advance(miner, 0.37);
-  assert.equal(high.destroyed, true);
-  assert.ok(!far.destroyed);
+test('Steve cracks ground and air hazards in pickaxe range, then collects XP', () => {
+  const spike = target('spike', 100);
+  const saw = target('saw', 44 + STEVE.pickaxe.reach * 24 - 1, 86, 'sawblade');
+  const far = target('far', saw.x + 3);
+  const steve = fixture('steve-miner', spike, saw, far);
+  steve.energy = 0;
+  advance(steve, 0.03, fire);
+  assert.equal(steve.signature?.steveCracks?.length, 2);
+  assert.ok(!spike.destroyed && !saw.destroyed);
+  advance(steve, 0.08);
+  assert.ok(spike.destroyed && saw.destroyed && !far.destroyed);
+  assert.equal(steve.signature?.steveXp?.length, 5);
+  assert.equal(steve.energy, 0);
+  advance(steve, 1.5);
+  assert.equal(steve.signature?.steveXp?.length, 0);
+  assert.equal(steve.energy, 5 * STEVE.xp.energy);
+});
 
-  const atDrop = target('drop', 380);
-  const nearOrigin = target('origin', 108);
-  const meteor = fixture('steve-miner', nearOrigin, atDrop);
-  advance(meteor, 0.55, ultimate);
-  assert.ok(!atDrop.destroyed);
-  advance(meteor, 0.25);
-  assert.equal(atDrop.destroyed, true);
-  assert.ok(!nearOrigin.destroyed);
-  advance(meteor, 0, form);
-  for (const [index, x] of [24, 24, 24].entries()) {
-    meteor.obstacles = [target(`guard-${index}`, x)];
-    advance(meteor, 0);
-    assert.equal(meteor.status, index < 2 ? 'running' : 'crashed');
+test('Steve floats in Creative, breaks repeated contact hazards, and previews fill air', () => {
+  const steve = fixture('steve-miner');
+  advance(steve, 0, form);
+  assert.equal(steve.invincibleTimer, STEVE.creative.duration);
+  assert.equal(steve.player.y, STEVE.creative.lift);
+  for (const [index, kind] of (['spike', 'sawblade', 'block', 'overhead_beam'] as const).entries()) {
+    const hazard = target(`contact-${index}`, 24, 16, kind);
+    steve.obstacles = [hazard];
+    advance(steve, 0.02);
+    assert.ok(hazard.destroyed, kind);
+    assert.equal(steve.status, 'running');
   }
+  const inside = target('inside', 44 + STEVE.fill.reach * 24 - 3, 80, 'overhead_beam');
+  const outside = target('outside', inside.x + 6);
+  steve.obstacles = [inside, outside];
+  advance(steve, 0.1, fire);
+  assert.ok(!inside.destroyed);
+  advance(steve, 0.1);
+  assert.ok(inside.destroyed && !outside.destroyed);
 });
 
 test('Plumber bouncing fire is blocked by a pit and the star burst persists at impact', () => {
@@ -1086,21 +1102,87 @@ test('Every playable ultimate draws its own atmosphere and impact at wide and co
   assert.equal(ultimateEnvelope({ ...timing, phase: 'fade', elapsed: timing.duration }).body, 0);
 });
 
-test('Miner blast reaches seven meters from the eighteen-meter marker', () => {
-  const center = 44 + ULTIMATE_SHOWCASE['steve-miner'].reach * 24;
-  const edge = ULTIMATE_SHOWCASE['steve-miner'].radius * 24;
-  const hit = { ...target('inside', center + edge - 4), w: 2 };
-  const miss = { ...target('outside', center + edge + 3), w: 2 };
-  const miner = fixture('steve-miner', hit, miss);
-  advance(miner, 0.29, ultimate);
-  const warning = miner.signature?.effects.find((effect) => effect.material === 'shards');
-  assert.ok(warning);
-  assert.equal(warning.shape.from.x, center);
-  assert.equal(warning.shape.radius, edge);
-  assert.ok(!hit.destroyed);
-  advance(miner, 0.8);
-  assert.equal(hit.destroyed, true);
-  assert.ok(!miss.destroyed);
+test('TNT arcs, bounces once, then fuses before breaking ground and overhead traps', () => {
+  const center = 44 + STEVE.tnt.reach * 24 - STEVE.tnt.body;
+  const hit = target('inside', center - 44);
+  const beam = target('beam', center + 30, 64, 'overhead_beam');
+  const miss = target('outside', center + STEVE.tnt.blast * 24 + 5);
+  const steve = fixture('steve-miner', hit, beam, miss);
+  const step = 1 / 120;
+  stepSimulation(steve, step, ultimate);
+  let bounces = 0;
+  let maxY = 0;
+  for (let i = 1; i < 77; i++) {
+    const events = stepSimulation(steve, step, idle);
+    bounces += events.filter((event) => event.type === 'steve_bounce').length;
+    const flying = steve.signature?.effects.find((effect) => effect.material === 'steve-tnt');
+    maxY = Math.max(maxY, flying?.shape.to.y ?? 0);
+  }
+  assert.equal(bounces, 1);
+  assert.ok(maxY > 100);
+  assert.ok(steve.signature?.effects.some((effect) => effect.material === 'steve-fuse' && effect.stage === 'warning'));
+  assert.ok(!hit.destroyed && !beam.destroyed);
+  advance(steve, 0.15);
+  assert.ok(hit.destroyed && beam.destroyed && !miss.destroyed);
+});
+
+test('Creative summon drops three TNT charges and clears the visible viewport', () => {
+  const steve = fixture('steve-miner');
+  const width = 560;
+  const height = 400;
+  steve.viewport = { width, height };
+  const { cameraX, scale, groundScreenY } = getPlayfieldFrame(width, height, steve.player.x);
+  const edge = cameraX + width / scale;
+  const spike = target('near', 125);
+  const beam = target('beam', edge - 45, 115, 'overhead_beam');
+  const beyond = target('outside', edge + 5);
+  const above = target('above', 125, groundScreenY / scale + 8, 'sawblade');
+  steve.obstacles = [spike, beam, beyond, above];
+  advance(steve, 0, form);
+  advance(steve, 0.2, ultimate);
+  assert.equal(steve.signature?.effects.filter((effect) => effect.material === 'steve-summon').length, 3);
+  assert.ok(!spike.destroyed && !beam.destroyed);
+  advance(steve, 0.5);
+  assert.ok(spike.destroyed && beam.destroyed && !beyond.destroyed && !above.destroyed);
+});
+
+test('Steve renders each skill phase, Creative chat, and the armor glint with finite Canvas geometry', () => {
+  const seen = new Set<string>();
+  let depth = 0;
+  const ctx = new Proxy({ globalAlpha: 1 }, {
+    get(values, name) {
+      if (name === 'globalAlpha') return values.globalAlpha;
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { width: 120, addColorStop() {} };
+      };
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  for (const powered of [false, true]) {
+    for (const command of [fire, ultimate]) {
+      const steve = fixture('steve-miner', target('spike', 122));
+      if (powered) {
+        advance(steve, 0, form);
+        drawSteveCreative(ctx, steve, 560, 400);
+        const skin = CUBE_SKINS.find((candidate) => candidate.id === 'steve-miner');
+        assert.ok(skin);
+        drawPixelCharacter(ctx, skin, 44, { anim: 'run', time: 0.68, invincible: true });
+      }
+      advance(steve, 0, command);
+      for (let i = 0; i < 100; i++) {
+        for (const effect of steve.signature?.effects ?? []) {
+          assert.equal(drawSteveSkill(ctx, steve, effect, 10), true);
+          seen.add(`${effect.material}:${effect.stage}`);
+        }
+        drawSteveWorld(ctx, steve, 10);
+        advance(steve, 0);
+      }
+      assert.equal(depth, 0);
+    }
+  }
+  assert.equal(seen.size, 11);
 });
 
 test('Star travels 27m before bursting, leaving a five-meter field for 1.2s', () => {
@@ -1164,7 +1246,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'steve-miner', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -1191,7 +1273,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     assert.ok(warnings.size > 0);
   }
   assert.deepEqual([...materials].sort(), ['embers', 'flash', 'gold', 'haki', 'indra', 'ink', 'ion',
-    'luffy-impact', 'meteor', 'prism', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
+    'luffy-impact', 'prism', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;

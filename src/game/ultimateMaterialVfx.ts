@@ -71,6 +71,12 @@ const PALETTES = {
   'goku-warp': ['#f5fbff', '#e2e8f0', '#60a5fa'],
   'levi-spin': ['#f8fafc', '#79c69e', '#15803d'],
   'levi-crescent': ['#f8fafc', '#79c69e', '#52756a'],
+  'steve-pickaxe': ['#f0fdff', '#22d3ee', '#a855f7'],
+  'steve-tnt': ['#fff1f2', '#ef4444', '#991b1b'],
+  'steve-fuse': ['#ffffff', '#f87171', '#991b1b'],
+  'steve-fill': ['#ecfeff', '#22d3ee', '#0e7490'],
+  'steve-summon': ['#ffffff', '#22d3ee', '#ef4444'],
+  'steve-lightning': ['#ffffff', '#67e8f9', '#a855f7'],
 } as const;
 
 type Palette = readonly [string, string, string];

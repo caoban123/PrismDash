@@ -10,6 +10,7 @@ import { ARMIN } from '../game/armin';
 import { JINWOO } from '../game/jinwoo';
 import { GOKU } from '../game/goku';
 import { LEVI } from '../game/levi';
+import { STEVE } from '../game/steve';
 import {
   Camera,
   CameraOff,
@@ -368,17 +369,20 @@ export const GameHud = memo(function GameHud({
   const isMonarch = equippedSkin.id === 'jinwoo' && invincibleActive;
   const ultraInstinct = equippedSkin.id === 'goku' && invincibleActive;
   const ackerman = equippedSkin.id === 'levi' && invincibleActive;
+  const creative = equippedSkin.id === 'steve-miner' && invincibleActive;
   const fireRange = equippedSkin.id === 'luffy'
     ? `${gearFive ? LUFFY.jet.gearReach : LUFFY.jet.reach}m · tay cao su`
     : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang`
       : isMonarch ? `${JINWOO.knives.reach * 2}m · hai phân thân`
         : ultraInstinct ? `${GOKU.warp.reach}m · dịch chuyển`
-          : ackerman ? `${LEVI.crescent.reach}m · bán nguyệt` : signature?.fire ?? '20m';
+          : ackerman ? `${LEVI.crescent.reach}m · bán nguyệt`
+            : creative ? `${STEVE.fill.reach}m · xóa khối` : signature?.fire ?? '20m';
   const titan = equippedSkin.id === 'eren' ? ULTIMATE_SHOWCASE.eren : null;
   const ultimateRange = isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
     : isMonarch ? 'tia xuyên màn hình'
       : ultraInstinct ? `${GOKU.beam.reach}m · ${GOKU.beam.instinctDuration}s`
-        : ackerman ? 'quét toàn màn hình' : signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
+        : ackerman ? 'quét toàn màn hình' : creative ? '3 TNT · toàn màn hình'
+          : signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
   const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m`
@@ -394,7 +398,8 @@ export const GameHud = memo(function GameHud({
       ? 'TITAN VÔ TRI'
       : isErenAttackNow
         ? 'BÚA CHIẾN'
-        : isMonarch ? 'ẢNH BỘ' : ultraInstinct ? 'PHÁ GIÁP' : ackerman ? 'ĐẠI XOÁY' : kit?.beamShort ?? 'KAMEHAMEHA';
+        : isMonarch ? 'ẢNH BỘ' : ultraInstinct ? 'PHÁ GIÁP' : ackerman ? 'ĐẠI XOÁY'
+          : creative ? '/FILL AIR' : kit?.beamShort ?? 'KAMEHAMEHA';
   const beamFullName = isArminColossalNow
     ? 'Quét Tay Khổng Lồ'
     : isErenFoundingNow
@@ -402,12 +407,13 @@ export const GameHud = memo(function GameHud({
       : isErenAttackNow
         ? 'Búa Chiến · Gai Đá'
         : isMonarch ? 'Ảnh Bộ · Liên Trảm' : ultraInstinct ? 'Dịch Chuyển Phá Giáp'
-          : ackerman ? 'Đại Xoáy Kiếm Khí' : kit?.beamName ?? 'Kamehameha';
+          : ackerman ? 'Đại Xoáy Kiếm Khí' : creative ? 'Lệnh /fill air' : kit?.beamName ?? 'Kamehameha';
   const orbLabel = gearFive ? 'BÌNH MINH' : isArminColossalNow ? 'XẢ HƠI NƯỚC'
-    : isMonarch ? 'XUNG PHONG' : ultraInstinct ? 'KAMEHAMEHA UI' : ackerman ? 'LIÊN HOÀN TRẢM' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
+    : isMonarch ? 'XUNG PHONG' : ultraInstinct ? 'KAMEHAMEHA UI' : ackerman ? 'LIÊN HOÀN TRẢM'
+      : creative ? '/SUMMON' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
   const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt'
     : isMonarch ? 'Quân Đoàn Xung Phong' : ultraInstinct ? 'Kamehameha Vô Cực'
-      : ackerman ? 'Liên Hoàn Trảm Toàn Màn Hình' : kit?.orbName ?? 'Hư Thức: Tử';
+      : ackerman ? 'Liên Hoàn Trảm Toàn Màn Hình' : creative ? 'Mưa TNT & Sét · /summon' : kit?.orbName ?? 'Hư Thức: Tử';
   const formLabel = kit?.formShort ?? 'BẤT TỬ';
 
   return (
@@ -612,6 +618,7 @@ export const GameHud = memo(function GameHud({
                 : isMonarch ? 'Igris và Beru đang dọn đường. F gọi thêm hai phân thân, Q phóng tia của Tusk.'
                 : ultraInstinct ? 'Tự né và phản đòn khi chạm bẫy. F dịch chuyển, Q phóng tia Vô Cực ngay.'
                 : ackerman ? 'Tự chém bẫy trước mặt. F tung thêm bán nguyệt, Q quét toàn màn hình.'
+                : creative ? 'Chạm bẫy để phá khối. F xóa vùng chọn, Q gọi TNT và sét.'
                   : `Đang kích hoạt ${formName}`
               : energyReady
                 ? `Kích hoạt ${formName} (${formRange ?? `${formDuration}s`}) bằng phím B`
@@ -704,6 +711,7 @@ export const GameHud = memo(function GameHud({
                 : isMonarch ? 'IGRIS · BERU'
                 : ultraInstinct ? 'NÉ · PHẢN ĐÒN'
                 : ackerman ? 'TỰ CHÉM'
+                : creative ? 'PHÁ KHỐI'
                 : signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN'
               : energyReady ? (formRange ? `[B] · ${formRange.toUpperCase()}` : 'BẤM [B]') : `${energyOrbs}/5 CỤC`}
           </span>

@@ -32,6 +32,7 @@ import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJ
 import { drawGokuAura, drawGokuAwaken, drawGokuSky } from './gokuVfx';
 import { LEVI } from './levi';
 import { drawLeviScreen, drawLeviWind } from './leviVfx';
+import { drawSteveCreative } from './steveVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -71,7 +72,7 @@ interface Particle {
   color: string;
   rotation: number;
   vRot: number;
-  shape: 'square' | 'diamond' | 'shard';
+  shape: 'square' | 'diamond' | 'shard' | 'block';
 }
 
 interface Shockwave {
@@ -602,6 +603,19 @@ export class PrismDashRenderer {
           }
           break;
         }
+        case 'steve_block': {
+          const palette = ev.detail === 'tnt' ? ['#f8fafc', '#94a3b8', '#f97316']
+            : ev.detail === 'fill' ? ['#ffffff', '#ecfeff', '#a5f3fc']
+              : ['#22d3ee', '#a855f7', '#a8a29e', '#84cc16'];
+          for (let i = 0; i < (ev.detail === 'tnt' ? 8 : 12); i++) {
+            this.spawnParticle(ev.x, ev.y, (Math.random() - 0.48) * 430, 45 + Math.random() * 240,
+              i % 2 ? 4 : 6, 0.22 + Math.random() * 0.3, palette[i % palette.length], 'block');
+          }
+          break;
+        }
+        case 'steve_blast':
+          this.spawnShockwave(ev.x, ev.y, 92, '#f8fafc', 0.29);
+          break;
         case 'levi_awaken':
           this.spawnShockwave(ev.x, ev.y, 118, '#c9f8da', 0.36);
           for (let i = 0; i < 9; i++) {
@@ -2300,7 +2314,8 @@ export class PrismDashRenderer {
       duration: formStrike.delay + formStrike.duration,
       phase: formStrike.stage === 'warning' ? 'charge' as const : 'beam' as const,
     };
-    const ultimateCutIn = skin.id === 'goku' || skin.id === 'levi' ? null : formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
+    const ultimateCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner'
+      ? null : formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2532,7 +2547,7 @@ export class PrismDashRenderer {
           drawJinwooAura(ctx, sim, cameraX);
         } else if (skin.id === 'goku') {
           drawGokuAura(ctx, sim, skin, cameraX);
-        } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
+        } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu' && skin.id !== 'steve-miner') {
           drawCharacterFormOverlay(
             ctx,
             skin,
@@ -2829,7 +2844,7 @@ export class PrismDashRenderer {
         ctx.globalAlpha = alpha;
         ctx.fillStyle = pt.color;
         const rot = pt.rotation;
-        if (pt.shape === 'square' && rot === 0) {
+        if (pt.shape === 'block' || (pt.shape === 'square' && rot === 0)) {
           ctx.fillRect(px - sz * 0.5, py - sz * 0.5, sz, sz);
           continue;
         }
@@ -3022,6 +3037,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'jinwoo') drawJinwooArise(ctx, sim, width, height, groundScreenY);
     if (phase !== 'title' && skin.id === 'goku') drawGokuAwaken(ctx, sim, cameraX, scale, groundScreenY);
     if (phase !== 'title' && skin.id === 'levi') drawLeviScreen(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'steve-miner') drawSteveCreative(ctx, sim, width, height);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

@@ -118,6 +118,15 @@ function resolvePalette(skin: CubeSkin, transformed: boolean): EffectivePalette 
   if (!transformed) return p;
 
   switch (skin.variant) {
+    case 'miner':
+      p.hair = '#67e8f9';
+      p.hairShade = '#0891b2';
+      p.top = '#22d3ee';
+      p.topShade = '#0e7490';
+      p.bottom = '#06b6d4';
+      p.bottomShade = '#155e75';
+      p.shoes = '#67e8f9';
+      break;
     case 'goku':
       // Bản Năng Vô Cực (Mastered Ultra Instinct)
       p.hair = '#f1f5f9';
@@ -436,7 +445,7 @@ export function drawPixelCharacter(
   } = options;
   const time = Number.isFinite(rawTime) && rawTime > 0 ? rawTime : 0;
 
-  const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku';
+  const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku' && skin.variant !== 'miner';
   const warningBlink = isWarning && Math.floor(time * 16) % 2 === 0;
   const isTransformed = invincible && !warningBlink;
   const wave = Math.round(Math.sin(time * (anim === 'run' ? 18 : 6.5)));
@@ -480,6 +489,10 @@ export function drawPixelCharacter(
       const prevSmooth = ctx.imageSmoothingEnabled;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(cached.canvas, originX, originY, drawW, drawH);
+      if (isTransformed && skin.variant === 'miner' && !flashWhite && !silhouetteColor && cached.occ) {
+        const mask = cached.occ;
+        drawSteveGlint(ctx, originX, originY, cell, time, (i) => (mask[i >>> 5] & (1 << (i & 31))) !== 0);
+      }
 
       // Subtle golden-white sheen across generic skins during Star-Power invincibility
       if (
@@ -613,6 +626,32 @@ export function drawPixelCharacter(
       );
     }
   }
+  if (isTransformed && variant === 'miner' && !flashWhite && !silhouetteColor) {
+    drawSteveGlint(ctx, originX, originY, cell, time, (i) => mainBuf[i] !== null);
+  }
+}
+
+function drawSteveGlint(
+  ctx: CanvasRenderingContext2D, x: number, y: number, cell: number, time: number, occupied: (index: number) => boolean,
+): void {
+  ctx.save();
+  ctx.beginPath();
+  for (let row = 0; row < GRID_H; row++) {
+    for (let col = 0; col < GRID_W; col++) {
+      if (occupied(row * GRID_W + col)) ctx.rect(x + col * cell, y + row * cell, cell, cell);
+    }
+  }
+  ctx.clip();
+  const band = x + (time * 28 % 48 - 15) * cell;
+  const glint = ctx.createLinearGradient(band, y, band + 10 * cell, y + 10 * cell);
+  glint.addColorStop(0, '#a855f700');
+  glint.addColorStop(0.4, '#a855f7');
+  glint.addColorStop(0.55, '#e9d5ff');
+  glint.addColorStop(1, '#a855f700');
+  ctx.globalAlpha *= 0.35;
+  ctx.fillStyle = glint;
+  ctx.fillRect(x, y, GRID_W * cell, GRID_H * cell);
+  ctx.restore();
 }
 
 function getTransformedOutline(skin: CubeSkin): string {
@@ -1188,10 +1227,15 @@ function drawTorso(
       break;
     }
     case 'miner': {
-      // Classic Steve cyan tunic tucked asymmetrically over blue jeans
-      rect(x + 2, y, 2, 1, p.skin);
-      rect(x, y + 4, 2, 2, p.bottomShade);
-      rect(x + 2, y + 5, 4, 1, p.bottom);
+      if (isTransformed) {
+        rect(x - 1, y, 8, 2, '#67e8f9');
+        rect(x + 1, y + 2, 4, 2, '#a5f3fc');
+        rect(x, y + 4, 6, 1, '#155e75');
+      } else {
+        rect(x + 2, y, 2, 1, p.skin);
+        rect(x, y + 4, 2, 2, p.bottomShade);
+        rect(x + 2, y + 5, 4, 1, p.bottom);
+      }
       break;
     }
     case 'plumber': {
@@ -1640,10 +1684,16 @@ function drawHead(
       break;
     }
     case 'miner': {
-      // Clean blocky Minecraft Steve brown hair
       rect(x, y, 8, 2, p.hair);
-      rect(x, y, 2, 4, p.hairShade);
-      px(x + 7, y + 2, p.hairShade);
+      if (isTransformed) {
+        rect(x - 1, y - 1, 10, 1, '#a5f3fc');
+        rect(x - 1, y, 2, 5, p.hairShade);
+        rect(x + 7, y, 2, 5, p.hairShade);
+        rect(x + 1, y + 1, 6, 1, p.hair);
+      } else {
+        rect(x, y, 2, 4, p.hairShade);
+        px(x + 7, y + 2, p.hairShade);
+      }
       break;
     }
     case 'plumber': {

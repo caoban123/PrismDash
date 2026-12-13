@@ -9,6 +9,7 @@ import {
 import type { InputCommand } from './gestureController';
 import { absorbSignatureHit, advanceGokuBeam, advanceSignatureMovement, signatureLanded, stepSignatureSkills, takeLuffyBounce } from './signatureSkills';
 import { ARMIN } from './armin';
+import { STEVE } from './steve';
 import { LUFFY } from './luffy';
 import { usesLegacyFireAndForm } from './ultimateShowcase';
 import type {
@@ -776,7 +777,9 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const jumpScale = isArminColossalTitan ? ARMIN.titan.jump : 1;
   const isInvincible = isArminColossalTitan || (legacyFireAndForm && (state.invincibleTimer > 0 || isErenAttackTitan));
   const isGodMode = isInvincible || isTraining;
-  const hasPitProtection = isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0);
+  const steveFlying = signature?.skinId === 'steve-miner' && state.invincibleTimer > 0;
+  const hoverHeight = steveFlying ? STEVE.creative.lift : 0;
+  const hasPitProtection = steveFlying || (isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0));
   const smashColor = isErenFoundingTitan ? '#4ade80' : isArminColossalTitan ? '#fb923c' : isInvincible ? '#facc15' : '#2ceaa3';
 
   // Smoothly approach target speed
@@ -985,7 +988,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   let landed = false;
   if (hitPitFarWall(prevX + p.size, p.x + p.size, prevY, p.y, state.obstacles)) {
     if (hasPitProtection) {
-      p.y = Math.max(0, p.y);
+      p.y = Math.max(hoverHeight, p.y);
       p.vy = Math.max(0, p.vy);
       landed = true;
     } else {
@@ -995,9 +998,9 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   }
 
   const pitBelow = findPitWithoutSupport(p.x, p.x + p.size, state.obstacles);
-  if (hasPitProtection && p.y <= 0 && p.vy <= 0) {
+  if (hasPitProtection && p.y <= hoverHeight && p.vy <= 0) {
     // Energy cushion supports the player across open pits while invincible or in Training Room
-    p.y = 0;
+    p.y = hoverHeight;
     p.vy = 0;
     landed = true;
   } else if (!pitBelow && prevY >= -1 && p.y <= 0 && p.vy <= 0) {
@@ -1496,6 +1499,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         p.y <= topY + 8;
 
       if (landingOnTop || ridingMovingDown) {
+        if (steveFlying && absorbSignatureHit(state, obs, prevX, events)) continue;
         p.y = topY;
         p.vy = 0;
         landed = true;

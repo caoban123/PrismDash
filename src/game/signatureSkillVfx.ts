@@ -14,6 +14,7 @@ import { drawArminGrapple, drawArminSkill } from './arminVfx';
 import { drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
 import { drawGokuSkill } from './gokuVfx';
 import { drawLeviBlitz, drawLeviSkill } from './leviVfx';
+import { drawSteveSkill, drawSteveWorld } from './steveVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -109,6 +110,7 @@ export function drawSignatureSkills(
     if (drawArminSkill(ctx, effect, cameraX)) continue;
     if (drawJinwooSkill(ctx, sim, skin, effect, cameraX)) continue;
     if (drawGokuSkill(ctx, effect, cameraX)) continue;
+    if (drawSteveSkill(ctx, sim, effect, cameraX)) continue;
     if (drawLeviSkill(ctx, effect, cameraX)) continue;
     if (drawShowcaseEffect(ctx, effect, cameraX)) continue;
     drawEffect(ctx, effect, cameraX, accent, core);
@@ -118,6 +120,7 @@ export function drawSignatureSkills(
   if (runtime.skinId === 'armin') drawArminGrapple(ctx, sim, cameraX);
   if (runtime.skinId === 'jinwoo') drawJinwooShadows(ctx, sim, cameraX);
   if (runtime.skinId === 'levi') drawLeviBlitz(ctx, sim, skin, cameraX);
+  if (runtime.skinId === 'steve-miner') drawSteveWorld(ctx, sim, cameraX);
   if (runtime.skinId === 'zenitsu') {
     drawZenitsuSkills(ctx, sim, cameraX);
     return;

@@ -13,10 +13,11 @@ import { getPlayfieldFrame } from './playfield';
 import { JINWOO, type ShadowMinion, type ShadowSample } from './jinwoo';
 import { GOKU, type GokuAfterimage } from './goku';
 import { LEVI, type LeviBlitz } from './levi';
+import { STEVE, type SteveCrack, type SteveXp } from './steve';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
-  'steve-miner': { fire: '12m · quay về', ultimate: `${ULTIMATE_SHOWCASE['steve-miner'].reach}m · điểm rơi`, form: 8 },
+  'steve-miner': { fire: `${STEVE.pickaxe.reach}m · hút XP`, ultimate: `${STEVE.tnt.reach}m · TNT nảy`, form: STEVE.creative.duration },
   'plumber-hero': { fire: '16m · nảy sàn', ultimate: `${ULTIMATE_SHOWCASE['plumber-hero'].reach}m · vùng lửa`, form: 6 },
   levi: { fire: `${LEVI.spin.reach}m · giữ độ cao`, ultimate: `${LEVI.blitz.reach}m · tối đa ${LEVI.blitz.maxTargets} mục tiêu`, form: LEVI.awakening.duration },
   gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
@@ -69,6 +70,7 @@ export interface SkillEffect {
   age: number;
   track: (t: number, sim: SimulationState) => SkillShape | null;
   onHit?: (target: Obstacle, sim: SimulationState, hit: Point, events: GameEvent[]) => void;
+  onStart?: (sim: SimulationState, events: GameEvent[]) => void;
   onEnd?: (hit: Point, sim: SimulationState, events: GameEvent[]) => void;
   pierces: boolean;
   followBeam?: boolean;
@@ -135,6 +137,10 @@ export interface SignatureRuntime {
   leviBlitzes?: LeviBlitz[];
   leviAwakenAt?: number;
   leviCounters?: Array<Point & { at: number }>;
+  steveXp?: SteveXp[];
+  steveCracks?: SteveCrack[];
+  steveMining?: Obstacle[];
+  steveCreativeAt?: number;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -176,7 +182,7 @@ function addEffect(
   delay: number,
   duration: number,
   track = (_t: number, _sim: SimulationState): SkillShape | null => preview,
-  options: Partial<Pick<SkillEffect, 'pierces' | 'followBeam' | 'stopsOn' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
+  options: Partial<Pick<SkillEffect, 'pierces' | 'followBeam' | 'stopsOn' | 'onHit' | 'onStart' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
 ): void {
   runtime.effects.push({
     style, shape: preview, origin: preview.from, delay, duration, track, age: 0, remaining: delay + duration,
@@ -344,6 +350,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (effect.age < effect.delay) continue;
     const wasActive = effect.stage === 'active';
     effect.stage = 'active';
+    if (!wasActive) effect.onStart?.(sim, events);
     const next = effect.track(Math.min(1, (effect.age - effect.delay) / effect.duration), sim);
     if (!next) { effect.remaining = 0; continue; }
     if (!wasActive && effect.material?.startsWith('tanjiro-')) {
@@ -399,6 +406,13 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
         effect.shape = circle(hit, effect.shape.radius);
         effect.remaining = 0;
         break;
+      }
+    }
+    if (effect.material === 'steve-tnt' && effect.remaining > 0) {
+      const bounce = effect.delay + effect.duration * STEVE.tnt.bounceAt;
+      if (previousAge < bounce && effect.age >= bounce) {
+        const at = effect.track(STEVE.tnt.bounceAt, sim)?.to;
+        if (at && !terrainAt(at, sim)) events.push({ type: 'steve_bounce', ...at });
       }
     }
     if (contacts.length && (effect.style === 'impact' || effect.style === 'crystal')) {
@@ -907,6 +921,158 @@ function advanceLevi(sim: SimulationState, runtime: SignatureRuntime, events: Ga
   }
 }
 
+function breakSteveBlock(
+  sim: SimulationState, runtime: SignatureRuntime, obstacle: Obstacle, events: GameEvent[], mode: 'mine' | 'touch' | 'fill' | 'tnt',
+): void {
+  if (obstacle.destroyed || !isDestructibleObstacle(obstacle, true)) return;
+  markDestroyed(sim, obstacle, events, false);
+  const center = positionOf(obstacle, sim);
+  events.push({ type: 'steve_block', ...center, w: obstacle.w, h: obstacle.h, detail: mode });
+  if (mode === 'mine' || mode === 'touch') {
+    const count = Math.round(obstacle.x) % 2 === 0 ? 2 : 3;
+    for (let i = 0; i < count; i++) {
+      (runtime.steveXp ??= []).push({ ...center, age: 0, vx: (i - (count - 1) / 2) * 112, vy: 114 + i * 28 });
+    }
+  }
+}
+
+function advanceSteve(sim: SimulationState, runtime: SignatureRuntime, dt: number, events: GameEvent[]): void {
+  if (runtime.steveCracks?.length) runtime.steveCracks = runtime.steveCracks.filter((crack) => sim.time - crack.at < STEVE.pickaxe.crack);
+  if (!runtime.steveXp?.length) return;
+  const center = playerCenter(sim);
+  let collected = 0;
+  runtime.steveXp = runtime.steveXp.filter((orb) => {
+    const drifting = Math.max(0, Math.min(dt, STEVE.xp.scatter - orb.age));
+    orb.age += dt;
+    if (drifting) {
+      orb.x += orb.vx * drifting;
+      orb.vy -= 840 * drifting;
+      orb.y = Math.max(6, orb.y + orb.vy * drifting);
+    }
+    const chasing = dt - drifting;
+    if (chasing <= 0) return true;
+    const dx = center.x - orb.x;
+    const dy = center.y - orb.y;
+    const distance = Math.hypot(dx, dy);
+    const speed = Math.min(1440, Math.max(STEVE.xp.initialSpeed, Math.hypot(orb.vx, orb.vy)) + STEVE.xp.acceleration * chasing);
+    if (distance <= speed * chasing + 5) {
+      collected += 1;
+      return false;
+    }
+    orb.vx = dx / distance * speed;
+    orb.vy = dy / distance * speed;
+    orb.x += orb.vx * chasing;
+    orb.y += orb.vy * chasing;
+    return true;
+  });
+  if (collected) {
+    sim.energy = Math.min(sim.maxEnergy, sim.energy + collected * STEVE.xp.energy);
+    events.push({ type: 'steve_xp', ...center });
+  }
+}
+
+function armSteveTnt(runtime: SignatureRuntime, impact: Point, sector?: Obstacle[]): void {
+  const { blast, fuse, smoke } = STEVE.tnt;
+  const radius = meters(blast);
+  const blastShape = circle(impact, radius);
+  addEffect(runtime, 'fire', blastShape, fuse, smoke, undefined, {
+    material: sector ? 'steve-lightning' : 'steve-fuse',
+    targetable: () => false,
+    onStart: (state, events) => {
+      for (const target of sector ?? state.obstacles) {
+        if (sector || (safeTarget(state, target) &&
+            Number.isFinite(contactAt(blastShape, target.x, getObstacleDynamicY(target, state.time), target.w, target.h)))) {
+          breakSteveBlock(state, runtime, target, events, 'tnt');
+        }
+      }
+      state.shakeTrauma = Math.max(state.shakeTrauma, sector ? 0.88 : 0.70);
+      events.push({ type: 'steve_blast', ...impact, detail: sector ? 'summon' : undefined });
+    },
+  });
+}
+
+function castSteve(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const creative = sim.invincibleTimer > 0;
+  if (slot === 'F') {
+    const spec = creative ? STEVE.fill : STEVE.pickaxe;
+    const box = shape(origin, point(origin.x + meters(spec.reach), origin.y), spec.halfHeight);
+    if (creative) {
+      addEffect(runtime, 'crystal', box, STEVE.fill.preview, 0.23, undefined, {
+        material: 'steve-fill', targetable: () => false,
+        onStart: (state, impacts) => {
+          for (const obstacle of state.obstacles) {
+            if (touchesBeam(box, obstacle, state)) breakSteveBlock(state, runtime, obstacle, impacts, 'fill');
+          }
+        },
+      });
+      events.push({ type: 'steve_command', ...origin, detail: 'fill' });
+      return STEVE.fill.preview + 0.23;
+    }
+
+    const targets = sim.obstacles.filter((obstacle) => safeTarget(sim, obstacle) &&
+      (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike')) && touchesBeam(box, obstacle, sim));
+    runtime.steveMining = targets;
+    runtime.steveCracks = targets.map((obstacle) => ({
+      ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h, at: sim.time,
+    }));
+    addEffect(runtime, 'crystal', box, STEVE.pickaxe.crack, STEVE.pickaxe.duration - STEVE.pickaxe.crack, undefined, {
+      material: 'steve-pickaxe', targetable: () => false,
+      onStart: (state, impacts) => {
+        for (const target of targets) breakSteveBlock(state, runtime, target, impacts, 'mine');
+        runtime.steveMining = undefined;
+      },
+    });
+    events.push({ type: 'steve_pickaxe', ...origin });
+    return STEVE.pickaxe.duration;
+  }
+
+  const spec = STEVE.tnt;
+  if (creative) {
+    const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+    const { cameraX, groundScreenY, scale } = getPlayfieldFrame(width, height, sim.player.x);
+    const span = width / scale;
+    const top = groundScreenY / scale;
+    const bottom = (groundScreenY - height) / scale;
+    const sectors: Obstacle[][] = [[], [], []];
+    for (const obstacle of sim.obstacles) {
+      const y = getObstacleDynamicY(obstacle, sim.time);
+      if (obstacle.destroyed || !isDestructibleObstacle(obstacle, true) ||
+          obstacle.x + obstacle.w <= cameraX || obstacle.x >= cameraX + span || y >= top || y + obstacle.h <= bottom) continue;
+      sectors[Math.max(0, Math.min(2, Math.floor((obstacle.x + obstacle.w * 0.5 - cameraX) * 3 / span)))].push(obstacle);
+    }
+    for (const [i, offset] of [0.34, 0.60, 0.86].entries()) {
+      const start = point(cameraX + span * offset, top + 44);
+      const end = point(start.x, spec.body);
+      addEffect(runtime, 'fire', shape(start, end, spec.body), 0, STEVE.summon.fall, (t) => circle(mix(start, end, t ** 1.38), spec.body),
+        { material: 'steve-summon', targetable: () => false, onEnd: (at) => armSteveTnt(runtime, at, sectors[i]) });
+    }
+    events.push({ type: 'steve_command', ...origin, detail: 'summon' });
+    return STEVE.summon.fall + spec.fuse + 0.12;
+  }
+
+  const end = point(origin.x + meters(spec.reach) - spec.body, spec.body);
+  const touchdown = point(origin.x + (end.x - origin.x) * spec.bounceAt, 0);
+  const canBounce = !terrainAt(touchdown, sim);
+  addEffect(runtime, 'fire', shape(origin, end, spec.body), delay, spec.travel, (t) => {
+    const x = mix(origin, end, t).x;
+    if (t <= spec.bounceAt) {
+      const u = t / spec.bounceAt;
+      return circle(point(x, origin.y * (1 - u) + spec.body * u + 396 * u * (1 - u)), spec.body);
+    }
+    const u = (t - spec.bounceAt) / (1 - spec.bounceAt);
+    return circle(point(x, spec.body + (canBounce ? 132 * u * (1 - u) : -86 * u * u)), spec.body);
+  }, {
+    material: 'steve-tnt', pierces: false,
+    targetable: (target) => (target.kind === 'block' || target.kind === 'overhead_beam') && (target.w >= 58 || target.h >= 58),
+    onHit: () => {},
+    onEnd: (at) => armSteveTnt(runtime, at),
+  });
+  events.push({ type: 'steve_tnt', ...origin });
+  return spec.travel + spec.fuse + 0.12;
+}
+
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
   const isF = slot === 'F';
   const powered = sim.invincibleTimer > 0;
@@ -1144,7 +1310,7 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
 function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, events: GameEvent[]): boolean {
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
-  const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku') && sim.invincibleTimer > 0);
+  const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku' || skinId === 'steve-miner') && sim.invincibleTimer > 0);
   const delay = instant ? 0 : sim.isColossal ? ARMIN.steam.charge
     : skinId === 'jinwoo' && sim.invincibleTimer > 0 ? JINWOO.legion.beamCharge
     : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : 0.32;
@@ -1160,27 +1326,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castGoku(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'levi') {
     duration = castLevi(sim, runtime, slot, origin, events);
-  } else if (skinId === 'steve-miner' && slot === 'F') {
-    duration = 0.7;
-    addEffect(runtime, 'arc', circle(origin, 19), 0, duration, (t, state) => {
-      const outbound = t < 0.5;
-      const apex = horizontal(12, 24);
-      const start = outbound ? origin : apex;
-      const end = outbound ? apex : playerCenter(state);
-      const leg = outbound ? t * 2 : (t - 0.5) * 2;
-      const p = mix(start, end, leg);
-      return circle(point(p.x, p.y + Math.sin(leg * Math.PI) * (outbound ? 16 : 76)), 19);
-    });
-  } else if (skinId === 'steve-miner' && slot === 'Q') {
-    const spec = ULTIMATE_SHOWCASE['steve-miner'];
-    const landing = point(horizontal(spec.reach).x, 0);
-    const radius = meters(spec.radius);
-    const fallTime = 0.28;
-    duration = fallTime + 0.35;
-    addEffect(runtime, 'crystal', circle(landing, radius), delay, fallTime,
-      (t) => circle(point(landing.x, 310 * (1 - t * t)), 22), { onHit: () => {}, material: 'meteor' });
-    addEffect(runtime, 'impact', circle(landing, radius), delay + fallTime, 0.35,
-      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)), { material: 'shards' });
+  } else if (skinId === 'steve-miner') {
+    duration = castSteve(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'plumber-hero' && slot === 'F') {
     duration = 0.82;
     for (let n = 0; n < 3; n += 1) {
@@ -1271,13 +1418,13 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     sim.invincibleDuration = kit.form;
     sim.invincibleTimer = kit.form;
     sim.invincibleUsed += 1;
-    runtime.charges = skinId === 'steve-miner' ? 2
-      : skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
+    runtime.charges = skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
     if (skinId === 'sukuna') runtime.sukunaDomainX = sim.player.x;
     if (skinId === 'armin') startArminColossal(sim, runtime, events);
     if (skinId === 'goku') awakenGoku(sim, runtime, events);
+    if (skinId === 'steve-miner') runtime.steveCreativeAt = sim.time;
     if (skinId === 'levi') {
       runtime.leviAwakenAt = sim.time;
       const pulse = circle(playerCenter(sim), LEVI.awakening.burst);
@@ -1339,7 +1486,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain'
         : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise'
-          : skinId === 'goku' ? 'goku_instinct' : skinId === 'levi' ? 'levi_awaken' : 'invincible_start';
+          : skinId === 'goku' ? 'goku_instinct' : skinId === 'levi' ? 'levi_awaken'
+            : skinId === 'steve-miner' ? 'steve_creative' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -1371,12 +1519,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (skinId !== 'levi' && (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
+      if (skinId !== 'levi' && skinId !== 'steve-miner' && (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku'))) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && skinId !== 'levi' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && skinId !== 'levi' && skinId !== 'steve-miner' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -1385,6 +1533,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'steve-miner') advanceSteve(sim, runtime, dt, events);
   if (skinId === 'levi') advanceLevi(sim, runtime, events);
   if (runtime.gokuImages?.length) runtime.gokuImages = runtime.gokuImages.filter((image) => sim.time - image.at < GOKU.instinct.afterimage);
   if (skinId === 'jinwoo') updateShadowLegion(sim, runtime, events);
@@ -1415,7 +1564,12 @@ export function absorbSignatureHit(
   if (runtime.skinId === 'levi' && (isLeviMarked(runtime, obstacle) ||
       runtime.leviBlitzes?.some((blitz) => sim.time - blitz.at < LEVI.blitz.invulnerable))) return true;
   if (runtime.ignored.has(obstacle.id)) return true;
+  if (runtime.steveMining?.includes(obstacle)) return true;
   if (sim.invincibleTimer <= 0) return false;
+  if (runtime.skinId === 'steve-miner' && isDestructibleObstacle(obstacle, true)) {
+    breakSteveBlock(sim, runtime, obstacle, events, 'touch');
+    return true;
+  }
   if (runtime.skinId === 'goku') {
     if (!breakObstacle(sim, obstacle, events, false, true)) return false;
     (runtime.gokuImages ??= []).push({ ...playerCenter(sim), at: sim.time, kind: 'dodge' });

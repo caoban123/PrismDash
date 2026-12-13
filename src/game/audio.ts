@@ -230,6 +230,30 @@ export class GameAudioEngine {
         this.playNoiseBurst(now, 0.24, 0.12, 2700, 513);
         this.playTone(120, 'sine', now, 0.15, 0.087, 58);
         break;
+      case 'steve_pickaxe':
+        this.playNoiseBurst(now, 0.07, 0.07, 2500, 900);
+        break;
+      case 'steve_block':
+        if (detail === 'mine' || detail === 'touch') this.playTone(245, 'square', now, 0.045, 0.024, 100);
+        break;
+      case 'steve_xp':
+        this.playTone(720, 'triangle', now, 0.11, 0.054, 1460);
+        break;
+      case 'steve_tnt':
+        this.playNoiseBurst(now, 0.13, 0.058, 2100, 620);
+        break;
+      case 'steve_bounce':
+        this.playTone(160, 'square', now, 0.07, 0.027, 80);
+        break;
+      case 'steve_blast':
+        this.playNoiseBurst(now, 0.29, 0.15, 1200, 150);
+        this.playTone(82, 'sine', now, 0.22, 0.13, 36);
+        break;
+      case 'steve_creative':
+      case 'steve_command':
+        this.playTone(392, 'square', now, 0.10, 0.027, 523);
+        this.playTone(660, 'triangle', now + 0.08, 0.17, 0.060, 1047);
+        break;
       case 'levi_awaken':
         this.playTone(271, 'triangle', now, 0.28, 0.094, 1060);
         this.playNoiseBurst(now + 0.04, 0.24, 0.10, 1280, 730);
