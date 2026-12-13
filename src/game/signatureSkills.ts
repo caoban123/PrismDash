@@ -612,19 +612,24 @@ function castArmin(
     return travel + airHang;
   }
   if (sim.isColossal && slot === 'F') {
-    const { reach, radius, windup, travel } = ARMIN.sweep;
-    const start = point(p.x + p.size * 0.8, p.y + p.height * 0.63);
+    const { reach, windup, travel } = ARMIN.sweep;
+    const shoulder = p.height * 0.63;
+    const swingLift = 28;
+    const radius = Math.max(ARMIN.sweep.radius, shoulder + swingLift - 12);
+    const start = point(p.x + p.size * 0.8, p.y + shoulder);
     const end = point(start.x + meters(reach) - radius, start.y);
     addEffect(runtime, 'impact', shape(start, end, radius), windup, travel, (t) => {
       const at = mix(start, end, t);
-      return circle(point(at.x, at.y + 28 * Math.sin(t * Math.PI)), radius);
+      return circle(point(at.x, at.y + swingLift * Math.sin(t * Math.PI)), radius);
     }, { material: 'armin-sweep', onHit: (target, state, _hit, impacts) => blastArminObstacle(state, target, impacts, 730) });
     return windup + travel;
   }
   if (sim.isColossal) {
-    const { reach, radius, duration } = ARMIN.steam;
+    const { reach, duration } = ARMIN.steam;
     const corridor = (state: SimulationState, t: number) => {
-      const start = point(state.player.x + state.player.size, state.player.y + state.player.height * 0.72);
+      const mouth = state.player.height * 0.72;
+      const radius = Math.max(ARMIN.steam.radius, mouth - 12);
+      const start = point(state.player.x + state.player.size, state.player.y + mouth);
       const end = point(start.x + (meters(reach) - radius) * Math.min(1, 0.10 + t * 5.5), start.y);
       return shape(start, end, radius);
     };

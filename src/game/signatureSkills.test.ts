@@ -662,25 +662,27 @@ test('Armin B clears only visible destructible obstacles, enlarges the body, and
   state.speed = state.baseSpeed = 200;
   advance(state, 0, strongest);
   assert.equal(state.isColossal, true);
-  assert.equal(state.player.height, 44 * ARMIN.titan.scale);
+  assert.equal(state.player.height, 44 * 5);
   assert.equal(state.player.size, state.player.height);
   assert.ok(state.speed < state.baseSpeed);
   assert.equal(state.invincibleTimer, ARMIN.titan.duration);
   assert.ok(visible.destroyed && platform.destroyed && !hidden.destroyed && !above.destroyed && !coin.destroyed);
 
   state.speed = state.baseSpeed = 0;
-  const body = target('body', state.player.x + 54, 66, 'overhead_beam');
-  const hand = target('hand', state.player.x + 1060, 0);
-  state.obstacles = [body, hand];
+  const body = target('body', state.player.x + 151, 168, 'overhead_beam');
+  const hand = target('hand', state.player.x + state.player.size * 0.8 + ARMIN.sweep.reach * 24 - 8, 128, 'sawblade');
+  const ground = target('ground', state.player.x + 670);
+  state.obstacles = [body, hand, ground];
   advance(state, 0.73, fire);
-  assert.ok(body.destroyed && hand.destroyed);
+  assert.ok(body.destroyed && hand.destroyed && ground.destroyed);
   assert.equal(state.status, 'running');
 
-  const steam = target('steam', state.player.x + 1670, 65, 'sawblade');
+  const steam = target('steam', state.player.x + state.player.size + ARMIN.steam.reach * 24 - 8, 146, 'sawblade');
   const beam = target('steam-beam', state.player.x + 1520, 92, 'overhead_beam');
-  state.obstacles = [steam, beam];
+  const steamGround = target('steam-ground', state.player.x + 1240);
+  state.obstacles = [steam, beam, steamGround];
   advance(state, 0.79, ultimate);
-  assert.ok(steam.destroyed && beam.destroyed);
+  assert.ok(steam.destroyed && beam.destroyed && steamGround.destroyed);
   assert.equal(state.signature?.effects.find((effect) => effect.material === 'armin-steam')?.duration, 0.8);
   selectSignatureSkin(state, 'adam');
   assert.equal(state.isColossal, false);
