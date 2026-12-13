@@ -1576,9 +1576,10 @@ function drawHead(
       }
     } else if (variant === 'sukuna') {
       // Iconic black curved Sukuna curse tattoo lines under eyes & across nose bridge!
-      px(x + 2, eyeY + 2, '#09090b');
-      px(x + 5, eyeY + 2, '#09090b');
-      px(x + 4, eyeY, '#09090b');
+      const tattoo = isTransformed ? '#ee204e' : '#09090b';
+      px(x + 2, eyeY + 2, tattoo);
+      px(x + 5, eyeY + 2, tattoo);
+      px(x + 4, eyeY, tattoo);
       if (isTransformed) {
         // Extra pair of glowing crimson eyes!
         px(x + 3, eyeY + 2, '#ff1e56');

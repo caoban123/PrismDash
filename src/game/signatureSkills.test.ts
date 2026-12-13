@@ -20,6 +20,8 @@ import { ZORO } from './zoro';
 import { drawZoroHaki, drawZoroSkill } from './zoroVfx';
 import { SAITAMA } from './saitama';
 import { drawSaitamaFocus, drawSaitamaSkill } from './saitamaVfx';
+import { SUKUNA } from './sukuna';
+import { drawSukunaAura, drawSukunaCuts, drawSukunaScreen, drawSukunaShrine, drawSukunaSkill } from './sukunaVfx';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -497,6 +499,108 @@ test('Saitama pressure rings and terrain debris draw balanced Canvas paths', () 
   assert.deepEqual([...materials].sort(), ['saitama-combo', 'saitama-flip', 'saitama-serious', 'saitama-serious-powered']);
 });
 
+test('Sukuna F cuts immediately, alternates patterns, and replaces generic debris with fragments', () => {
+  const saw = target('saw', 260, 55, 'sawblade');
+  const spike = target('spike', 430);
+  const outside = target('outside', 44 + SUKUNA.slash.reach * 24 + 4);
+  const beam = target('beam', 290, 70, 'overhead_beam');
+  const state = fixture('sukuna', saw, spike, outside, beam);
+  const events = stepSimulation(state, 1 / 120, fire);
+  assert.ok(saw.destroyed && spike.destroyed && !outside.destroyed && !beam.destroyed);
+  assert.equal(state.hitstopTimer, 0.02);
+  assert.equal(state.obstaclesDestroyed, 2);
+  assert.equal(events.some((event) => event.type === 'obstacle_destroy'), false);
+  assert.deepEqual(state.signature?.sukunaCuts?.map((cut) => cut.pattern), ['down', 'down']);
+  for (const pattern of ['up', 'cross', 'down']) {
+    advance(state, 0.23);
+    assert.equal(stepSimulation(state, 1 / 120, fire).find((event) => event.type === 'sukuna_slice')?.detail, pattern);
+  }
+});
+
+test('Fuga pierces hazards, detonates on a large block, and rises to hit high targets', () => {
+  const spike = target('spike', 220);
+  const saw = target('saw', 304, 40, 'sawblade');
+  const tall = { ...target('block', 440, 0, 'block'), h: 85, w: 84 };
+  const aerial = target('air', 450, 460, 'sawblade');
+  const safe = target('past-column', 610);
+  const state = fixture('sukuna', spike, saw, tall, aerial, safe);
+  advance(state, 0.14, ultimate);
+  assert.ok(!spike.destroyed && !saw.destroyed);
+  assert.equal(state.signature?.effects[0].stage, 'warning');
+  advance(state, 0.36);
+  assert.ok(spike.destroyed && saw.destroyed && tall.destroyed && aerial.destroyed && !safe.destroyed);
+  const col = state.signature?.effects.find((effect) => effect.material === 'sukuna-column');
+  assert.ok(col && col.origin.x < tall.x && col.origin.x > tall.x - 40);
+
+  const open = fixture('sukuna');
+  advance(open, 0.63, ultimate);
+  const end = open.signature?.effects.find((effect) => effect.material === 'sukuna-column');
+  assert.equal(end?.origin.x, 44 + SUKUNA.fuga.reach * 24 - SUKUNA.fuga.radius);
+});
+
+test('Sukuna Domain has automatic near cuts, World Slash breaks overhead beams, and Hell Fuga is instant', () => {
+  const nearby = target('nearby', 135);
+  const beam = target('beam', 1030, 84, 'overhead_beam');
+  const state = fixture('sukuna', nearby, beam);
+  advance(state, 0, strongest);
+  assert.equal(state.invincibleTimer, SUKUNA.domain.duration);
+  assert.ok(nearby.destroyed && !beam.destroyed);
+  advance(state, 0.15, fire);
+  assert.ok(beam.destroyed);
+  assert.equal(state.signature?.sukunaCuts?.find((cut) => cut.x === beam.x)?.pattern, 'world');
+  const block = { ...target('block', 420, 0, 'block'), w: 83, h: 67 };
+  const distant = target('shock', 1440);
+  state.obstacles = [block, distant];
+  advance(state, 0, ultimate);
+  assert.equal(state.signature?.cast?.chargeDuration, 0);
+  assert.equal(state.signature?.effects.find((effect) => effect.material === 'sukuna-hell-arrow')?.stage, 'active');
+  advance(state, 0.62);
+  assert.ok(block.destroyed && distant.destroyed);
+  const hell = state.signature?.effects.find((effect) => effect.material === 'sukuna-hell-column');
+  assert.equal(hell?.shape.radius, SUKUNA.fuga.domainColumn * 24);
+  const after = target('after', 125);
+  state.obstacles = [after];
+  state.invincibleTimer = 0.001;
+  advance(state, 0.05);
+  assert.ok(!after.destroyed);
+});
+
+test('Sukuna fragments, Fuga and Domain draw finite, balanced Canvas geometry', () => {
+  const state = fixture('sukuna', target('slice', 215));
+  let depth = 0;
+  const materials = new Set<string>();
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth += 1;
+        if (name === 'restore') depth -= 1;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    state.ammo = 15;
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 190; i++) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawSukunaSkill(ctx, effect, 25), true);
+        if (effect.material) materials.add(effect.material);
+      }
+      drawSukunaCuts(ctx, state, 25);
+      drawSukunaScreen(ctx, state, 950, 540);
+      if (state.invincibleTimer > 0) {
+        drawSukunaShrine(ctx, state, 950, 540, 400);
+        drawSukunaAura(ctx, state, 25);
+      }
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['sukuna-arrow', 'sukuna-column', 'sukuna-hell-arrow', 'sukuna-hell-column',
+    'sukuna-scorch', 'sukuna-shock', 'sukuna-sweep', 'sukuna-world']);
+});
+
 test('Every playable ultimate draws its own atmosphere and impact at wide and compact sizes', () => {
   const visuals = new Set<string>();
   const timing = { elapsed: 0.54, chargeDuration: 0.32, duration: 1.2, phase: 'beam' as const };
@@ -610,7 +714,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -636,7 +740,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'fuga', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion',
+  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion',
     'luffy-impact', 'meteor', 'prism', 'shadows', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {

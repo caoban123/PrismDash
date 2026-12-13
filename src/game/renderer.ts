@@ -23,6 +23,7 @@ import { ZORO } from './zoro';
 import { drawZoroHaki } from './zoroVfx';
 import { SAITAMA } from './saitama';
 import { drawSaitamaFocus } from './saitamaVfx';
+import { drawSukunaAura, drawSukunaScreen, drawSukunaShrine } from './sukunaVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -583,6 +584,12 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'sukuna_burst': {
+          const hell = ev.detail === 'hell';
+          this.spawnShockwave(ev.x, ev.y, hell ? 320 : 196, hell ? '#ff794a' : '#ffd577', 0.56);
+          this.spawnShockwave(ev.x, ev.y, hell ? 201 : 122, '#fff2ae', 0.37);
+          break;
+        }
         case 'saitama_punch':
           if (ev.detail !== 'saitama-combo') this.spawnShockwave(ev.x, ev.y, 151, '#fff1dd', 0.42);
           break;
@@ -2243,6 +2250,9 @@ export class PrismDashRenderer {
 
     // 1. Sky backdrop & beat-reactive horizon aura
     this.drawSkyAndParallax(ctx, width, height, groundScreenY, cameraX, biome, beatPulse);
+    if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
+      drawSukunaShrine(ctx, sim, width, height, groundScreenY);
+    }
     if (phase !== 'title' && ultimateCutIn) {
       drawUltimateAtmosphere(ctx, width, groundScreenY, skin, ultimateCutIn);
     }
@@ -2363,6 +2373,7 @@ export class PrismDashRenderer {
         ctx.globalAlpha = alpha;
         const tint = isInvincible && (skin.id === 'luffy' || skin.id === 'zenitsu')
           ? skin.id === 'zenitsu' ? '#ffe08a' : '#fff3dc'
+          : isInvincible && skin.id === 'sukuna' ? (ti % 2 ? '#dc254b' : '#210718')
           : isInvincible ? rainbowTrail[(ti + Math.floor(this.ambientTime * 14)) % rainbowTrail.length] : skin.primary;
         drawPixelCharacter(ctx, skin, pState.size, {
           anim: playerAnim,
@@ -2420,6 +2431,8 @@ export class PrismDashRenderer {
           drawZoroHaki(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'saitama') {
           drawSaitamaFocus(ctx, sim, cameraX);
+        } else if (isInvincible && skin.id === 'sukuna') {
+          drawSukunaAura(ctx, sim, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2867,6 +2880,7 @@ export class PrismDashRenderer {
           effect.gear && (effect.material === 'haki' || effect.material === 'luffy-impact'));
         const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
+        const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
         this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawn ? {
           chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
           sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
@@ -2882,6 +2896,9 @@ export class PrismDashRenderer {
         } : skin.id === 'zoro' ? {
           chargeMain: asuraHaki ? 'A TU LA · PHỦ HAKI' : 'CỬU KIẾM PHÁI · A TU LA',
           chargeSub: 'RORONOA ZORO', main: 'A TU LA · VONG GIẢ HÝ', sub: `BA ĐƯỜNG KIẾM · ${ZORO.asura.reach}M`,
+        } : hellFuga ? {
+          chargeMain: 'PHỤC MA · KHAI', chargeSub: 'RYOMEN SUKUNA', main: 'HỎA NGỤC FUGA',
+          sub: 'NGỌN LỬA CỦA LÃNH ĐỊA',
         } : kuramaWind ? {
           chargeMain: 'KURAMA · TỤ CHAKRA', chargeSub: 'NARUTO UZUMAKI', main: 'RASENSHURIKEN CỬU VĨ',
           sub: `ĐIỂM NỔ ${NARUTO.wind.reach}M · XOÁY ${NARUTO.wind.chakraBlastRadius}M`,
@@ -2891,6 +2908,7 @@ export class PrismDashRenderer {
         } : undefined);
       }
     }
+    if (phase !== 'title' && skin.id === 'sukuna') drawSukunaScreen(ctx, sim, width, height);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

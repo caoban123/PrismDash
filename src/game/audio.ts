@@ -216,6 +216,22 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'sukuna_slice':
+        this.playNoiseBurst(now, detail === 'world' ? 0.22 : 0.10, 0.10, 4000, 720);
+        this.playTone(detail === 'world' ? 440 : 870, 'triangle', now, 0.12, 0.085, 144);
+        break;
+      case 'sukuna_fire':
+        this.playNoiseBurst(now, 0.31, 0.13, 2160, 710);
+        this.playTone(360, 'triangle', now, 0.19, 0.08, 98);
+        break;
+      case 'sukuna_burst':
+        this.playTone(90, 'sine', now, 0.48, detail === 'hell' ? 0.23 : 0.17, 37);
+        this.playNoiseBurst(now, 0.56, 0.15, 980, 310);
+        break;
+      case 'sukuna_domain':
+        this.playTone(63, 'sine', now, 0.51, 0.21, 39);
+        this.playTone(266, 'triangle', now + 0.055, 0.30, 0.09, 125);
+        break;
       case 'saitama_punch': {
         const combo = detail === 'saitama-combo';
         const flip = detail === 'saitama-flip';

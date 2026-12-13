@@ -7,6 +7,7 @@ import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
 import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
+import { SUKUNA, type SukunaCut, type SukunaCutPattern } from './sukuna';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -32,7 +33,11 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   sasuke: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sasuke.reach}m · mũi tên`, form: 10 },
   'gold-knight': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['gold-knight'].reach}m · cung quét`, form: 10 },
   saitama: { fire: `${SAITAMA.combo.reach}m · ba cú đấm`, ultimate: `${SAITAMA.serious.reach}m · sóng áp lực`, form: SAITAMA.flip.duration },
-  sukuna: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.sukuna.reach}m · tên lửa`, form: 10 },
+  sukuna: {
+    fire: `${SUKUNA.slash.reach}m · Trảm Giới ${SUKUNA.world.reach}m`,
+    ultimate: `${SUKUNA.fuga.reach}m · cột lửa`,
+    form: SUKUNA.domain.duration,
+  },
   jinwoo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.jinwoo.reach}m · quân bóng`, form: 10 },
   'prism-king': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['prism-king'].reach}m · ba dải`, form: 10 },
 };
@@ -60,6 +65,7 @@ export interface SkillEffect {
   onHit?: (target: Obstacle, sim: SimulationState, hit: Point, events: GameEvent[]) => void;
   onEnd?: (hit: Point, sim: SimulationState, events: GameEvent[]) => void;
   pierces: boolean;
+  stopsOn?: (obstacle: Obstacle) => boolean;
   seen: Set<string>;
   pitSweep?: boolean;
   targetable?: (obstacle: Obstacle) => boolean;
@@ -108,6 +114,9 @@ export interface SignatureRuntime {
   zenitsuTraces?: ZenitsuTrace[];
   zenitsuCounterReady?: boolean;
   zenitsuDodgeAt?: number;
+  sukunaCombo?: number;
+  sukunaCuts?: SukunaCut[];
+  sukunaDomainX?: number;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -144,7 +153,7 @@ function addEffect(
   delay: number,
   duration: number,
   track = (_t: number, _sim: SimulationState): SkillShape | null => preview,
-  options: Partial<Pick<SkillEffect, 'pierces' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
+  options: Partial<Pick<SkillEffect, 'pierces' | 'stopsOn' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
 ): void {
   runtime.effects.push({
     style, shape: preview, origin: preview.from, delay, duration, track, age: 0, remaining: delay + duration,
@@ -160,12 +169,32 @@ function safeTarget(sim: SimulationState, obstacle: Obstacle): boolean {
     player.x + player.size <= obstacle.x || player.x >= obstacle.x + obstacle.w;
 }
 
-function breakObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[]): void {
-  if (!safeTarget(sim, obstacle)) return;
-  const impact = positionOf(obstacle, sim);
+function breakObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], showDebris = true): boolean {
+  if (!safeTarget(sim, obstacle)) return false;
   obstacle.destroyed = true;
   sim.obstaclesDestroyed += 1;
-  events.push({ type: 'obstacle_destroy', ...impact, w: obstacle.w, h: obstacle.h, detail: obstacle.kind });
+  if (showDebris) {
+    events.push({ type: 'obstacle_destroy', ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h, detail: obstacle.kind });
+  }
+  return true;
+}
+
+function cutSukunaRegion(
+  sim: SimulationState, runtime: SignatureRuntime, centerY: number, left: number, right: number, halfHeight: number,
+  pattern: SukunaCutPattern, events: GameEvent[], automatic = false,
+): void {
+  let heavy = false;
+  for (const obstacle of sim.obstacles) {
+    if (obstacle.destroyed || obstacle.x >= right || obstacle.x + obstacle.w <= left ||
+        (obstacle.kind === 'overhead_beam' && pattern !== 'world')) continue;
+    const y = getObstacleDynamicY(obstacle, sim.time);
+    if (y >= centerY + halfHeight || y + obstacle.h <= centerY - halfHeight ||
+        !breakObstacle(sim, obstacle, events, false)) continue;
+    (runtime.sukunaCuts ??= []).push({ x: obstacle.x, y, w: obstacle.w, h: obstacle.h, at: sim.time, kind: obstacle.kind, pattern });
+    heavy ||= obstacle.kind === 'sawblade' || obstacle.kind === 'tall_spike' ||
+      (obstacle.kind.endsWith('spike') && (obstacle.w >= 44 || obstacle.h >= 44));
+  }
+  if (heavy && !automatic) sim.hitstopTimer = Math.max(sim.hitstopTimer, 0.02);
 }
 
 // Swept capsule vs the obstacle bounds. The rectangle sides and corner circles
@@ -250,6 +279,7 @@ function fillTouchedPits(sim: SimulationState, sweep: SkillShape, events: GameEv
 
 function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: number, events: GameEvent[]): void {
   for (const effect of [...runtime.effects]) {
+    const previousAge = effect.age;
     effect.age += dt;
     effect.remaining = Math.max(0, effect.delay + effect.duration - effect.age);
     if (effect.age < effect.delay) continue;
@@ -271,7 +301,10 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
       if (heavy) sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.48);
       events.push({ type: 'saitama_punch', ...effect.origin, detail: effect.material });
     }
-    const previous = wasActive ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
+    if (!wasActive && effect.material === 'sukuna-arrow') {
+      events.push({ type: 'sukuna_fire', ...effect.origin });
+    }
+    const previous = wasActive && previousAge > 0 ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
     const sweep = moving ? shape(previous, next.to, next.radius) : next;
     if (moving && (previous.x !== next.to.x || previous.y !== next.to.y)) {
@@ -292,7 +325,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
       const hit = mix(sweep.from, sweep.to, at);
       if (effect.onHit) effect.onHit(obstacle, sim, hit, events);
       else breakObstacle(sim, obstacle, events);
-      if (!effect.pierces) {
+      if (!effect.pierces || effect.stopsOn?.(obstacle)) {
         effect.shape = circle(hit, effect.shape.radius);
         effect.remaining = 0;
         break;
@@ -454,6 +487,51 @@ function takeMark(runtime: SignatureRuntime): Point | null {
   const mark = runtime.mark;
   runtime.mark = null;
   return mark;
+}
+
+function castSukuna(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const powered = sim.invincibleTimer > 0;
+  if (slot === 'F') {
+    const { reach, halfHeight } = powered ? SUKUNA.world : SUKUNA.slash;
+    const combo = runtime.sukunaCombo ?? 0;
+    const pattern = powered ? 'world' : (['down', 'up', 'cross'] as const)[combo];
+    if (!powered) runtime.sukunaCombo = (combo + 1) % 3;
+    const end = point(origin.x + meters(reach), origin.y);
+    cutSukunaRegion(sim, runtime, origin.y, origin.x, end.x, halfHeight, pattern, events);
+    addEffect(runtime, 'slash', shape(origin, end, halfHeight), 0, powered ? 0.27 : 0.19, undefined,
+      { material: powered ? 'sukuna-world' : 'sukuna-sweep', targetable: () => false });
+    events.push({ type: 'sukuna_slice', ...origin, detail: pattern });
+    return SUKUNA.slash.recovery;
+  }
+
+  const spec = SUKUNA.fuga;
+  const radius = powered ? spec.domainRadius : spec.radius;
+  const end = point(origin.x + meters(spec.reach) - radius, origin.y);
+  if (powered) events.push({ type: 'sukuna_fire', ...origin, detail: 'hell' });
+  shot(runtime, 'fire', origin, end, radius, delay, spec.travel, {
+    pierces: true,
+    stopsOn: (target) => (target.kind === 'block' || target.kind === 'overhead_beam') && (target.w >= 60 || target.h >= 60),
+    material: powered ? 'sukuna-hell-arrow' : 'sukuna-arrow',
+    onEnd: (at, state, impacts) => {
+      const columnRadius = meters(powered ? spec.domainColumn : spec.column);
+      state.shakeTrauma = Math.max(state.shakeTrauma, powered ? 0.85 : 0.69);
+      impacts.push({ type: 'sukuna_burst', x: at.x, y: 0, detail: powered ? 'hell' : undefined });
+      const base = point(at.x, 0);
+      addEffect(runtime, 'fire', shape(base, point(at.x, spec.height), columnRadius), 0, spec.burn,
+        (t) => shape(base, point(at.x, spec.height * Math.min(1, 0.05 + t * 7.6)), columnRadius),
+        { material: powered ? 'sukuna-hell-column' : 'sukuna-column' });
+      addEffect(runtime, 'fire', shape(point(origin.x, 0), point(at.x, 0), 12), 0, spec.burn, undefined,
+        { material: 'sukuna-scorch', targetable: () => false });
+      if (powered) {
+        const shockStart = point(origin.x, Math.max(36, origin.y));
+        const shockEnd = point(origin.x + meters(spec.reach) - 93, shockStart.y);
+        shot(runtime, 'fire', shockStart, shockEnd, 93, 0, 0.36, { material: 'sukuna-shock', pierces: true });
+      }
+    },
+  });
+  return spec.travel + 0.22;
 }
 
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
@@ -677,13 +755,6 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
         (t) => shape(origin, point(tip.x, origin.y + 240 - t * 300), meters(radius)), { material: 'gold' });
       return 0.62;
     }
-    case 'sukuna': {
-      const { reach, radius } = ULTIMATE_SHOWCASE.sukuna;
-      shot(runtime, 'fire', origin, aim(reach - radius), 24, delay, 0.57, {
-        material: 'fuga', onEnd: (at) => addEffect(runtime, 'fire', circle(at, meters(radius)), 0, 0.44, undefined, { material: 'embers' }),
-      });
-      return 1.01;
-    }
     case 'jinwoo': {
       const limit = aim(ULTIMATE_SHOWCASE.jinwoo.reach).x;
       const marks = sim.obstacles.filter((target) => target.destroyed && target.x >= origin.x && target.x < limit)
@@ -710,13 +781,16 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
   }
 }
 
-function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot): boolean {
+function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, events: GameEvent[]): boolean {
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
-  const delay = slot !== 'Q' ? 0 : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
+  const instant = slot === 'F' || (skinId === 'sukuna' && sim.invincibleTimer > 0);
+  const delay = instant ? 0 : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
   let duration = 0.45;
   const horizontal = (distance: number, elevation = 0) => point(origin.x + meters(distance), origin.y + elevation);
-  if (skinId === 'levi') {
+  if (skinId === 'sukuna') {
+    duration = castSukuna(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'levi') {
     if (!startRope(sim, runtime, origin, slot)) return false;
     duration = 0.26 * (runtime.movement?.points.length ?? 1);
   } else if (skinId === 'steve-miner' && slot === 'F') {
@@ -825,6 +899,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       : skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
+    if (skinId === 'sukuna') runtime.sukunaDomainX = sim.player.x;
     if (skinId === 'luffy') runtime.luffyBounceAt = sim.time;
     if (skinId === 'tanjiro') {
       const { reach, radius, charge, duration, travelFraction } = TANJIRO.dawn;
@@ -867,7 +942,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       }, { material: 'saitama-flip' });
     }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
-      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : 'invincible_start';
+      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -895,16 +970,16 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
   if (!runtime.cast && !runtime.movement && !sim.kamehameha) {
     const slot = wantsUltimate && sim.ammo >= 5 ? 'Q'
       : !legacyControls && input.firePressed && sim.ammo >= 3 ? 'F' : null;
-    if (slot && castSkill(sim, runtime, slot)) {
+    if (slot && castSkill(sim, runtime, slot, events)) {
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -913,6 +988,16 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (skinId === 'sukuna') {
+    if (sim.invincibleTimer > 0) {
+      const center = playerCenter(sim);
+      const radius = meters(SUKUNA.domain.radius);
+      cutSukunaRegion(sim, runtime, center.y, center.x - radius, center.x + radius, SUKUNA.domain.halfHeight, 'cross', events, true);
+    }
+    if (runtime.sukunaCuts?.length) {
+      runtime.sukunaCuts = runtime.sukunaCuts.filter((cut) => sim.time - cut.at < SUKUNA.slash.fragmentLife);
+    }
+  }
 }
 
 export function absorbSignatureHit(

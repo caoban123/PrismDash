@@ -591,6 +591,7 @@ export const GameHud = memo(function GameHud({
                 : equippedSkin.id === 'naruto' ? `F thêm một phân thân trên cao. Q mở rộng bán kính xoáy lên ${NARUTO.wind.chakraBlastRadius}m.`
                 : equippedSkin.id === 'zoro' ? 'A Tu La phủ Haki. Cả ba đường kiếm đều quét rộng hơn.'
                 : equippedSkin.id === 'saitama' ? 'Chế độ Nghiêm Túc mở rộng sóng áp lực của Q.'
+                : equippedSkin.id === 'sukuna' ? 'Tự chém vật cản gần. F thành Trảm Giới, Q phóng Hỏa Ngục ngay.'
                   : `Đang kích hoạt ${formName}`
               : energyReady
                 ? `Kích hoạt ${formName} (${formRange ?? `${formDuration}s`}) bằng phím B`
@@ -679,6 +680,7 @@ export const GameHud = memo(function GameHud({
                 : equippedSkin.id === 'naruto' ? 'F ×3 · Q+'
                 : equippedSkin.id === 'zoro' ? 'Q · HAKI'
                 : equippedSkin.id === 'saitama' ? 'Q · SÓNG RỘNG'
+                : equippedSkin.id === 'sukuna' ? 'F · Q CƯỜNG HÓA'
                 : signature && !usesLegacyFireAndForm(equippedSkin.id) ? 'ĐANG DÙNG [B]' : '10S KHIÊN'
               : energyReady ? (formRange ? `[B] · ${formRange.toUpperCase()}` : 'BẤM [B]') : `${energyOrbs}/5 CỤC`}
           </span>

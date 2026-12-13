@@ -49,6 +49,14 @@ const PALETTES = {
   'saitama-serious': ['#fffdf2', '#ffe1b9', '#76504b'],
   'saitama-serious-powered': ['#fffdf2', '#f88a69', '#883928'],
   'saitama-flip': ['#fff4ce', '#f5a771', '#774236'],
+  'sukuna-sweep': ['#fff4ee', '#ff3d60', '#3d1026'],
+  'sukuna-world': ['#ede1ff', '#a96cff', '#150d23'],
+  'sukuna-arrow': ['#fff6c9', '#ffcf60', '#b92318'],
+  'sukuna-hell-arrow': ['#fff6c9', '#ffad43', '#96192a'],
+  'sukuna-column': ['#fff5af', '#ffaf53', '#c8331b'],
+  'sukuna-hell-column': ['#fff5af', '#f8873f', '#96192a'],
+  'sukuna-scorch': ['#fff0a4', '#f46933', '#ae321e'],
+  'sukuna-shock': ['#ffde9a', '#ff8a43', '#ae321e'],
 } as const;
 
 type Palette = readonly [string, string, string];
