@@ -2314,8 +2314,8 @@ export class PrismDashRenderer {
       duration: formStrike.delay + formStrike.duration,
       phase: formStrike.stage === 'warning' ? 'charge' as const : 'beam' as const,
     };
-    const ultimateCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner'
-      ? null : formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
+    const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
+    const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin';
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2346,7 +2346,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
-    if (phase !== 'title' && ultimateCutIn && skin.id !== 'armin') {
+    if (phase !== 'title' && ultimateCutIn && !compactCutIn) {
       drawUltimateAtmosphere(ctx, width, groundScreenY, skin, ultimateCutIn);
     }
 
@@ -2990,7 +2990,7 @@ export class PrismDashRenderer {
     }
 
     // Screen-anchored ultimate cut-in across the upper screen during [Q]
-    if (phase !== 'title' && ultimateCutIn && skin.skills && skin.id !== 'armin') {
+    if (phase !== 'title' && ultimateCutIn && skin.skills) {
       if (skin.skills.showGojoCutIn) {
         this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);
       } else {
@@ -3000,7 +3000,26 @@ export class PrismDashRenderer {
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
         const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
         const legionBeam = sim.signature?.effects.some((effect) => effect.material === 'jinwoo-legion-beam');
-        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, dawn ? {
+        const colossalSteam = sim.signature?.effects.some((effect) => effect.material === 'armin-steam');
+        const instant = ultimateCutIn.chargeDuration === 0;
+        this.heroCutIn.render(ctx, width, height, ultimateCutIn, skin, this.ambientTime, skin.id === 'armin' ? {
+          compact: true,
+          chargeMain: colossalSteam ? 'TITAN · TÍCH HƠI' : 'THƯƠNG SÉT · KHAI HỎA', chargeSub: 'ARMIN ARLERT',
+          main: colossalSteam ? 'XẢ HƠI NƯỚC THIÊU ĐỐT' : 'THƯƠNG SÉT',
+          sub: colossalSteam ? `TITAN ĐẠI HÌNH · ${ARMIN.steam.reach}M` : `TRINH SÁT ĐOÀN · ${ARMIN.spear.reach}M`,
+        } : skin.id === 'goku' ? {
+          compact: true,
+          chargeMain: 'KAMEHAMEHA · TỤ KHÍ', chargeSub: 'SON GOKU',
+          main: instant ? 'KAMEHAMEHA VÔ CỰC' : 'KAMEHAMEHA', sub: 'SON GOKU',
+        } : skin.id === 'levi' ? {
+          compact: true,
+          main: sim.signature?.leviBlitzes?.some((blitz) => blitz.powered) ? 'LIÊN HOÀN TRẢM' : 'VŨ ĐIỆU ZIC-ZAC',
+          sub: 'LEVI ACKERMAN',
+        } : skin.id === 'steve-miner' ? {
+          compact: true,
+          chargeMain: 'CHÂM NGÒI TNT', chargeSub: 'STEVE',
+          main: instant ? 'MƯA TNT & SÉT' : 'PHÁO TNT', sub: instant ? '/summon' : 'STEVE',
+        } : dawn ? {
           chargeMain: 'NHẬT LUÂN · TỤ HỎA', chargeSub: 'KAMADO TANJIRO', main: 'NHẬT LUÂN BÌNH MINH',
           sub: `HỎA THẦN · ${TANJIRO.dawn.reach}M`,
         } : king ? {

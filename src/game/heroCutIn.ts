@@ -1121,6 +1121,7 @@ export class HeroCutInEffect {
     skin: CubeSkin,
     time: number,
     calloutOverride?: {
+      compact?: boolean;
       chargeMain?: string;
       chargeSub?: string;
       main?: string;
@@ -1132,7 +1133,8 @@ export class HeroCutInEffect {
 
     const elapsed = hp.elapsed;
     const chargeDur = Math.max(0.01, hp.chargeDuration);
-    const totalVisible = Math.min(hp.duration, 1.72);
+    const compactCutIn = calloutOverride?.compact === true;
+    const totalVisible = Math.min(hp.duration, compactCutIn ? Math.max(0.58, chargeDur + 0.23) : 1.72);
     if (elapsed < 0 || elapsed > totalVisible) return;
 
     // Entry (0..0.14s): punchy cubic ease-out slide in from left edge
@@ -1140,7 +1142,9 @@ export class HeroCutInEffect {
     const enterEase = 1 - Math.pow(1 - enterT, 3);
 
     // Exit (1.18..1.72s): swift diagonal dash-out & alpha fade
-    const exitStart = Math.max(chargeDur + 0.72, totalVisible - 0.48);
+    const exitStart = compactCutIn
+      ? totalVisible - Math.min(0.18, totalVisible * 0.35)
+      : Math.max(chargeDur + 0.72, totalVisible - 0.48);
     const exitT = elapsed > exitStart ? Math.min(1, (elapsed - exitStart) / (totalVisible - exitStart)) : 0;
     const exitEase = exitT * exitT;
 
@@ -1160,9 +1164,11 @@ export class HeroCutInEffect {
     // Responsive top-of-screen framing identical to Gojo Satoru cut-in
     const isCompact = viewW < 640;
     const aspect = sprite?.aspect ?? 1.95;
-    let drawH = Math.max(124, Math.min(254, viewH * (isCompact ? 0.25 : 0.345)));
+    let drawH = compactCutIn
+      ? Math.max(75, Math.min(165, viewH * 0.21))
+      : Math.max(124, Math.min(254, viewH * (isCompact ? 0.25 : 0.345)));
     let drawW = drawH * aspect;
-    const maxW = viewW * (isCompact ? 0.80 : 0.51);
+    const maxW = viewW * (compactCutIn ? (isCompact ? 0.60 : 0.40) : (isCompact ? 0.80 : 0.51));
     if (drawW > maxW) {
       drawW = maxW;
       drawH = drawW / aspect;
@@ -1316,7 +1322,7 @@ export class HeroCutInEffect {
     );
 
     // 6. Signature per-hero focal energy VFX right at hand / palm / fist / blade tip
-    this.drawFocalEnergy(
+    if (!compactCutIn) this.drawFocalEnergy(
       ctx,
       snapX,
       snapY,
