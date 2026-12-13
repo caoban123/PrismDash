@@ -216,6 +216,28 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'armin_grapple':
+        this.playNoiseBurst(now, 0.19, 0.09, 2900, 780);
+        this.playTone(940, 'triangle', now, 0.095, 0.076, 420);
+        break;
+      case 'armin_spear':
+        if (detail === 'pin') this.playTone(1280, 'triangle', now, 0.084, 0.052, 780);
+        else this.playNoiseBurst(now, 0.14, 0.077, 2450, 820);
+        break;
+      case 'armin_blast':
+      case 'armin_colossal': {
+        const giant = type === 'armin_colossal';
+        this.playTone(giant ? 70 : 104, 'sine', now, giant ? 0.65 : 0.25, giant ? 0.25 : 0.15, 36);
+        this.playNoiseBurst(now, giant ? 0.72 : 0.34, 0.16, 970, 440);
+        break;
+      }
+      case 'armin_step':
+        this.playTone(65, 'sine', now, 0.14, 0.070, 40);
+        break;
+      case 'armin_sweep':
+      case 'armin_steam':
+        this.playNoiseBurst(now, type === 'armin_steam' ? 0.61 : 0.25, 0.097, type === 'armin_steam' ? 2110 : 520, 710);
+        break;
       case 'sukuna_slice':
         this.playNoiseBurst(now, detail === 'world' ? 0.22 : 0.10, 0.10, 4000, 720);
         this.playTone(detail === 'world' ? 440 : 870, 'triangle', now, 0.12, 0.085, 144);

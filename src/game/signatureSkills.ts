@@ -1,5 +1,5 @@
 ﻿import type { InputCommand } from './gestureController';
-import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER } from './physics';
+import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER, PLAYER_SIZE } from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
 import { elasticJetProgress, LUFFY } from './luffy';
 import { ZENITSU, type ZenitsuStep, type ZenitsuTrace } from './zenitsu';
@@ -8,6 +8,8 @@ import { NARUTO } from './naruto';
 import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
 import { SUKUNA, type SukunaCut, type SukunaCutPattern } from './sukuna';
+import { ARMIN } from './armin';
+import { getPlayfieldFrame } from './playfield';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -38,6 +40,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
     ultimate: `${SUKUNA.fuga.reach}m · cột lửa`,
     form: SUKUNA.domain.duration,
   },
+  armin: { fire: `${ARMIN.grapple.reach}m · móc đôi`, ultimate: `${ARMIN.spear.reach}m · hai thương`, form: ARMIN.titan.duration },
   jinwoo: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.jinwoo.reach}m · quân bóng`, form: 10 },
   'prism-king': { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE['prism-king'].reach}m · ba dải`, form: 10 },
 };
@@ -88,6 +91,7 @@ interface Movement {
   strikeRadius?: number;
   shockOnLanding?: boolean;
   zenitsu?: ZenitsuStep;
+  armin?: { anchor: Point; hang: number };
 }
 
 interface ActiveCast {
@@ -117,6 +121,8 @@ export interface SignatureRuntime {
   sukunaCombo?: number;
   sukunaCuts?: SukunaCut[];
   sukunaDomainX?: number;
+  arminBurst?: Point & { at: number };
+  arminStepAt?: number;
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -134,7 +140,7 @@ function positionOf(obstacle: Obstacle, sim: SimulationState): Point {
 }
 
 export function selectSignatureSkin(sim: SimulationState, skinId: string): void {
-  sim.titanUltimate = skinId === 'eren' || skinId === 'armin' ? ULTIMATE_SHOWCASE[skinId] : undefined;
+  sim.titanUltimate = skinId === 'eren' ? ULTIMATE_SHOWCASE.eren : undefined;
   if (sim.signature?.skinId === skinId) return;
   if (!SIGNATURE_KITS[skinId] && !sim.signature) return;
   sim.signature = SIGNATURE_KITS[skinId]
@@ -144,6 +150,11 @@ export function selectSignatureSkin(sim: SimulationState, skinId: string): void 
   sim.hollowPurple = null;
   sim.invincibleTimer = 0;
   sim.titanFormTimer = 0;
+  if (sim.isColossal) {
+    sim.isColossal = false;
+    sim.player.size = PLAYER_SIZE;
+    sim.player.height = PLAYER_SIZE;
+  }
 }
 
 function addEffect(
@@ -161,22 +172,57 @@ function addEffect(
   });
 }
 
-function safeTarget(sim: SimulationState, obstacle: Obstacle): boolean {
-  if (obstacle.destroyed || !isDestructibleObstacle(obstacle)) return false;
+function safeTarget(sim: SimulationState, obstacle: Obstacle, platforms = false): boolean {
+  if (obstacle.destroyed || !isDestructibleObstacle(obstacle, platforms)) return false;
   const { player } = sim;
   const top = getObstacleDynamicY(obstacle, sim.time) + obstacle.h;
   return obstacle.kind !== 'block' || player.y < top - 3 ||
     player.x + player.size <= obstacle.x || player.x >= obstacle.x + obstacle.w;
 }
 
-function breakObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], showDebris = true): boolean {
-  if (!safeTarget(sim, obstacle)) return false;
+function markDestroyed(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], showDebris = true): void {
   obstacle.destroyed = true;
   sim.obstaclesDestroyed += 1;
   if (showDebris) {
     events.push({ type: 'obstacle_destroy', ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h, detail: obstacle.kind });
   }
+}
+
+function breakObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], showDebris = true, platforms = false): boolean {
+  if (!safeTarget(sim, obstacle, platforms)) return false;
+  markDestroyed(sim, obstacle, events, showDebris);
   return true;
+}
+
+function startArminColossal(sim: SimulationState, runtime: SignatureRuntime, events: GameEvent[]): void {
+  const origin = playerCenter(sim);
+  runtime.arminBurst = { ...origin, at: sim.time };
+  runtime.arminStepAt = sim.time + ARMIN.titan.step;
+  runtime.movement = null;
+  runtime.cast = null;
+  sim.isColossal = true;
+  sim.player.size = sim.player.height = PLAYER_SIZE * ARMIN.titan.scale;
+  sim.player.ducking = false;
+  sim.speed *= ARMIN.titan.speed;
+  sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.95);
+
+  const { width, height } = sim.viewport ?? { width: 960, height: 540 };
+  const { cameraX, groundScreenY, scale } = getPlayfieldFrame(width, height, sim.player.x);
+  const right = cameraX + width / scale;
+  const top = groundScreenY / scale;
+  const bottom = (groundScreenY - height) / scale;
+  for (const obstacle of sim.obstacles) {
+    if (obstacle.destroyed || !isDestructibleObstacle(obstacle, true) ||
+        obstacle.x + obstacle.w <= cameraX || obstacle.x >= right) continue;
+    const y = getObstacleDynamicY(obstacle, sim.time);
+    if (y >= top || y + obstacle.h <= bottom) continue;
+    markDestroyed(sim, obstacle, events, false);
+  }
+}
+
+function blastArminObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], impulse: number): void {
+  if (!breakObstacle(sim, obstacle, events, false)) return;
+  events.push({ type: 'obstacle_destroy', ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h, detail: obstacle.kind, impulse });
 }
 
 function cutSukunaRegion(
@@ -304,6 +350,12 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     if (!wasActive && effect.material === 'sukuna-arrow') {
       events.push({ type: 'sukuna_fire', ...effect.origin });
     }
+    if (!wasActive && effect.material?.startsWith('armin-')) {
+      const type = effect.material === 'armin-spear-blast' ? 'armin_blast' : effect.material === 'armin-spear' ? 'armin_spear'
+        : effect.material === 'armin-sweep' ? 'armin_sweep' : 'armin_steam';
+      if (type === 'armin_blast') sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.54);
+      events.push({ type, ...effect.origin });
+    }
     const previous = wasActive && previousAge > 0 ? effect.shape.to : (effect.track(0, sim)?.to ?? next.to);
     const moving = next.from === next.to;
     const sweep = moving ? shape(previous, next.to, next.radius) : next;
@@ -389,9 +441,11 @@ export function advanceSignatureMovement(
   const oldY = p.y;
   const t = Math.min(1, move.elapsed / move.duration);
   const end = move.points[move.leg];
-  const progress = move.zenitsu ? 1 - (1 - t) ** 1.6 : t;
-  const next = mix(move.from, end, progress);
-  const lift = Math.sin(progress * Math.PI) * move.height;
+  const progress = move.armin ? Math.max(0, (move.elapsed - move.armin.hang) / (move.duration - move.armin.hang))
+    : move.zenitsu ? 1 - (1 - t) ** 1.6 : t;
+  const clamped = Math.min(1, progress);
+  const next = mix(move.from, end, clamped);
+  const lift = Math.sin(clamped * Math.PI) * move.height;
   p.x = Math.max(p.x, next.x);
   p.y = next.y + lift;
   p.vy = (p.y - oldY) / dt;
@@ -406,7 +460,7 @@ export function advanceSignatureMovement(
     }
     if (move.zenitsu === 'dodge') runtime.zenitsuDodgeAt = sim.time;
   }
-  if (move.strikeRadius) {
+  if (move.strikeRadius && (!move.armin || clamped > 0)) {
     const strike = shape(oldCenter, playerCenter(sim), move.strikeRadius);
     for (const obstacle of sim.obstacles) {
       if (safeTarget(sim, obstacle) && Number.isFinite(contactAt(strike, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h))) {
@@ -423,6 +477,7 @@ export function advanceSignatureMovement(
     breakObstacle(sim, target, events);
   }
   if (t === 1) {
+    if (move.armin) p.vy = Math.max(-100, Math.min(135, p.vy));
     move.leg += 1;
     move.elapsed = 0;
     move.from = point(p.x, p.y);
@@ -532,6 +587,71 @@ function castSukuna(
     },
   });
   return spec.travel + 0.22;
+}
+
+function castArmin(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const p = sim.player;
+  if (!sim.isColossal && slot === 'F') {
+    const { reach, hang, travel, radius } = ARMIN.grapple;
+    const target = sim.obstacles.filter((obstacle) =>
+      !obstacle.destroyed && isDestructibleObstacle(obstacle, true) &&
+      obstacle.x > origin.x + 12 && obstacle.x - origin.x <= meters(reach),
+    ).sort((a, b) => a.x - b.x)[0];
+    const anchor = target ? point(target.x, getObstacleDynamicY(target, sim.time) + target.h * 0.67)
+      : point(origin.x + meters(reach), p.y + 108);
+    const from = point(p.x, p.y);
+    const airHang = p.grounded ? 0 : hang;
+    const end = point(anchor.x - p.size * 0.68, Math.max(p.y * 0.66, anchor.y - 30, 9));
+    runtime.movement = {
+      from, points: [end], targets: [], leg: 0, elapsed: 0, duration: travel + airHang,
+      height: p.grounded ? 33 : 22, style: 'arc', started: false, strikeRadius: radius, armin: { anchor, hang: airHang },
+    };
+    events.push({ type: 'armin_grapple', ...origin });
+    return travel + airHang;
+  }
+  if (sim.isColossal && slot === 'F') {
+    const { reach, radius, windup, travel } = ARMIN.sweep;
+    const start = point(p.x + p.size * 0.8, p.y + p.height * 0.63);
+    const end = point(start.x + meters(reach) - radius, start.y);
+    addEffect(runtime, 'impact', shape(start, end, radius), windup, travel, (t) => {
+      const at = mix(start, end, t);
+      return circle(point(at.x, at.y + 28 * Math.sin(t * Math.PI)), radius);
+    }, { material: 'armin-sweep', onHit: (target, state, _hit, impacts) => blastArminObstacle(state, target, impacts, 730) });
+    return windup + travel;
+  }
+  if (sim.isColossal) {
+    const { reach, radius, duration } = ARMIN.steam;
+    const corridor = (state: SimulationState, t: number) => {
+      const start = point(state.player.x + state.player.size, state.player.y + state.player.height * 0.72);
+      const end = point(start.x + (meters(reach) - radius) * Math.min(1, 0.10 + t * 5.5), start.y);
+      return shape(start, end, radius);
+    };
+    addEffect(runtime, 'water', corridor(sim, 1), delay, duration, (t, state) => corridor(state, t),
+      { material: 'armin-steam', onHit: (target, state, _hit, impacts) => blastArminObstacle(state, target, impacts, 410) });
+    return duration;
+  }
+
+  const spec = ARMIN.spear;
+  for (const lift of [3, 50]) {
+    const radius = 13;
+    const start = point(origin.x, origin.y + lift);
+    const end = point(origin.x + meters(spec.reach) - radius, start.y);
+    shot(runtime, 'bolt', start, end, radius, delay, spec.travel, {
+      material: 'armin-spear', onHit: () => {},
+      onEnd: (at, _state, impacts) => {
+        const r = meters(spec.blast);
+        impacts.push({ type: 'armin_spear', ...at, detail: 'pin' });
+        addEffect(runtime, 'impact', circle(at, r), spec.fuse, spec.linger, (t) =>
+          circle(at, r * Math.min(1, 0.45 + t * 3.3)), {
+          material: 'armin-spear-blast',
+          onHit: (target, state, _hit, hits) => blastArminObstacle(state, target, hits, target.x + target.w / 2 < at.x ? -310 : 310),
+        });
+      },
+    });
+  }
+  return spec.travel + spec.fuse + spec.linger;
 }
 
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
@@ -785,11 +905,14 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
   const instant = slot === 'F' || (skinId === 'sukuna' && sim.invincibleTimer > 0);
-  const delay = instant ? 0 : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
+  const delay = instant ? 0 : sim.isColossal ? ARMIN.steam.charge
+    : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
   let duration = 0.45;
   const horizontal = (distance: number, elevation = 0) => point(origin.x + meters(distance), origin.y + elevation);
   if (skinId === 'sukuna') {
     duration = castSukuna(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'armin') {
+    duration = castArmin(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'levi') {
     if (!startRope(sim, runtime, origin, slot)) return false;
     duration = 0.26 * (runtime.movement?.points.length ?? 1);
@@ -887,6 +1010,14 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       runtime.dodgeReady = false;
       runtime.luffyBounceReady = false;
       runtime.zenitsuCounterReady = false;
+      if (skinId === 'armin') {
+        sim.isColossal = false;
+        sim.player.size = sim.player.height = PLAYER_SIZE;
+        if (runtime.effects.some((effect) => effect.material === 'armin-sweep' || effect.material === 'armin-steam')) {
+          runtime.cast = null;
+          runtime.effects = runtime.effects.filter((effect) => effect.material !== 'armin-sweep' && effect.material !== 'armin-steam');
+        }
+      }
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }
   }
@@ -900,6 +1031,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
     if (skinId === 'sukuna') runtime.sukunaDomainX = sim.player.x;
+    if (skinId === 'armin') startArminColossal(sim, runtime, events);
     if (skinId === 'luffy') runtime.luffyBounceAt = sim.time;
     if (skinId === 'tanjiro') {
       const { reach, radius, charge, duration, travelFraction } = TANJIRO.dawn;
@@ -942,7 +1074,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       }, { material: 'saitama-flip' });
     }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
-      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain' : 'invincible_start';
+      : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain'
+        : skinId === 'armin' ? 'armin_colossal' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -974,12 +1107,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -988,6 +1121,13 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (sim.isColossal && runtime.arminStepAt !== undefined && sim.time >= runtime.arminStepAt && sim.player.grounded) {
+    runtime.arminStepAt = sim.time + ARMIN.titan.step;
+    if (sim.speed > 1) {
+      sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.27);
+      events.push({ type: 'armin_step', x: sim.player.x + sim.player.size * 0.5, y: sim.player.y });
+    }
+  }
   if (skinId === 'sukuna') {
     if (sim.invincibleTimer > 0) {
       const center = playerCenter(sim);

@@ -1691,18 +1691,11 @@ export function drawColossalTitanForm(
   isExtendedBForm: boolean,
   stompProgress: number | null = null
 ): void {
-  const elapsed = Math.max(0, totalDuration - timeLeft);
-  const enterT = Math.min(1, elapsed / 0.34);
-  const enterEase = 1 - Math.pow(1 - enterT, 3);
-  const exitT = timeLeft < 0.75 ? Math.max(0, timeLeft / 0.75) : 1;
   const warnBlink = timeLeft < 2.0 && Math.floor(time * 14) % 2 === 0;
 
-  // Strictly 2.5x Attack Titan height (3.6 * 2.5 = 9.0x normal character -> ~396px towering giant!)
-  const titanScale = 9.0 * (0.36 + 0.64 * enterEase) * (0.42 + 0.58 * exitT);
-  const totalH = baseSize * titanScale;
-  const u = totalH / 200; // Normalized 200-unit Colossal Titan rig (~1.98px per unit at full height)
+  const u = baseSize / 200;
 
-  const strideFreq = anim === 'run' ? 6.4 : 2.2;
+  const strideFreq = anim === 'run' ? 4.0 : 2.2;
   const phase = time * strideFreq;
   const sinP = Math.sin(phase);
   const cosP = Math.cos(phase);

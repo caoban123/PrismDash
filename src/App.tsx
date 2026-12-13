@@ -983,7 +983,7 @@ export default function App() {
         sim.skillsDisabled = !hasSkills;
         sim.uniformUltimate = (skin.skills?.ultStyle ?? 'hollow_purple') !== 'hollow_purple';
         sim.isErenSkin = skin.variant === 'eren';
-        sim.isArminSkin = skin.variant === 'armin';
+        sim.viewport = { width: cssW, height: cssH };
         const rawCmd = inputRef.current.consumeFrameCommand();
         const cmd = hasSkills
           ? rawCmd

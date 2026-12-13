@@ -22,6 +22,9 @@ import { SAITAMA } from './saitama';
 import { drawSaitamaFocus, drawSaitamaSkill } from './saitamaVfx';
 import { SUKUNA } from './sukuna';
 import { drawSukunaAura, drawSukunaCuts, drawSukunaScreen, drawSukunaShrine, drawSukunaSkill } from './sukunaVfx';
+import { ARMIN } from './armin';
+import { drawArminBurst, drawArminGrapple, drawArminHeat, drawArminSkill } from './arminVfx';
+import { getPlayfieldFrame } from './playfield';
 
 const idle: InputCommand = {
   jumpPressed: false, doubleJumpPressed: false, jumpHeld: false, duckHeld: false,
@@ -39,7 +42,6 @@ function fixture(id: string, ...obstacles: Obstacle[]): SimulationState {
   state.ammo = 15;
   state.energy = state.maxEnergy;
   state.isErenSkin = id === 'eren';
-  state.isArminSkin = id === 'armin';
   selectSignatureSkin(state, id);
   return state;
 }
@@ -601,6 +603,125 @@ test('Sukuna fragments, Fuga and Domain draw finite, balanced Canvas geometry', 
     'sukuna-scorch', 'sukuna-shock', 'sukuna-sweep', 'sukuna-world']);
 });
 
+test('Armin holds his height for 0.15s, then grapples the nearest obstacle and spins through it', () => {
+  const near = target('near', 286, 70, 'sawblade');
+  const far = target('far', 489, 74, 'sawblade');
+  const armin = fixture('armin', near, far);
+  armin.player.y = 105;
+  armin.player.vy = -300;
+  armin.player.grounded = false;
+  advance(armin, ARMIN.grapple.hang, fire);
+  assert.equal(armin.player.y, 105);
+  assert.equal(armin.player.x, 0);
+  assert.equal(armin.signature?.movement?.armin?.anchor.x, near.x);
+  assert.ok(!near.destroyed);
+  advance(armin, 0.34);
+  assert.ok(armin.player.x > 180 && near.destroyed && !far.destroyed);
+  assert.equal(armin.isColossal, false);
+
+  const open = fixture('armin');
+  advance(open, 0, fire);
+  assert.equal(open.signature?.movement?.armin?.anchor.x, 44 + ARMIN.grapple.reach * 24);
+});
+
+test('Armin Q throws two parallel spears, pins before exploding and breaks overhead beams without transforming', () => {
+  const block = { ...target('block', 330, 0, 'block'), h: 46 };
+  const beam = target('beam', 330, 69, 'overhead_beam');
+  const saw = target('near-blast', 384, 42, 'sawblade');
+  const state = fixture('armin', block, beam, saw);
+  advance(state, 0.21, ultimate);
+  const effects = state.signature!.effects.filter((effect) => effect.material === 'armin-spear-blast');
+  assert.equal(effects.length, 2);
+  assert.ok(effects.every((effect) => effect.stage === 'warning' && effect.delay === ARMIN.spear.fuse));
+  assert.ok(!block.destroyed && !beam.destroyed && !saw.destroyed);
+  advance(state, 0.31);
+  assert.ok(block.destroyed && beam.destroyed && saw.destroyed);
+  assert.equal(state.isColossal, false);
+  assert.equal(state.titanFormTimer, 0);
+  assert.equal(state.hollowPurple, null);
+
+  const open = fixture('armin');
+  advance(open, 0.57, ultimate);
+  const pins = open.signature!.effects.filter((effect) => effect.material === 'armin-spear-blast');
+  assert.equal(pins.length, 2);
+  assert.ok(pins.every((effect) => effect.origin.x === 44 + ARMIN.spear.reach * 24 - 13));
+});
+
+test('Armin B clears only visible destructible obstacles, enlarges the body, and has two distinct Titan attacks', () => {
+  const screen = { width: 560, height: 400 };
+  const frame = getPlayfieldFrame(screen.width, screen.height, 0);
+  const edge = frame.cameraX + screen.width / frame.scale;
+  const visible = target('visible', edge - 5, 125, 'overhead_beam');
+  const platform = target('platform', 290, 115, 'moving_platform');
+  const hidden = target('outside', edge + 4);
+  const above = target('above', 250, frame.groundScreenY / frame.scale + 4);
+  const coin = target('coin', 200, 10, 'coin');
+  const state = fixture('armin', visible, platform, hidden, above, coin);
+  state.viewport = screen;
+  state.speed = state.baseSpeed = 200;
+  advance(state, 0, strongest);
+  assert.equal(state.isColossal, true);
+  assert.equal(state.player.height, 44 * ARMIN.titan.scale);
+  assert.equal(state.player.size, state.player.height);
+  assert.ok(state.speed < state.baseSpeed);
+  assert.equal(state.invincibleTimer, ARMIN.titan.duration);
+  assert.ok(visible.destroyed && platform.destroyed && !hidden.destroyed && !above.destroyed && !coin.destroyed);
+
+  state.speed = state.baseSpeed = 0;
+  const body = target('body', state.player.x + 54, 66, 'overhead_beam');
+  const hand = target('hand', state.player.x + 1060, 0);
+  state.obstacles = [body, hand];
+  advance(state, 0.73, fire);
+  assert.ok(body.destroyed && hand.destroyed);
+  assert.equal(state.status, 'running');
+
+  const steam = target('steam', state.player.x + 1670, 65, 'sawblade');
+  const beam = target('steam-beam', state.player.x + 1520, 92, 'overhead_beam');
+  state.obstacles = [steam, beam];
+  advance(state, 0.79, ultimate);
+  assert.ok(steam.destroyed && beam.destroyed);
+  assert.equal(state.signature?.effects.find((effect) => effect.material === 'armin-steam')?.duration, 0.8);
+  selectSignatureSkin(state, 'adam');
+  assert.equal(state.isColossal, false);
+  assert.equal(state.player.size, 44);
+});
+
+test('Armin effects draw balanced Canvas geometry and cap the white flash at 0.12s', () => {
+  const state = fixture('armin');
+  let depth = 0;
+  let alpha = 1;
+  const ctx = new Proxy({}, {
+    set(_target, name, value) {
+      if (name === 'globalAlpha') alpha = value;
+      return true;
+    },
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        if (name === 'fillRect' && args[0] === 0 && args[1] === 0 && args[2] === 960 && args[3] === 540) {
+          assert.ok(state.time - state.signature!.arminBurst!.at < ARMIN.titan.flash);
+          assert.ok(alpha <= 0.70);
+        }
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    state.ammo = 15;
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 158; i++) {
+      for (const effect of state.signature!.effects) assert.equal(drawArminSkill(ctx, effect, 25), true);
+      drawArminGrapple(ctx, state, 25);
+      if (state.isColossal) drawArminHeat(ctx, state, 960, 410);
+      drawArminBurst(ctx, state, 960, 540, 25, 0.85, 410);
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+});
+
 test('Every playable ultimate draws its own atmosphere and impact at wide and compact sizes', () => {
   const visuals = new Set<string>();
   const timing = { elapsed: 0.54, chargeDuration: 0.32, duration: 1.2, phase: 'beam' as const };
@@ -763,8 +884,9 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
   }
 });
 
-test('Titan expansions use the configured height and radius and preserve terrain during charge', () => {
-  for (const id of ['eren', 'armin'] as const) {
+test('Eren Titan expansion uses the configured height and radius and preserves terrain during charge', () => {
+  {
+    const id = 'eren';
     const spec = ULTIMATE_SHOWCASE[id];
     const near = target('near', 22 + spec.reach * 24 - 4, spec.height * 24 - 2);
     const above = target('above', 40, spec.height * 24 + 3);

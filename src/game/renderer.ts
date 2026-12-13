@@ -24,6 +24,9 @@ import { drawZoroHaki } from './zoroVfx';
 import { SAITAMA } from './saitama';
 import { drawSaitamaFocus } from './saitamaVfx';
 import { drawSukunaAura, drawSukunaScreen, drawSukunaShrine } from './sukunaVfx';
+import { drawArminBurst, drawArminHeat } from './arminVfx';
+import { getPlayfieldFrame } from './playfield';
+import { ARMIN } from './armin';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -584,6 +587,16 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'armin_colossal':
+          this.spawnShockwave(ev.x, ev.y, 440, '#ffb954', 0.75);
+          this.spawnCallout(ev.x, ev.y + 136, 'THẦN HỦY DIỆT', '#fff0ab');
+          break;
+        case 'armin_blast':
+          this.spawnShockwave(ev.x, ev.y, 156, '#ffba74', 0.41);
+          break;
+        case 'armin_step':
+          this.spawnShockwave(ev.x, ev.y, 76, '#ff8e56', 0.28);
+          break;
         case 'sukuna_burst': {
           const hell = ev.detail === 'hell';
           this.spawnShockwave(ev.x, ev.y, hell ? 320 : 196, hell ? '#ff794a' : '#ffd577', 0.56);
@@ -1281,6 +1294,16 @@ export class PrismDashRenderer {
               : ev.color ?? '#00f0ff';
           const bw = ev.w ?? 52;
           const bh = ev.h ?? 52;
+          if (ev.impulse !== undefined) {
+            this.spawnShockwave(ev.x, ev.y, 85, '#ffe9cc', 0.31);
+            for (let i = 0; i < 8; i++) {
+              const direction = (i - 2) * (Math.PI / 5);
+              this.spawnRock(ev.x, ev.y, ev.impulse * (0.46 + Math.random() * 0.56) + Math.cos(direction) * 135,
+                90 + Math.sin(direction) * 260 + Math.random() * 160, Math.min(18, bw * 0.22), Math.min(14, bh * 0.24),
+                0.48 + Math.random() * 0.3, '#4d383a', '#925e4a', '#ffb983');
+            }
+            break;
+          }
           const impactStyle = skin.skills?.impactStyle ?? 'shockwave';
           this.spawnShockwave(ev.x, ev.y, Math.max(85, Math.min(210, Math.max(bw, bh) * 1.35)), beamAccent, 0.38);
           this.spawnShockwave(ev.x, ev.y, 68, isGoldenSmash ? '#fef08a' : '#ffffff', 0.24);
@@ -2231,14 +2254,11 @@ export class PrismDashRenderer {
     const beatPulse = Math.pow(1 - beatPhase, 3);
 
     // Camera coordinate framing: ground sits cleanly in lower quarter (leaving ample sky for jumps)
-    const isCompact = width < 768;
-    const scale = isCompact ? Math.max(0.68, Math.min(0.92, width / 560)) : Math.max(0.85, Math.min(1.12, height / 760));
-    const groundScreenY = Math.round(height * (phase === 'title' ? 0.8 : 0.76));
-    const playerAnchorScreenX = Math.round(width * (isCompact ? 0.24 : 0.26));
+    const { scale, groundScreenY, cameraX: playCameraX } = getPlayfieldFrame(width, height, sim.player.x, phase === 'title');
 
     // Title mode runs a live parallax attract pan; playing locks cleanly onto the player
     const attractX = this.ambientTime * 210;
-    const cameraX = phase === 'title' ? attractX : sim.player.x - playerAnchorScreenX / scale;
+    const cameraX = phase === 'title' ? attractX : playCameraX;
 
     // Trauma-squared screen shake
     const shakeMag = sim.shakeTrauma * sim.shakeTrauma * 14;
@@ -2250,10 +2270,11 @@ export class PrismDashRenderer {
 
     // 1. Sky backdrop & beat-reactive horizon aura
     this.drawSkyAndParallax(ctx, width, height, groundScreenY, cameraX, biome, beatPulse);
+    if (phase !== 'title' && skin.id === 'armin' && sim.isColossal) drawArminHeat(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
-    if (phase !== 'title' && ultimateCutIn) {
+    if (phase !== 'title' && ultimateCutIn && skin.id !== 'armin') {
       drawUltimateAtmosphere(ctx, width, groundScreenY, skin, ultimateCutIn);
     }
 
@@ -2333,7 +2354,7 @@ export class PrismDashRenderer {
       const isArmin = skin.variant === 'armin';
       const isErenFounding = isEren && sim.invincibleTimer > 0;
       const isErenAttackTitan = isEren && !isErenFounding && (sim.titanFormTimer ?? 0) > 0;
-      const isArminColossal = isArmin && (sim.invincibleTimer > 0 || (sim.titanFormTimer ?? 0) > 0);
+      const isArminColossal = isArmin && Boolean(sim.isColossal);
       const isTitanGiant = isErenFounding || isErenAttackTitan || isArminColossal;
       const isOdmDashing =
         (isEren || isArmin || skin.variant === 'levi') &&
@@ -2566,12 +2587,6 @@ export class PrismDashRenderer {
             isWarHammerCast
           );
         } else if (isArminColossal) {
-          // Strictly Armin Arlert [Q] & extended [B]: Colossal Titan (9.0x = 2.5x Attack Titan height!)
-          const isExtendedB = sim.invincibleTimer > 0;
-          const stompProgress =
-            sim.kamehameha?.active && sim.kamehameha.titanSkillMode === 'colossal_stomp'
-              ? sim.kamehameha.elapsed / Math.max(0.05, sim.kamehameha.duration)
-              : null;
           drawColossalTitanForm(
             ctx,
             sx,
@@ -2579,16 +2594,20 @@ export class PrismDashRenderer {
             p.size,
             playerAnim,
             this.ambientTime,
-            isExtendedB ? sim.invincibleTimer : (sim.titanFormTimer ?? 0),
-            isExtendedB ? sim.invincibleDuration : (sim.titanFormDuration ?? 6.5),
+            sim.invincibleTimer,
+            sim.invincibleDuration,
             p.flashTimer > 0,
-            isExtendedB,
-            stompProgress
+            true
           );
         } else if (!isOdmDashing) {
           // Draw crisp animated pixel humanoid anchored at exact feet position (-p.y)
           ctx.save();
-          if (playerAnim === 'double_jump') {
+          const grapple = sim.signature?.movement?.armin;
+          if (grapple && sim.signature?.movement) {
+            const progress = Math.max(0, Math.min(1, (sim.signature.movement.elapsed - grapple.hang) / ARMIN.grapple.travel));
+            ctx.translate(sx, -(p.y + p.height * 0.5));
+            ctx.rotate(progress * Math.PI * 2);
+          } else if (playerAnim === 'double_jump') {
             // Brisk tucked forward somersault flip ONLY during double jump!
             ctx.translate(sx, -(p.y + p.size * 0.5));
             ctx.rotate(p.rotation);
@@ -2872,7 +2891,7 @@ export class PrismDashRenderer {
     }
 
     // Screen-anchored ultimate cut-in across the upper screen during [Q]
-    if (phase !== 'title' && ultimateCutIn && skin.skills) {
+    if (phase !== 'title' && ultimateCutIn && skin.skills && skin.id !== 'armin') {
       if (skin.skills.showGojoCutIn) {
         this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);
       } else {
@@ -2909,6 +2928,7 @@ export class PrismDashRenderer {
       }
     }
     if (phase !== 'title' && skin.id === 'sukuna') drawSukunaScreen(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'armin') drawArminBurst(ctx, sim, width, height, cameraX, scale, groundScreenY);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

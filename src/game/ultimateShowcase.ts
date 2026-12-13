@@ -5,6 +5,7 @@ import { NARUTO } from './naruto';
 import { ZORO } from './zoro';
 import { SAITAMA } from './saitama';
 import { SUKUNA } from './sukuna';
+import { ARMIN } from './armin';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -27,7 +28,7 @@ export const ULTIMATE_SHOWCASE = {
   saitama: { reach: SAITAMA.serious.reach, charge: SAITAMA.serious.charge },
   sukuna: { reach: SUKUNA.fuga.reach, charge: SUKUNA.fuga.charge },
   eren: { reach: 9, height: 28, charge: 0.34 },
-  armin: { reach: 10, height: 30, charge: 0.34 },
+  armin: { reach: ARMIN.spear.reach, charge: ARMIN.spear.charge },
   jinwoo: { reach: 78, charge: 0.4 },
   'prism-king': { reach: 78, charge: 0.42 },
 } as const;
@@ -41,7 +42,8 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'zoro-cannon' | 'zoro-asura' | 'zoro-haki' | 'zoro-king'
   | 'saitama-combo' | 'saitama-serious' | 'saitama-serious-powered' | 'saitama-flip'
   | 'sukuna-sweep' | 'sukuna-world' | 'sukuna-arrow' | 'sukuna-hell-arrow'
-  | 'sukuna-column' | 'sukuna-hell-column' | 'sukuna-scorch' | 'sukuna-shock';
+  | 'sukuna-column' | 'sukuna-hell-column' | 'sukuna-scorch' | 'sukuna-shock'
+  | 'armin-spear' | 'armin-spear-blast' | 'armin-sweep' | 'armin-steam';
 
 const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'jinwoo', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);

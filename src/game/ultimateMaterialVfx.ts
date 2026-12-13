@@ -57,6 +57,10 @@ const PALETTES = {
   'sukuna-hell-column': ['#fff5af', '#f8873f', '#96192a'],
   'sukuna-scorch': ['#fff0a4', '#f46933', '#ae321e'],
   'sukuna-shock': ['#ffde9a', '#ff8a43', '#ae321e'],
+  'armin-spear': ['#f1fff2', '#2ecc71', '#708285'],
+  'armin-spear-blast': ['#fff8e2', '#ffc19b', '#ef7346'],
+  'armin-sweep': ['#ffe4af', '#e87353', '#71192c'],
+  'armin-steam': ['#fff5e8', '#ffc19b', '#aa342c'],
 } as const;
 
 type Palette = readonly [string, string, string];

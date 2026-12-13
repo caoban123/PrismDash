@@ -6,6 +6,7 @@ import { TANJIRO } from '../game/tanjiro';
 import { NARUTO } from '../game/naruto';
 import { ZORO } from '../game/zoro';
 import { SAITAMA } from '../game/saitama';
+import { ARMIN } from '../game/armin';
 import {
   Camera,
   CameraOff,
@@ -360,11 +361,13 @@ export const GameHud = memo(function GameHud({
   const kit = equippedSkin.skills;
   const signature = SIGNATURE_KITS[equippedSkin.id];
   const gearFive = equippedSkin.id === 'luffy' && invincibleActive;
+  const isArminColossalNow = equippedSkin.variant === 'armin' && invincibleActive;
   const fireRange = equippedSkin.id === 'luffy'
     ? `${gearFive ? LUFFY.jet.gearReach : LUFFY.jet.reach}m · tay cao su`
-    : signature?.fire ?? '20m';
-  const titan = equippedSkin.id === 'eren' || equippedSkin.id === 'armin' ? ULTIMATE_SHOWCASE[equippedSkin.id] : null;
-  const ultimateRange = signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
+    : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang` : signature?.fire ?? '20m';
+  const titan = equippedSkin.id === 'eren' ? ULTIMATE_SHOWCASE.eren : null;
+  const ultimateRange = isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
+    : signature?.ultimate ?? (titan ? `${titan.reach}m · cao ${titan.height}m` : '60m');
   const formName = kit?.formName.replace(/\s+10s$/, '') ?? 'Bất tử';
   const formDuration = signature?.form ?? 10;
   const formRange = equippedSkin.id === 'tanjiro' ? `${TANJIRO.dawn.reach}m`
@@ -372,25 +375,24 @@ export const GameHud = memo(function GameHud({
       : equippedSkin.id === 'zoro' ? `${ZORO.king.reach}m`
         : equippedSkin.id === 'saitama' ? `${SAITAMA.flip.reach}m` : undefined;
   const hasSkills = Boolean(kit);
-  const isArminColossalNow = equippedSkin.variant === 'armin' && (invincibleActive || titanFormActive);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
   const isErenAttackNow = equippedSkin.variant === 'eren' && !invincibleActive && titanFormActive;
   const beamLabel = isArminColossalNow
-    ? 'GIẪM MARLEY'
+    ? 'QUÉT TAY'
     : isErenFoundingNow
       ? 'TITAN VÔ TRI'
       : isErenAttackNow
         ? 'BÚA CHIẾN'
         : kit?.beamShort ?? 'KAMEHAMEHA';
   const beamFullName = isArminColossalNow
-    ? 'Giẫm Đạp Marley'
+    ? 'Quét Tay Khổng Lồ'
     : isErenFoundingNow
       ? 'Triệu Hồi Titan Vô Tri'
       : isErenAttackNow
         ? 'Búa Chiến · Gai Đá'
         : kit?.beamName ?? 'Kamehameha';
-  const orbLabel = gearFive ? 'BÌNH MINH' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
-  const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : kit?.orbName ?? 'Hư Thức: Tử';
+  const orbLabel = gearFive ? 'BÌNH MINH' : isArminColossalNow ? 'XẢ HƠI NƯỚC' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
+  const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt' : kit?.orbName ?? 'Hư Thức: Tử';
   const formLabel = kit?.formShort ?? 'BẤT TỬ';
 
   return (
@@ -829,13 +831,9 @@ export const GameHud = memo(function GameHud({
                   }`}
                 >
                   {kamehamehaActive
-                    ? isArminColossalNow
-                      ? 'NỔ QUANH CHÂN!'
-                      : fireRange
+                    ? fireRange
                     : ammo >= 3
-                      ? isArminColossalNow
-                        ? 'PHÍM F · NỔ CHÂN'
-                        : `PHÍM F · ${fireRange}`
+                      ? `PHÍM F · ${fireRange}`
                       : `CẦN ${3 - ammo} ĐẠN`}
                 </span>
               </div>
@@ -899,9 +897,7 @@ export const GameHud = memo(function GameHud({
                   {hollowPurpleActive
                     ? ultimateRange
                     : ammo >= 5
-                      ? aiReady
-                        ? 'PHÍM Q / CÁI LÊN'
-                        : `PHÍM Q · ${ultimateRange}`
+                      ? `PHÍM Q · ${ultimateRange}`
                       : `PHÍM Q · CẦN ${5 - ammo}`}
                 </span>
               </div>

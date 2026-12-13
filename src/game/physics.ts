@@ -8,6 +8,7 @@ import {
 } from './levels';
 import type { InputCommand } from './gestureController';
 import { absorbSignatureHit, advanceSignatureMovement, signatureLanded, stepSignatureSkills, takeLuffyBounce } from './signatureSkills';
+import { ARMIN } from './armin';
 import { LUFFY } from './luffy';
 import { usesLegacyFireAndForm } from './ultimateShowcase';
 import type {
@@ -354,7 +355,7 @@ export function createSimulation(levelIndex: number): SimulationState {
     titanFormTimer: 0,
     titanFormDuration: EREN_ATTACK_TITAN_DURATION,
     isErenSkin: false,
-    isArminSkin: false,
+    isColossal: false,
     kamehamehaFired: 0,
     hollowPurpleFired: 0,
     obstaclesDestroyed: 0,
@@ -437,7 +438,7 @@ export function createTrainingSimulation(): SimulationState {
     titanFormTimer: 0,
     titanFormDuration: EREN_ATTACK_TITAN_DURATION,
     isErenSkin: false,
-    isArminSkin: false,
+    isColossal: false,
     kamehamehaFired: 0,
     hollowPurpleFired: 0,
     obstaclesDestroyed: 0,
@@ -733,30 +734,12 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       });
     }
   }
-  // Isolated Eren [Q] Attack Titan & Armin [Q] Colossal Titan countdown — strictly cleared if switching away!
-  if (!state.isErenSkin && !state.isArminSkin) {
+  // Eren's Q transformation has its own timer.
+  if (!state.isErenSkin) {
     if ((state.titanFormTimer ?? 0) > 0) state.titanFormTimer = 0;
   } else if ((state.titanFormTimer ?? 0) > 0) {
     state.titanFormTimer = Math.max(0, (state.titanFormTimer ?? 0) - dt);
   }
-  const isErenAttackTitan = Boolean(state.isErenSkin && (state.titanFormTimer ?? 0) > 0);
-  const isErenFoundingTitan = Boolean(state.isErenSkin && state.invincibleTimer > 0);
-  const isArminColossalTitan = Boolean(
-    state.isArminSkin && (state.invincibleTimer > 0 || (state.titanFormTimer ?? 0) > 0)
-  );
-
-  const isInvincible = legacyFireAndForm && (state.invincibleTimer > 0 || isErenAttackTitan || isArminColossalTitan);
-  // In Training Room, player is completely immortal even without activating the 10s [B] form
-  const isGodMode = isInvincible || isTraining;
-  const hasPitProtection = isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0);
-  const smashColor = isErenFoundingTitan
-    ? '#4ade80'
-    : isArminColossalTitan
-      ? '#fb923c'
-      : isInvincible
-        ? '#facc15'
-        : '#2ceaa3';
-
   // Endless & Training mode chunk spawning & cleanup
   if (state.isEndless) {
     while (state.endlessCursorX < p.x + 2600) {
@@ -774,8 +757,17 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   if (signature) stepSignatureSkills(state, input, dt, events);
 
+  const isErenAttackTitan = Boolean(state.isErenSkin && (state.titanFormTimer ?? 0) > 0);
+  const isErenFoundingTitan = Boolean(state.isErenSkin && state.invincibleTimer > 0);
+  const isArminColossalTitan = Boolean(state.isColossal);
+  const jumpScale = isArminColossalTitan ? ARMIN.titan.jump : 1;
+  const isInvincible = isArminColossalTitan || (legacyFireAndForm && (state.invincibleTimer > 0 || isErenAttackTitan));
+  const isGodMode = isInvincible || isTraining;
+  const hasPitProtection = isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0);
+  const smashColor = isErenFoundingTitan ? '#4ade80' : isArminColossalTitan ? '#fb923c' : isInvincible ? '#facc15' : '#2ceaa3';
+
   // Smoothly approach target speed
-  const targetSpeed = state.baseSpeed * state.speedMultiplier;
+  const targetSpeed = state.baseSpeed * state.speedMultiplier * (isArminColossalTitan ? ARMIN.titan.speed : 1);
   state.speed += (targetSpeed - state.speed) * Math.min(1, dt * 6);
 
   // Buffer inputs
@@ -807,7 +799,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     p.pendingAutoDoubleJumpTimer -= dt;
     if (p.pendingAutoDoubleJumpTimer <= 0 && p.airJumpAvailable) {
       p.pendingAutoDoubleJumpTimer = 0;
-      p.vy = Math.max(DOUBLE_JUMP_VELOCITY, p.vy * 0.35 + DOUBLE_JUMP_VELOCITY);
+      p.vy = Math.max(DOUBLE_JUMP_VELOCITY * jumpScale, p.vy * 0.35 + DOUBLE_JUMP_VELOCITY * jumpScale);
       p.airJumpAvailable = false;
       p.usedDoubleJump = true;
       p.angularVelocity = 12.6;
@@ -830,7 +822,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       if (canGroundJump) {
         // Direct Nắm tay -> Xòe tay from ground performs a TRUE 2-Stage Double Jump!
         // Stage 1 launches off ground; Stage 2 fires automatically near first apex.
-        p.vy = JUMP_VELOCITY * (takeLuffyBounce(state, events) ? LUFFY.gear.jumpMultiplier : 1);
+        p.vy = JUMP_VELOCITY * (takeLuffyBounce(state, events) ? LUFFY.gear.jumpMultiplier : jumpScale);
         p.grounded = false;
         p.coyoteTimer = 0;
         p.airTime = 0;
@@ -856,7 +848,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
           p.pendingAutoDoubleJumpTimer = Math.max(0.05, AUTO_DOUBLE_JUMP_DELAY - p.airTime);
         } else {
           // True mid-air Double Jump (1 ngón -> Xòe tay) fires immediately!
-          p.vy = Math.max(DOUBLE_JUMP_VELOCITY, p.vy * 0.35 + DOUBLE_JUMP_VELOCITY);
+          p.vy = Math.max(DOUBLE_JUMP_VELOCITY * jumpScale, p.vy * 0.35 + DOUBLE_JUMP_VELOCITY * jumpScale);
           p.airJumpAvailable = false;
           p.usedDoubleJump = true;
           p.angularVelocity = 12.6;
@@ -872,7 +864,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       }
     } else if (p.jumpBufferTimer > 0 || (input.jumpHeld && p.grounded)) {
       if (canGroundJump) {
-        p.vy = JUMP_VELOCITY * (takeLuffyBounce(state, events) ? LUFFY.gear.jumpMultiplier : 1);
+        p.vy = JUMP_VELOCITY * (takeLuffyBounce(state, events) ? LUFFY.gear.jumpMultiplier : jumpScale);
         p.grounded = false;
         p.coyoteTimer = 0;
         p.airTime = 0;
@@ -891,7 +883,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         });
       } else if (p.jumpBufferTimer > 0 && p.airJumpAvailable && input.jumpPressed) {
         // Allow tapping Space / Click a second time in mid-air as fallback Double Jump for keyboard/touch users
-        p.vy = Math.max(DOUBLE_JUMP_VELOCITY, p.vy * 0.35 + DOUBLE_JUMP_VELOCITY);
+        p.vy = Math.max(DOUBLE_JUMP_VELOCITY * jumpScale, p.vy * 0.35 + DOUBLE_JUMP_VELOCITY * jumpScale);
         p.jumpBufferTimer = 0;
         p.airJumpAvailable = false;
         p.usedDoubleJump = true;
@@ -911,7 +903,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   // Handle Ducking (Lép xuống - ✋ Xòe cả bàn tay / ↓ / S)
   const wasDucking = p.ducking;
-  if (input.duckHeld) {
+  if (input.duckHeld && !isArminColossalTitan) {
     p.ducking = true;
     p.height = DUCK_HEIGHT;
     p.pendingAutoDoubleJumpTimer = 0;
@@ -924,7 +916,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     }
   } else {
     p.ducking = false;
-    p.height = PLAYER_SIZE;
+    p.height = isArminColossalTitan ? p.size : PLAYER_SIZE;
   }
 
   // Integrate horizontal & vertical motion
@@ -1013,7 +1005,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     state.hollowPurpleFired += 1;
     state.shakeTrauma = Math.max(state.shakeTrauma, 0.55);
     p.flashTimer = Math.max(p.flashTimer, 0.08);
-    const isVertical = Boolean(state.isErenSkin || state.isArminSkin);
+    const isVertical = Boolean(state.isErenSkin);
     const originX = isVertical ? p.x + p.size * 0.5 : p.x + p.size;
     const originY = p.y + p.height * 0.5;
     const initialOrbX = isVertical ? originX : originX + 62;
@@ -1062,22 +1054,19 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     state.kamehamehaFired += 1;
     state.shakeTrauma = Math.max(state.shakeTrauma, 0.85);
     p.flashTimer = Math.max(p.flashTimer, 0.08);
-    const titanSkillMode = isArminColossalTitan
-      ? 'colossal_stomp'
-      : isErenFoundingTitan
+    const titanSkillMode = isErenFoundingTitan
         ? 'founding_stampede'
         : isErenAttackTitan
           ? 'warhammer_spikes'
           : undefined;
-    const isLocalStomp = titanSkillMode === 'colossal_stomp';
-    const originX = isLocalStomp ? p.x + p.size * 0.5 : p.x + p.size;
+    const originX = p.x + p.size;
     const originY = p.y + p.height * 0.5;
     state.kamehameha = {
       active: true,
       x: originX,
       y: originY,
-      length: isLocalStomp ? 320 : KAMEHAMEHA_RANGE_PX * 0.35,
-      maxRangePx: isLocalStomp ? 380 : KAMEHAMEHA_RANGE_PX,
+      length: KAMEHAMEHA_RANGE_PX * 0.35,
+      maxRangePx: KAMEHAMEHA_RANGE_PX,
       elapsed: 0,
       duration:
         titanSkillMode === 'founding_stampede'
@@ -1191,7 +1180,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
           hp.length = hp.maxRangePx;
           state.shakeTrauma = 0.96;
           p.flashTimer = Math.max(p.flashTimer, 0.16);
-          if (state.isErenSkin || state.isArminSkin) {
+          if (state.isErenSkin) {
             state.titanFormDuration = EREN_ATTACK_TITAN_DURATION;
             state.titanFormTimer = EREN_ATTACK_TITAN_DURATION;
           }
@@ -1388,26 +1377,26 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
     }
   }
 
-  // Giant Titan smashing body: Eren (3.5x Attack / 5.5x Founding) & Armin (Colossal 9.0x = 2.5x Attack Titan!)
+  // Eren uses an extended smash region. Armin smashes traps with his scaled body.
   if (
-    (state.isErenSkin || state.isArminSkin) &&
+    (state.isErenSkin || isArminColossalTitan) &&
     (state.invincibleTimer > 0 || (state.titanFormTimer ?? 0) > 0)
   ) {
-    const isArminColossal = Boolean(state.isArminSkin);
+    const isArminColossal = isArminColossalTitan;
     const isFounding = Boolean(state.isErenSkin && state.invincibleTimer > 0);
     const titanW = isArminColossal
-      ? p.size * 3.4
+      ? p.size
       : isFounding
         ? p.size * 5.2
         : p.size * 2.2;
     const titanH = isArminColossal
-      ? p.size * 8.6
+      ? p.height
       : isFounding
         ? p.size * 5.2
         : p.size * 3.4;
     const titanLeft =
-      p.x - (isArminColossal ? p.size * 0.75 : isFounding ? p.size * 1.9 : p.size * 0.45);
-    const titanBottom = p.y + 4;
+      p.x - (isArminColossal ? 0 : isFounding ? p.size * 1.9 : p.size * 0.45);
+    const titanBottom = p.y + (isArminColossal ? 0 : 4);
     const titanShake = isArminColossal ? 0.36 : isFounding ? 0.34 : 0.26;
     const titanSmashColor = isArminColossal ? '#fb923c' : isFounding ? '#4ade80' : '#facc15';
     for (const obs of state.obstacles) {

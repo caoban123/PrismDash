@@ -908,7 +908,7 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 25
     ichigo: { beamStyle: 'crescent_slash', ultStyle: 'mugetsu_slash' },
     gojo: { beamStyle: 'red_reversal', ultStyle: 'hollow_purple' },
     eren: { beamStyle: 'odm_slash', ultStyle: 'titan_explosion' },
-    armin: { beamStyle: 'odm_slash', ultStyle: 'titan_explosion' },
+    armin: { beamStyle: 'odm_slash', ultStyle: 'thunder_spear' },
     zenitsu: { beamStyle: 'thunder_flash', ultStyle: 'thunder_dragon' },
     tanjiro: { beamStyle: 'water_dragon', ultStyle: 'sun_halo' },
     zoro: { beamStyle: 'three_sword_slash', ultStyle: 'king_of_hell' },
@@ -1165,90 +1165,14 @@ test('Eren Yeager [Q] Vụ Nổ Titan activates isolated invincible 3.5x Attack 
   assert.equal(sim.titanFormTimer, 0, 'Switching off Eren must immediately clear titanFormTimer');
 });
 
-test('Armin Arlert [Q] activates invincible Colossal Titan (2.5x Attack Titan height) and [B] activates longer Colossal Titan form', () => {
-  assert.ok(
-    INVINCIBLE_DURATION > EREN_ATTACK_TITAN_DURATION,
-    'Armin [B] Colossal form duration must exceed [Q] duration',
-  );
-
-  // 1. Armin [Q] vertical explosion transforms into invincible Colossal Titan (6.5s) towering to y=320+
-  const sim = createSimulation(0);
-  sim.status = 'running';
-  sim.ammo = HOLLOW_PURPLE_COST;
-  sim.isArminSkin = true;
-  sim.uniformUltimate = true;
-  const startX = sim.player.x;
-  sim.obstacles = [
-    { id: 'ar_vcol', kind: 'block', x: startX + 70, y: 260, w: 48, h: 48 },
-    { id: 'ar_far', kind: 'block', x: startX + 680, y: 0, w: 48, h: 48 },
-  ];
-  stepSimulation(sim, 1 / 60, HOLLOW_PURPLE_ONCE);
-  assert.equal(sim.hollowPurple?.isVerticalBlast, true, 'Armin [Q] must trigger vertical Colossal blast');
-  for (let f = 0; f < 30; f++) {
-    stepSimulation(sim, 1 / 60, NO_INPUT);
-  }
-  assert.ok(
-    (sim.titanFormTimer ?? 0) > EREN_ATTACK_TITAN_DURATION - 0.5,
-    'Armin [Q] must activate Colossal Titan invincibility timer',
-  );
-  assert.equal(sim.obstacles.find((o) => o.id === 'ar_vcol')?.destroyed, true);
-  assert.notEqual(sim.obstacles.find((o) => o.id === 'ar_far')?.destroyed, true);
-
-  // Wait for [Q] vertical explosion to clear while Colossal form stays active, then test 2.5x Attack Titan towering height (y=320) + pit survival
-  for (let f = 0; f < 65; f++) {
-    stepSimulation(sim, 1 / 60, NO_INPUT);
-  }
-  assert.equal(sim.hollowPurple, null);
-  const cx = sim.player.x;
-  sim.obstacles = [
-    { id: 'ar_sp', kind: 'spike', x: cx + 60, y: 0, w: 50, h: 50 },
-    { id: 'ar_colossal_hi', kind: 'block', x: cx + 120, y: 320, w: 50, h: 50 },
-    { id: 'ar_pit', kind: 'pit', x: cx + 210, y: -200, w: 220, h: 200 },
-  ];
-  for (let f = 0; f < 80; f++) {
-    stepSimulation(sim, 1 / 60, NO_INPUT);
-    assert.equal(sim.status, 'running', 'Armin [Q] Colossal Titan must remain invincible against spikes & pits');
-  }
-  assert.equal(sim.obstacles.find((o) => o.id === 'ar_sp')?.destroyed, true);
-  assert.equal(
-    sim.obstacles.find((o) => o.id === 'ar_colossal_hi')?.destroyed,
-    true,
-    'Armin Colossal Titan (2.5x Attack Titan) must smash super-tall y=320 obstacle',
-  );
-
-  // 2. Switching away from Armin clears titanFormTimer; re-selecting Armin and pressing [B] activates longer 10s Colossal form
-  sim.isArminSkin = false;
-  stepSimulation(sim, 1 / 60, NO_INPUT);
-  assert.equal(sim.titanFormTimer, 0, 'Switching off Armin must clear titanFormTimer');
-
-  sim.isArminSkin = true;
-  sim.energy = MAX_ENERGY;
-  stepSimulation(sim, 1 / 60, INVINCIBLE_ONCE);
-  assert.ok(sim.invincibleTimer > INVINCIBLE_DURATION - 0.1, 'Armin [B] must activate 10s Colossal form');
-  const bx = sim.player.x;
-  sim.obstacles = [
-    { id: 'ar_b_sp', kind: 'spike', x: bx + 60, y: 0, w: 50, h: 50 },
-    { id: 'ar_b_hi', kind: 'block', x: bx + 120, y: 320, w: 50, h: 50 },
-  ];
-  for (let f = 0; f < 45; f++) {
-    stepSimulation(sim, 1 / 60, NO_INPUT);
-    assert.equal(sim.status, 'running');
-  }
-  assert.equal(sim.obstacles.find((o) => o.id === 'ar_b_sp')?.destroyed, true);
-  assert.equal(sim.obstacles.find((o) => o.id === 'ar_b_hi')?.destroyed, true);
-});
-
-test('Eren Attack Titan, Eren Founding Titan, and Armin Colossal Titan override [F] with form-specific Titan skills while human forms keep ODM Slash', () => {
-  // 1. Human Eren and human Armin [F] must keep standard ODM Slash (titanSkillMode === undefined)
-  for (const flag of ['isErenSkin', 'isArminSkin'] as const) {
-    const human = createSimulation(0);
-    human.status = 'running';
-    human.ammo = KAMEHAMEHA_COST;
-    human[flag] = true;
-    human.obstacles = [];
-    stepSimulation(human, 1 / 60, FIRE_ONCE);
-    assert.equal(human.kamehameha?.titanSkillMode, undefined, `Human ${flag} [F] must keep standard ODM Slash`);
-  }
+test('Eren keeps ODM Slash in human form and uses separate Titan attacks', () => {
+  const human = createSimulation(0);
+  human.status = 'running';
+  human.ammo = KAMEHAMEHA_COST;
+  human.isErenSkin = true;
+  human.obstacles = [];
+  stepSimulation(human, 1 / 60, FIRE_ONCE);
+  assert.equal(human.kamehameha?.titanSkillMode, undefined);
 
   // 2. Eren [Q] Attack Titan -> [F] triggers War Hammer Spikes (warhammer_spikes), smashing tall obstacles & moving platforms
   const erenAttack = createSimulation(0);
@@ -1301,41 +1225,6 @@ test('Eren Attack Titan, Eren Founding Titan, and Armin Colossal Titan override 
   assert.equal(erenFounding.kamehameha?.active, true, 'Founding Titan [F] stampede must stay active past 1.8s');
   assert.ok((erenFounding.kamehameha?.elapsed ?? 0) < (erenFounding.kamehameha?.activeDuration ?? 0));
 
-  // 4. Armin Colossal Titan ([Q] or [B]) -> [F] triggers Marley Colossal Stomp (colossal_stomp) with taller 1:1 capsule
-  for (const mode of ['q', 'b'] as const) {
-    const armin = createSimulation(0);
-    armin.status = 'running';
-    armin.ammo = KAMEHAMEHA_COST;
-    armin.isArminSkin = true;
-    if (mode === 'q') {
-      armin.titanFormTimer = EREN_ATTACK_TITAN_DURATION;
-      armin.titanFormDuration = EREN_ATTACK_TITAN_DURATION;
-    } else {
-      armin.invincibleTimer = INVINCIBLE_DURATION;
-    }
-    const ax = armin.player.x;
-    armin.obstacles = [
-      { id: 'ar_under', kind: 'block', x: ax - 20, y: -48, w: 120, h: 48 },
-      { id: 'ar_behind', kind: 'spike', x: ax - 95, y: 0, w: 48, h: 48 },
-      { id: 'ar_tall', kind: 'block', x: ax + 165, y: 185, w: 48, h: 48 },
-      { id: 'ar_plat', kind: 'moving_platform', x: ax + 215, y: 120, w: 96, h: 24 },
-      { id: 'ar_far', kind: 'block', x: ax + 450, y: 0, w: 48, h: 48 },
-    ];
-    const arEvs = stepSimulation(armin, 1 / 60, FIRE_ONCE);
-    assert.equal(armin.kamehameha?.titanSkillMode, 'colossal_stomp');
-    assert.equal(arEvs.find((e) => e.type === 'kamehameha')?.detail, 'colossal_stomp');
-    const cap = getKamehamehaCapsule(armin.kamehameha!);
-    assert.ok(cap.halfH > KAMEHAMEHA_HALF_HEIGHT_PX, 'Colossal Stomp blast must tower higher than human [F]');
-    assert.ok(cap.startX < ax, 'Colossal Stomp blast must wrap around behind Armin feet too');
-    for (let f = 0; f < 10; f++) {
-      stepSimulation(armin, 1 / 60, NO_INPUT);
-    }
-    assert.notEqual(armin.obstacles.find((o) => o.id === 'ar_under')?.destroyed, true, 'Must spare floor block under Armin feet');
-    assert.equal(armin.obstacles.find((o) => o.id === 'ar_behind')?.destroyed, true, 'Colossal Stomp must crush hazards right behind/around feet');
-    assert.equal(armin.obstacles.find((o) => o.id === 'ar_tall')?.destroyed, true, 'Colossal Stomp must crush tall y=185 obstacles around feet');
-    assert.equal(armin.obstacles.find((o) => o.id === 'ar_plat')?.destroyed, true, 'Colossal Stomp must crush moving platforms around feet');
-    assert.notEqual(armin.obstacles.find((o) => o.id === 'ar_far')?.destroyed, true, 'Localized stomp must not stretch 20m forward to hit distant 450px block');
-  }
 });
 
 test('continuous gesture holds: holding doubleJumpHeld chains 2-stage double jumps on landing and holding hollowPurpleHeld repeats [Q] when ready', () => {

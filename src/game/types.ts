@@ -132,6 +132,7 @@ export type UltVfxStyle =
   | 'fire_star_orb'
   | 'diamond_quake'
   | 'titan_explosion'
+  | 'thunder_spear'
   | 'thunder_dragon'
   | 'sun_halo'
   | 'king_of_hell'
@@ -388,6 +389,13 @@ export type GameEventType =
   | 'sukuna_fire'
   | 'sukuna_burst'
   | 'sukuna_domain'
+  | 'armin_grapple'
+  | 'armin_spear'
+  | 'armin_blast'
+  | 'armin_colossal'
+  | 'armin_step'
+  | 'armin_sweep'
+  | 'armin_steam'
   | 'tanjiro_dawn_charge'
   | 'zenitsu_cut'
   | 'zenitsu_focus'
@@ -423,6 +431,7 @@ export interface GameEvent {
   h?: number;
   color?: string;
   detail?: string;
+  impulse?: number;
 }
 
 export interface SimulationState {
@@ -438,9 +447,10 @@ export interface SimulationState {
   uniformUltimate?: boolean;
   /** True strictly when Eren Yeager skin is equipped (isolates Titan Tiến Công & Titan Thủy Tổ mechanics) */
   isErenSkin?: boolean;
-  /** True strictly when Armin Arlert skin is equipped (isolates Titan Đại Hình [Q] & [B] mechanics) */
-  isArminSkin?: boolean;
-  /** Remaining invincibility duration (seconds) of [Q] Titan transformation (Eren Attack Titan / Armin Colossal Titan) */
+  /** Armin's B form uses a larger collision body and ignores ordinary traps. */
+  isColossal?: boolean;
+  viewport?: { width: number; height: number };
+  /** Remaining invincibility duration (seconds) of Eren's [Q] Attack Titan transformation. */
   titanFormTimer?: number;
   /** Total duration (seconds) of [Q] Titan transformation */
   titanFormDuration?: number;

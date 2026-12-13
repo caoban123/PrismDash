@@ -1359,7 +1359,7 @@ export class HeroCutInEffect {
         : calloutOverride?.sub ??
           (palette.focalStyle === 'titan_explosion'
             ? skin.variant === 'armin'
-              ? `${skin.name.toUpperCase()} · ${ULTIMATE_SHOWCASE.armin.reach}M / ${ULTIMATE_SHOWCASE.armin.height}M CAO`
+              ? `${skin.name.toUpperCase()} · TITAN ĐẠI HÌNH`
               : `${skin.name.toUpperCase()} · ${ULTIMATE_SHOWCASE.eren.reach}M / ${ULTIMATE_SHOWCASE.eren.height}M CAO`
             : `${skin.name.toUpperCase()} · ${SIGNATURE_KITS[skin.id]?.ultimate.split(' · ')[0].toUpperCase() ?? '60M'}`);
 
