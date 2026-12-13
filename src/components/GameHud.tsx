@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import { drawLiveCameraWithSkeleton, getActionAccentColor } from '../game/handOverlay';
 import { GESTURE_CLASS_NAMES } from '../game/gestureController';
-import { CUBE_SKINS } from '../game/levels';
+import { VISIBLE_CUBE_SKINS } from '../game/levels';
 import { gestureBrainEngine, type CameraStage, type ControlHand } from '../game/robustGestureBrain';
 import type { CubeSkin, GestureActionCode, GestureBrainState, LevelDefinition } from '../game/types';
 import { CubeSkinPreview } from './CubeSkinPreview';
@@ -982,7 +982,7 @@ export const GameHud = memo(function GameHud({
                   e.stopPropagation();
                   e.currentTarget.blur();
                 }}
-                title={`Mở/ẩn thanh đổi nhanh ${CUBE_SKINS.length} nhân vật để test skill`}
+                title={`Mở/ẩn thanh đổi nhanh ${VISIBLE_CUBE_SKINS.length} nhân vật để test skill`}
                 className={`arcade-press arcade-cut-xs flex items-center gap-1.5 px-3 py-1.5 border-2 font-mono-num text-[11px] font-black cursor-pointer whitespace-nowrap ${
                   skinBarOpen
                     ? 'bg-[#082922] border-[#2ceaa3] text-[#2ceaa3]'
@@ -1003,7 +1003,7 @@ export const GameHud = memo(function GameHud({
               onPointerDown={(e) => e.stopPropagation()}
               className="arcade-scroll pointer-events-auto max-w-[calc(100vw-24px)] sm:max-w-[760px] bg-[#050b1a]/94 border-2 border-[#2ceaa3]/55 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto"
             >
-              {CUBE_SKINS.map((sk) => {
+              {VISIBLE_CUBE_SKINS.map((sk) => {
                 const active = sk.id === equippedSkin.id;
                 const owned = unlockedSkinIds.includes(sk.id);
                 return (

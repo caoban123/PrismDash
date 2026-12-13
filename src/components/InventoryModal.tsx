@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Backpack, Check, Coins, Lock, Shield, ShoppingBag, X } from 'lucide-react';
-import { CUBE_SKINS } from '../game/levels';
+import { VISIBLE_CUBE_SKINS } from '../game/levels';
 import type { PixelAnimState } from '../game/pixelCharacter';
 import type { CubeSkin, SkinRarity } from '../game/types';
 import { CubeSkinPreview } from './CubeSkinPreview';
@@ -45,18 +45,18 @@ export function InventoryModal({
 
   const unlockedSet = useMemo(() => new Set(unlockedSkinIds), [unlockedSkinIds]);
   const ownedSkins = useMemo(
-    () => CUBE_SKINS.filter((s) => unlockedSet.has(s.id)),
+    () => VISIBLE_CUBE_SKINS.filter((s) => unlockedSet.has(s.id)),
     [unlockedSet]
   );
   const shopSkins = useMemo(
-    () => CUBE_SKINS.filter((s) => !unlockedSet.has(s.id)),
+    () => VISIBLE_CUBE_SKINS.filter((s) => !unlockedSet.has(s.id)),
     [unlockedSet]
   );
 
   const previewSkin =
-    CUBE_SKINS.find((s) => s.id === previewSkinId) ??
-    CUBE_SKINS.find((s) => s.id === selectedSkinId) ??
-    CUBE_SKINS[0];
+    VISIBLE_CUBE_SKINS.find((s) => s.id === previewSkinId) ??
+    VISIBLE_CUBE_SKINS.find((s) => s.id === selectedSkinId) ??
+    VISIBLE_CUBE_SKINS[0];
   const previewRarity = RARITY_ACCENT[previewSkin.rarity] ?? RARITY_ACCENT['Mặc định'];
   const previewOwned = unlockedSet.has(previewSkin.id);
   const previewEquipped = previewSkin.id === selectedSkinId;
@@ -97,7 +97,7 @@ export function InventoryModal({
                   ARMORY // TÚI ĐỒ &amp; CỬA HÀNG NHÂN VẬT
                 </h2>
                 <p className="font-mono-num text-[11px] text-[#7dd3fc] tabular-nums truncate">
-                  ĐÃ MỞ KHÓA {ownedSkins.length}/{CUBE_SKINS.length} FIGHTER · NHẶT XU ĐỂ MỞ KHÓA NHÂN VẬT ANIME
+                  ĐÃ MỞ KHÓA {ownedSkins.length}/{VISIBLE_CUBE_SKINS.length} FIGHTER · NHẶT XU ĐỂ MỞ KHÓA NHÂN VẬT ANIME
                 </p>
               </div>
             </div>
@@ -389,7 +389,7 @@ export function InventoryModal({
 
               {shopSkins.length === 0 ? (
                 <div className="bg-[#08241f] border-2 border-[#2ceaa3] p-6 text-center text-sm font-bold text-[#a7f3d0]">
-                  Bạn đã sưu tầm đủ toàn bộ {CUBE_SKINS.length} skin nhân vật!
+                  Bạn đã sưu tầm đủ toàn bộ {VISIBLE_CUBE_SKINS.length} skin nhân vật!
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">

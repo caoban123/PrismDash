@@ -14,7 +14,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { CUBE_SKINS, LEVELS } from '../game/levels';
+import { LEVELS, VISIBLE_CUBE_SKINS } from '../game/levels';
 import type { CameraErrorInfo, CameraStage, ControlHand } from '../game/robustGestureBrain';
 import type { SkinRarity } from '../game/types';
 import { CubeSkinPreview } from './CubeSkinPreview';
@@ -95,8 +95,8 @@ export function TitleOverlay({
 }: TitleOverlayProps) {
   const [gestureDrawerOpen, setGestureDrawerOpen] = useState(false);
 
-  const equippedSkin = CUBE_SKINS.find((s) => s.id === selectedSkinId) ?? CUBE_SKINS[0];
-  const ownedSkins = CUBE_SKINS.filter((s) => unlockedSkinIds.includes(s.id));
+  const equippedSkin = VISIBLE_CUBE_SKINS.find((s) => s.id === selectedSkinId) ?? VISIBLE_CUBE_SKINS[0];
+  const ownedSkins = VISIBLE_CUBE_SKINS.filter((s) => unlockedSkinIds.includes(s.id));
   const rarityHex = RARITY_COLOR[equippedSkin.rarity] ?? '#2ceaa3';
   const aiReady = cameraStage === 'ready';
   const aiBusy = cameraStage === 'requesting_camera' || cameraStage === 'loading_ai';
@@ -201,7 +201,7 @@ export function TitleOverlay({
             className="arcade-press arcade-cut-xs hidden sm:flex h-9 items-center gap-1.5 bg-[#070d1f]/90 border border-white/20 hover:border-[#00f0ff] hover:text-[#00f0ff] px-3 font-mono-num text-xs font-extrabold text-[#e2e8f0] tabular-nums cursor-pointer whitespace-nowrap"
           >
             <Backpack className="h-3.5 w-3.5 shrink-0" />
-            <span>TÚI ĐỒ {ownedSkins.length}/{CUBE_SKINS.length}</span>
+            <span>TÚI ĐỒ {ownedSkins.length}/{VISIBLE_CUBE_SKINS.length}</span>
           </button>
 
           <button
@@ -357,7 +357,7 @@ export function TitleOverlay({
                   e.currentTarget.blur();
                   onStartTraining();
                 }}
-                title={`Phòng luyện tập — Vô hạn đạn, bất tử, thử full ${CUBE_SKINS.length} skin`}
+                title={`Phòng luyện tập — Vô hạn đạn, bất tử, thử full ${VISIBLE_CUBE_SKINS.length} skin`}
                 className="arcade-press arcade-cut-xs flex items-center justify-center gap-2 py-2.5 px-3 bg-[#071c1b]/90 border border-[#2ceaa3]/60 hover:border-[#2ceaa3] hover:bg-[#0b2e2a] text-[#6ee7b7] font-mono-num text-xs font-extrabold tracking-wider cursor-pointer whitespace-nowrap"
               >
                 <Crosshair className="h-3.5 w-3.5 shrink-0" />

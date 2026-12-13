@@ -79,6 +79,17 @@ export const BIOMES: BiomePalette[] = [
 
 export const DEFAULT_UNLOCKED_SKIN_IDS: readonly string[] = ['adam', 'eva'] as const;
 
+/** Non-anime, non-default characters hidden from the playable UI roster (kept in engine catalog for tests). */
+export const HIDDEN_SKIN_IDS: ReadonlySet<string> = new Set([
+  'dan-brawler',
+  'steve-miner',
+  'plumber-hero',
+  'cyber-agent',
+  'shadow-ninja',
+  'gold-knight',
+  'prism-king',
+]);
+
 export const CUBE_SKINS: CubeSkin[] = [
   {
     id: 'adam',
@@ -279,7 +290,7 @@ export const CUBE_SKINS: CubeSkin[] = [
   },
   {
     id: 'luffy',
-    name: 'Luffy Mũ Rơm',
+    name: 'Monkey D. Luffy',
     subtitle: 'One Piece · Bộ Kỹ Năng Riêng',
     description: 'Jet Gatling tung bảy cú đấm Haki. Red Roc vươn hỏa quyền rồi giật tay về. Gear 5 cao su hóa bẫy và ném sét Kaminari.',
     rarity: 'Hiếm',
@@ -473,7 +484,7 @@ export const CUBE_SKINS: CubeSkin[] = [
   },
   {
     id: 'naruto',
-    name: 'Naruto Làng Lá',
+    name: 'Uzumaki Naruto',
     subtitle: 'Naruto · Bộ Kỹ Năng Riêng',
     description: 'Ảnh Phân Thân lao lên với Rasengan, Rasenshuriken bung vòm gió. Ở dạng Kurama, đuôi Chakra bảo vệ Naruto và Q biến thành Bom Vĩ Thú.',
     rarity: 'Hiếm',
@@ -618,7 +629,7 @@ export const CUBE_SKINS: CubeSkin[] = [
   },
   {
     id: 'ichigo',
-    name: 'Tử Thần Hồn Kiếm',
+    name: 'Kurosaki Ichigo',
     subtitle: 'Bleach · Trảm Hồn Đao',
     description: 'Tóc cam nhọn, hắc phục Shihakusho cùng đại kiếm Zangetsu. Chém Getsuga Tensho, Hắc Nguyệt: Mugetsu và giải phóng Bankai.',
     rarity: 'Sử thi',
@@ -1251,6 +1262,7 @@ export const CUBE_SKINS: CubeSkin[] = [
 ];
 
 export const CHARACTER_SKINS = CUBE_SKINS;
+export const VISIBLE_CUBE_SKINS: CubeSkin[] = CUBE_SKINS.filter((s) => !HIDDEN_SKIN_IDS.has(s.id));
 
 let obsCounter = 0;
 function uid(prefix: string): string {

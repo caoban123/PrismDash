@@ -8,7 +8,7 @@ import { GameAudioEngine } from './game/audio';
 import { UnifiedInputController } from './game/gestureController';
 import {
   BIOMES,
-  CUBE_SKINS,
+  VISIBLE_CUBE_SKINS,
   DEFAULT_UNLOCKED_SKIN_IDS,
   LEVELS,
   TRAINING_LEVEL,
@@ -44,7 +44,7 @@ const STORAGE_WALLET_KEY = 'prism_dash_ai_wallet_v1';
 const STORAGE_UNLOCKED_KEY = 'prism_dash_ai_unlocked_v1';
 const STORAGE_HAND_KEY = 'prism_dash_ai_hand_v1';
 const STORAGE_CONTINUOUS_KEY = 'prism_dash_ai_continuous_v1';
-const SKIN_BY_ID = new Map<string, CubeSkin>(CUBE_SKINS.map((s) => [s.id, s]));
+const SKIN_BY_ID = new Map<string, CubeSkin>(VISIBLE_CUBE_SKINS.map((s) => [s.id, s]));
 
 interface ContinuousHoldPrefs {
   jump: boolean;
@@ -128,7 +128,7 @@ function saveWalletCoins(coins: number): void {
 }
 
 function loadUnlockedSkins(): string[] {
-  const validIds = new Set(CUBE_SKINS.map((s) => s.id));
+  const validIds = new Set(VISIBLE_CUBE_SKINS.map((s) => s.id));
   const result = new Set<string>(DEFAULT_UNLOCKED_SKIN_IDS);
   try {
     const raw = window.localStorage.getItem(STORAGE_UNLOCKED_KEY);
@@ -159,13 +159,13 @@ function saveUnlockedSkins(ids: string[]): void {
 function loadSavedSkin(unlockedIds: string[]): string {
   try {
     const raw = window.localStorage.getItem(STORAGE_SKIN_KEY);
-    if (raw && unlockedIds.includes(raw) && CUBE_SKINS.some((s) => s.id === raw)) {
+    if (raw && unlockedIds.includes(raw) && VISIBLE_CUBE_SKINS.some((s) => s.id === raw)) {
       return raw;
     }
   } catch {
     // Ignore
   }
-  return DEFAULT_UNLOCKED_SKIN_IDS[0] ?? CUBE_SKINS[0].id;
+  return DEFAULT_UNLOCKED_SKIN_IDS[0] ?? VISIBLE_CUBE_SKINS[0].id;
 }
 
 export default function App() {
@@ -311,7 +311,7 @@ export default function App() {
 
   // Inside Phòng Luyện Tập, allow trying ANY of the 17 skins freely without modifying owned selection
   const handleSelectTrainingSkin = useCallback((skinId: string) => {
-    const nextSkin = CUBE_SKINS.find((s) => s.id === skinId);
+    const nextSkin = VISIBLE_CUBE_SKINS.find((s) => s.id === skinId);
     if (!nextSkin || trainingSkinIdRef.current === skinId) return;
     inputRef.current.clearAll();
     trainingSkinIdRef.current = skinId;
@@ -877,7 +877,7 @@ export default function App() {
         isTrainingRef.current && trainingSkinIdRef.current
           ? trainingSkinIdRef.current
           : skinIdRef.current;
-      const skin = SKIN_BY_ID.get(activeSkinId) ?? CUBE_SKINS[0];
+      const skin = SKIN_BY_ID.get(activeSkinId) ?? VISIBLE_CUBE_SKINS[0];
       let justTransitionedRun = false;
 
       // Poll RobustGestureBrain at full 60Hz directly (zero React latency!)
@@ -1180,8 +1180,8 @@ export default function App() {
     ? TRAINING_LEVEL
     : LEVELS[selectedLevelIndex] ?? LEVELS[0];
   const activePlaySkin =
-    CUBE_SKINS.find((s) => s.id === (isTrainingMode && trainingSkinId ? trainingSkinId : selectedSkinId)) ??
-    CUBE_SKINS[0];
+    VISIBLE_CUBE_SKINS.find((s) => s.id === (isTrainingMode && trainingSkinId ? trainingSkinId : selectedSkinId)) ??
+    VISIBLE_CUBE_SKINS[0];
 
   return (
     <main

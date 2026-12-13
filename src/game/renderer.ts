@@ -3313,7 +3313,7 @@ export class PrismDashRenderer {
           sub: kuramaBomb ? 'BIJŪDAMA · CHAKRA CỬU VĨ' : `PHI TIÊU GIÓ · ${NARUTO.wind.reach}M`,
         } : skin.id === 'luffy' ? {
           compact: true,
-          chargeMain: kaminari ? 'GEAR 5 · TÓM SÉT' : 'RED ROC · BỌC HAKI', chargeSub: 'LUFFY MŨ RƠM',
+          chargeMain: kaminari ? 'GEAR 5 · TÓM SÉT' : 'RED ROC · BỌC HAKI', chargeSub: 'MONKEY D. LUFFY',
           main: kaminari ? 'BẮT SÉT · KAMINARI' : 'RED ROC · HỎA QUYỀN',
           sub: kaminari ? 'GEAR 5 · THẦN MẶT TRỜI NIKA' : `HỎA QUYỀN KHỔNG LỒ · ${LUFFY.roc.reach}M`,
         } : undefined);

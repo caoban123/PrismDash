@@ -368,7 +368,7 @@ const HERO_PALETTES: Record<string, HeroPalette> = {
     titleBot: '#e11d48',
     subColor: '#fb7185',
     chargeMain: 'NGUYỆT NHA GIẢI PHÓNG',
-    chargeSub: 'TỬ THẦN HỒN KIẾM',
+    chargeSub: 'KUROSAKI ICHIGO',
     focalStyle: 'mugetsu',
     rimOutline: 'rgba(255, 30, 86, 0.85)',
   },
