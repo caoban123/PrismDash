@@ -386,12 +386,20 @@ export class GameAudioEngine {
         break;
       }
       case 'naruto_chakra':
-        if (detail === 'naruto-clone') {
-          this.playNoiseBurst(now, 0.14, 0.09, 1270, 380);
-          this.playTone(280, 'sine', now + 0.03, 0.13, 0.08, 650);
-        } else if (detail === 'naruto-fox' || detail?.endsWith('vortex')) {
-          this.playTone(102, 'sine', now, 0.44, 0.18, 36);
-          this.playNoiseBurst(now, 0.54, 0.14, 1350, 310);
+        if (detail === 'naruto-smoke') {
+          this.playNoiseBurst(now, 0.11, 0.069, 1340, 360);
+          this.playTone(230, 'sine', now + 0.02, 0.09, 0.05, 94);
+        } else if (detail === 'naruto-tail' || detail === 'naruto-rasengan-hit') {
+          this.playNoiseBurst(now, 0.10, 0.06, detail === 'naruto-tail' ? 2260 : 3100, 610);
+        } else if (detail === 'naruto-vortex' || detail === 'naruto-rasengan-burst') {
+          this.playTone(174, 'sine', now, 0.19, 0.12, 55);
+          this.playNoiseBurst(now, detail === 'naruto-vortex' ? 0.25 : 0.23, 0.16, 2590, 410);
+        } else if (detail === 'naruto-fox' || detail === 'naruto-bomb-blast') {
+          this.playTone(98, 'sine', now, 0.40, 0.18, 36);
+          this.playNoiseBurst(now, 0.37, 0.14, 1380, 280);
+        } else if (detail === 'naruto-bomb') {
+          this.playTone(162, 'sine', now, 0.31, 0.10, 75);
+          this.playNoiseBurst(now, 0.23, 0.071, 1170, 360);
         } else {
           this.playNoiseBurst(now, 0.34, 0.12, 3400, 920);
           this.playTone(940, 'triangle', now, 0.39, 0.07, 470);

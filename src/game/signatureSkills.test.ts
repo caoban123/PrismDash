@@ -15,7 +15,7 @@ import { drawZenitsuSkills } from './zenitsuVfx';
 import { TANJIRO } from './tanjiro';
 import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight, drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
 import { NARUTO } from './naruto';
-import { drawNarutoCloak, drawNarutoSkill } from './narutoVfx';
+import { drawNarutoCloak, drawNarutoSkill, drawNarutoSky, drawNarutoTailStrikes } from './narutoVfx';
 import { ZORO } from './zoro';
 import { drawZoroHaki, drawZoroSkill } from './zoroVfx';
 import { SAITAMA } from './saitama';
@@ -551,49 +551,109 @@ test('Zenitsu strikes a swept dash at high speed, reaching separate heights on Q
   assert.ok(ultimateDash.player.y > 55);
 });
 
-test('Naruto clones strike distinct lanes without moving the real player', () => {
-  const low = target('low', 486);
-  const high = target('high', 480, 88, 'sawblade');
-  const naruto = fixture('naruto', low, high);
-  advance(naruto, 0.77, fire);
-  assert.equal(low.destroyed, true);
-  assert.equal(high.destroyed, true);
+test('One clone charges up to 24m, stops at first contact and bursts after the pull', () => {
+  const first = target('first', 214);
+  const nearby = target('nearby', 282, 58, 'sawblade');
+  const outside = target('outside', 540);
+  const naruto = fixture('naruto', first, nearby, outside);
+  advance(naruto, 0, fire);
+  const clone = naruto.signature?.effects.find((effect) => effect.material === 'naruto-clone');
+  assert.ok(clone);
+  assert.equal(clone.shape.to.x + clone.shape.radius, 44 + NARUTO.rasengan.reach * 24);
+  assert.equal(naruto.signature?.effects.filter((effect) => effect.material === 'naruto-clone').length, 1);
+  advance(naruto, 0.17);
+  assert.ok(naruto.signature?.effects.some((effect) => effect.material === 'naruto-rasengan-burst' && effect.stage === 'warning'));
+  assert.ok(!first.destroyed && !nearby.destroyed);
+  advance(naruto, 0.27);
+  assert.ok(first.destroyed && nearby.destroyed && !outside.destroyed);
   assert.equal(naruto.player.x, 0);
 });
 
-test('Kurama spends energy for a separate wave, grants a third clone and expands the vortex', () => {
-  const edge = target('within-wave', 935, 20);
-  const far = target('past-wave', 987, 20);
-  const state = fixture('naruto', edge, far);
-  advance(state, 0.25, form);
-  assert.equal(state.energy, 0);
-  assert.ok(!edge.destroyed);
-  advance(state, 0.92);
-  assert.ok(edge.destroyed && !far.destroyed);
-  advance(state, 0, fire);
-  assert.equal(state.signature?.effects.filter((effect) => effect.material === 'naruto-clone').length, 3);
-  advance(state, 1.05);
+test('Rasenshuriken pierces small traps before a raised beam triggers a 0.25s dome', () => {
+  const first = target('first', 172);
+  const low = target('low', 650);
+  const high = target('high', 658, 182, 'sawblade');
+  const beam = target('beam', 620, 176, 'overhead_beam');
+  const outside = target('outside', 900);
+  const state = fixture('naruto', first, low, high, beam, outside);
+  advance(state, 0.38, ultimate);
+  assert.ok(first.destroyed);
+  const dome = state.signature?.effects.find((effect) => effect.material === 'naruto-vortex');
+  assert.ok(dome);
+  assert.equal(dome.duration, NARUTO.wind.blastDuration);
+  assert.equal(dome.track(0, state)?.radius, NARUTO.wind.domeStart);
+  assert.equal(dome.track(1, state)?.radius, NARUTO.wind.domeRadius);
+  assert.ok(state.shakeTrauma > 0);
+  advance(state, 0.3);
+  assert.ok(low.destroyed && high.destroyed && beam.destroyed && !outside.destroyed);
+});
 
-  const epicenter = 44 + NARUTO.wind.reach * 24;
-  const inside = target('normal-edge', epicenter + 106, 26);
-  const outside = target('outside-normal', epicenter + 148, 26);
-  const normal = fixture('naruto', inside, outside);
-  advance(normal, 1.04, ultimate);
-  assert.ok(!inside.destroyed);
-  advance(normal, 0.49);
-  assert.ok(inside.destroyed && !outside.destroyed);
-  const boosted = target('chakra-edge', epicenter + 148, 26);
-  state.obstacles = [boosted];
-  advance(state, 1.55, ultimate);
-  assert.ok(boosted.destroyed);
-  advance(state, NARUTO.cloak.duration);
+test('Rasenshuriken flies 75m and opens a dome without a stopping obstacle', () => {
+  const edge = 44 + NARUTO.wind.reach * 24;
+  const hit = target('inside dome', edge + 67, 27, 'sawblade');
+  const miss = target('outside', edge + 155);
+  const state = fixture('naruto', hit, miss);
+  advance(state, 0, ultimate);
+  const disc = state.signature?.effects[0];
+  assert.ok(disc);
+  assert.equal(disc.shape.to.x + disc.shape.radius, edge);
+  advance(state, 0.85);
+  assert.ok(hit.destroyed && !miss.destroyed);
+});
+
+test('Kurama lasts ten seconds, intercepts hazards and empowers Rasengan to three times its size', () => {
+  const near = target('entry', 106);
+  const state = fixture('naruto', near);
+  advance(state, 0, form);
+  assert.equal(state.energy, 0);
+  assert.equal(state.invincibleTimer, NARUTO.cloak.duration);
+  assert.ok(near.destroyed);
+  for (const kind of ['sawblade', 'overhead_beam', 'block'] as const) {
+    const incoming = target(kind, 83, 15, kind);
+    state.obstacles = [incoming];
+    advance(state, 0);
+    assert.ok(incoming.destroyed && state.status === 'running', kind);
+  }
+  assert.equal(state.signature?.narutoTailHits?.length, 4);
+  const edge = target('edge', 44 + NARUTO.rasengan.massiveReach * 24 - 12);
+  const far = target('past', edge.x + 20);
+  state.obstacles = [edge, far];
   advance(state, 0, fire);
-  assert.equal(state.signature?.effects.filter((effect) => effect.material === 'naruto-clone').length, 2);
+  assert.equal(state.signature?.effects.find((effect) => effect.material === 'naruto-massive')?.shape.radius, NARUTO.rasengan.radius * 3);
+  advance(state, 0.6);
+  assert.ok(edge.destroyed && !far.destroyed);
+  advance(state, NARUTO.cloak.duration);
+  assert.equal(state.invincibleTimer, 0);
+  advance(state, 0, fire);
+  assert.ok(state.signature?.effects.some((effect) => effect.material === 'naruto-clone'));
+});
+
+test('Beast Bomb detonates on contact and clears the viewport ahead without consuming coins', () => {
+  const state = fixture('naruto');
+  const width = 640;
+  const height = 420;
+  state.viewport = { width, height };
+  const frame = getPlayfieldFrame(width, height, state.player.x);
+  const right = frame.cameraX + width / frame.scale;
+  const first = target('contact', 235, 110, 'overhead_beam');
+  const high = target('edge', right - 20, 197, 'sawblade');
+  const floor = target('floor', right - 75);
+  const coin = target('coin', 288, 25, 'coin');
+  const beyond = target('outside', right + 3);
+  state.obstacles = [first, high, floor, coin, beyond];
+  advance(state, 0, form);
+  advance(state, 0.1, ultimate);
+  assert.ok(!first.destroyed && !high.destroyed);
+  advance(state, 0.22);
+  assert.ok(first.destroyed && high.destroyed && floor.destroyed && !coin.destroyed && !beyond.destroyed);
+  const column = state.signature?.effects.find((effect) => effect.material === 'naruto-bomb-blast');
+  assert.ok(column);
+  assert.ok(column.origin.x < first.x);
 });
 
 test('Naruto effects and cloak draw finite and balanced Canvas paths', () => {
   const skin = CUBE_SKINS.find(({ id }) => id === 'naruto')!;
-  const state = fixture(skin.id);
+  const state = fixture(skin.id, target('clone-contact', 216));
   const materials = new Set<string>();
   let depth = 0;
   const ctx = new Proxy({}, {
@@ -606,19 +666,26 @@ test('Naruto effects and cloak draw finite and balanced Canvas paths', () => {
       };
     },
   }) as CanvasRenderingContext2D;
-  for (const command of [fire, ultimate, form, ultimate]) {
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    if (command === form) state.obstacles = [target('tail-trigger', 100)];
+    if (command === ultimate) state.ammo = 15;
     stepSimulation(state, 1 / 120, command);
     for (let i = 0; i < 224; i += 1) {
       for (const effect of state.signature!.effects) {
         assert.equal(drawNarutoSkill(ctx, state, skin, effect, 25), true);
         if (effect.stage === 'active' && effect.material) materials.add(effect.material);
       }
-      if (state.invincibleTimer > 0) drawNarutoCloak(ctx, state, 25);
+      if (state.invincibleTimer > 0) {
+        drawNarutoCloak(ctx, state, 25);
+        drawNarutoSky(ctx, state, 560, 410);
+        drawNarutoTailStrikes(ctx, state, 25);
+      }
       assert.equal(depth, 0);
       stepSimulation(state, 1 / 120, idle);
     }
   }
-  assert.deepEqual([...materials].sort(), ['naruto-chakra-vortex', 'naruto-chakra-wind', 'naruto-clone', 'naruto-fox', 'naruto-vortex', 'naruto-wind']);
+  assert.deepEqual([...materials].sort(), ['naruto-bomb', 'naruto-bomb-blast', 'naruto-clone', 'naruto-fox',
+    'naruto-massive', 'naruto-rasengan-burst', 'naruto-smoke', 'naruto-vortex', 'naruto-wind']);
 });
 
 test('Shadow Ninja consumes its mark and the double absorbs a single front hit', () => {

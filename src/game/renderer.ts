@@ -19,7 +19,7 @@ import { drawLuffyGear, drawLuffyIntro, drawLuffySky, drawLuffyToonPuff, luffyTo
 import { drawTanjiroEmbers, drawTanjiroIntro, drawTanjiroNight } from './tanjiroVfx';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
-import { drawNarutoCloak } from './narutoVfx';
+import { drawNarutoCloak, drawNarutoSky } from './narutoVfx';
 import { ZORO } from './zoro';
 import { drawZoroHaki } from './zoroVfx';
 import { SAITAMA } from './saitama';
@@ -46,11 +46,11 @@ import {
   getHollowPurpleSphere,
   getKamehamehaCapsule,
   getObstacleDynamicY,
+  isDestructibleObstacle,
   HOLLOW_PURPLE_END_SCALE,
   HOLLOW_PURPLE_HALF_HEIGHT_PX,
   HOLLOW_PURPLE_RANGE_PX,
   HOLLOW_PURPLE_START_SCALE,
-  PIXELS_PER_METER,
 } from './physics';
 import type {
   BiomePalette,
@@ -693,10 +693,17 @@ export class PrismDashRenderer {
           if (ev.detail === 'zoro-king') this.spawnShockwave(ev.x, ev.y, 137, '#70ffad', 0.48);
           break;
         case 'naruto_chakra':
-          if (ev.detail?.endsWith('vortex')) {
-            const powered = ev.detail === 'naruto-chakra-vortex';
-            this.spawnShockwave(ev.x, ev.y, (powered ? NARUTO.wind.chakraBlastRadius : NARUTO.wind.blastRadius) * PIXELS_PER_METER,
-              powered ? '#ffe09b' : '#9ef8ff', 0.52);
+          if (ev.detail === 'naruto-vortex') this.spawnShockwave(ev.x, ev.y, NARUTO.wind.domeRadius, '#9ef8ff', NARUTO.wind.blastDuration);
+          if (ev.detail === 'naruto-rasengan-burst') this.spawnShockwave(ev.x, ev.y, NARUTO.rasengan.blast, '#baf9ff', 0.31);
+          if (ev.detail === 'naruto-bomb-blast') this.spawnShockwave(ev.x, ev.y, 250, '#d8b4fe', 0.40);
+          if (ev.detail === 'naruto-fox') this.spawnCallout(ev.x, ev.y + 120, 'KURAMA MODE', '#fff1ac');
+          if (ev.detail === 'naruto-tail' || ev.detail === 'naruto-rasengan-burst') {
+            const tail = ev.detail === 'naruto-tail';
+            for (let i = 0; i < (tail ? 8 : 15); i++) {
+              this.spawnParticle(ev.x, ev.y, (Math.random() - 0.38) * 390, 50 + Math.random() * 220,
+                2 + Math.random() * 4, 0.18 + Math.random() * 0.22,
+                tail ? i % 3 ? '#f59e0b' : '#fff0a0' : i % 3 ? '#38bdf8' : '#f0fdff', 'shard');
+            }
           }
           break;
         case 'tanjiro_dawn_charge':
@@ -2356,7 +2363,7 @@ export class PrismDashRenderer {
     };
     const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
     const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin' ||
-      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro';
+      skin.id === 'plumber-hero' || skin.id === 'luffy' || skin.id === 'tanjiro' || skin.id === 'naruto';
     const marioStar = skin.id === 'plumber-hero' && sim.invincibleTimer > 0;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
@@ -2388,6 +2395,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && marioStar) drawMarioStarSky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'luffy' && sim.invincibleTimer > 0) drawLuffySky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'tanjiro' && sim.invincibleTimer > 0) drawTanjiroNight(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'naruto' && sim.invincibleTimer > 0) drawNarutoSky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2457,6 +2465,8 @@ export class PrismDashRenderer {
         this.drawFinishGate(ctx, sim.levelLength - cameraX, biome, this.ambientTime);
       }
 
+      const rasenganPull = sim.signature?.effects.find((effect) =>
+        effect.material === 'naruto-rasengan-burst' && effect.stage === 'warning');
       // Draw Obstacles
       for (const obs of sim.obstacles) {
         if (obs.destroyed) continue;
@@ -2474,6 +2484,16 @@ export class PrismDashRenderer {
           this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
           ctx.restore();
           drawJinwooCrush(ctx, x, bottom, obs.w, obs.h * (1 - 0.85 * t), t);
+        } else if (rasenganPull && isDestructibleObstacle(obs)) {
+          const target = rasenganPull.origin;
+          const dx = target.x - obs.x - obs.w * 0.5;
+          const dy = target.y - getObstacleDynamicY(obs, sim.time) - obs.h * 0.5;
+          const distance = Math.hypot(dx, dy);
+          const pull = Math.max(0, 1 - distance / NARUTO.rasengan.blast) * Math.min(1, rasenganPull.age / rasenganPull.delay) * 0.42;
+          ctx.save();
+          ctx.translate(dx * pull, -dy * pull);
+          this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
+          ctx.restore();
         } else {
           this.drawObstacle(ctx, obs, cameraX, sim.time, biome, beatPulse);
         }
@@ -3079,7 +3099,8 @@ export class PrismDashRenderer {
           effect.material === 'luffy-kaminari' || effect.material === 'luffy-thunder');
         const solarDragon = skin.id === 'tanjiro' && sim.signature?.effects.some((effect) =>
           effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-sunburst');
-        const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
+        const kuramaBomb = skin.id === 'naruto' && sim.signature?.effects.some((effect) =>
+          effect.material === 'naruto-bomb' || effect.material === 'naruto-bomb-blast');
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
         const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
         const legionBeam = sim.signature?.effects.some((effect) => effect.material === 'jinwoo-legion-beam');
@@ -3132,9 +3153,11 @@ export class PrismDashRenderer {
         } : hellFuga ? {
           chargeMain: 'PHỤC MA · KHAI', chargeSub: 'RYOMEN SUKUNA', main: 'HỎA NGỤC FUGA',
           sub: 'NGỌN LỬA CỦA LÃNH ĐỊA',
-        } : kuramaWind ? {
-          chargeMain: 'KURAMA · TỤ CHAKRA', chargeSub: 'NARUTO UZUMAKI', main: 'RASENSHURIKEN CỬU VĨ',
-          sub: `ĐIỂM NỔ ${NARUTO.wind.reach}M · XOÁY ${NARUTO.wind.chakraBlastRadius}M`,
+        } : skin.id === 'naruto' ? {
+          compact: true,
+          chargeMain: kuramaBomb ? 'KURAMA · NÉN CHAKRA' : 'PHONG ĐỘN · TỤ LỰC', chargeSub: 'NARUTO UZUMAKI',
+          main: kuramaBomb ? 'BOM VĨ THÚ' : 'PHONG ĐỘN · RASENSHURIKEN',
+          sub: kuramaBomb ? 'BIJŪDAMA · CHAKRA CỬU VĨ' : `PHI TIÊU GIÓ · ${NARUTO.wind.reach}M`,
         } : skin.id === 'luffy' ? {
           compact: true,
           chargeMain: kaminari ? 'GEAR 5 · TÓM SÉT' : 'RED ROC · BỌC HAKI', chargeSub: 'LUFFY MŨ RƠM',

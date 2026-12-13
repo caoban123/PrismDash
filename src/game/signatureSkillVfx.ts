@@ -6,7 +6,7 @@ import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { drawLuffySkill } from './luffyVfx';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { drawTanjiroSkill, drawTanjiroThreads } from './tanjiroVfx';
-import { drawNarutoSkill } from './narutoVfx';
+import { drawNarutoSkill, drawNarutoTailStrikes } from './narutoVfx';
 import { drawZoroSkill } from './zoroVfx';
 import { drawSaitamaSkill } from './saitamaVfx';
 import { drawSukunaCuts, drawSukunaSkill } from './sukunaVfx';
@@ -125,6 +125,7 @@ export function drawSignatureSkills(
   if (runtime.skinId === 'steve-miner') drawSteveWorld(ctx, sim, cameraX);
   if (runtime.skinId === 'plumber-hero') drawMarioWorld(ctx, sim, cameraX);
   if (runtime.skinId === 'tanjiro') drawTanjiroThreads(ctx, sim, cameraX);
+  if (runtime.skinId === 'naruto') drawNarutoTailStrikes(ctx, sim, cameraX);
   if (runtime.skinId === 'zenitsu') {
     drawZenitsuSkills(ctx, sim, cameraX);
     return;
