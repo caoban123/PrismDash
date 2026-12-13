@@ -7,7 +7,7 @@ import {
   TRAINING_LEVEL,
 } from './levels';
 import type { InputCommand } from './gestureController';
-import { absorbSignatureHit, advanceSignatureMovement, signatureLanded, stepSignatureSkills, takeLuffyBounce } from './signatureSkills';
+import { absorbSignatureHit, advanceGokuBeam, advanceSignatureMovement, signatureLanded, stepSignatureSkills, takeLuffyBounce } from './signatureSkills';
 import { ARMIN } from './armin';
 import { LUFFY } from './luffy';
 import { usesLegacyFireAndForm } from './ultimateShowcase';
@@ -1385,6 +1385,8 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       }
     }
   }
+
+  if (signature?.skinId === 'goku') advanceGokuBeam(state, signature, dt, events);
 
   // Eren uses an extended smash region. Armin smashes traps with his scaled body.
   if (

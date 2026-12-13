@@ -7,6 +7,7 @@ import { SAITAMA } from './saitama';
 import { SUKUNA } from './sukuna';
 import { ARMIN } from './armin';
 import { JINWOO } from './jinwoo';
+import { GOKU } from './goku';
 
 export const ULTIMATE_SHOWCASE = {
   gojo: { reach: 78, initialRadius: 56 / 24, radius: 10, charge: 0.32 },
@@ -25,7 +26,7 @@ export const ULTIMATE_SHOWCASE = {
   sasuke: { reach: 78, radius: 1.8, charge: 0.46 },
   'gold-knight': { reach: 76, radius: 2, charge: 0.42 },
   levi: { reach: 31, charge: 0.32 },
-  goku: { reach: 32, radius: 9, charge: 0.6 },
+  goku: { reach: GOKU.beam.reach, charge: GOKU.beam.charge },
   saitama: { reach: SAITAMA.serious.reach, charge: SAITAMA.serious.charge },
   sukuna: { reach: SUKUNA.fuga.reach, charge: SUKUNA.fuga.charge },
   eren: { reach: 9, height: 28, charge: 0.34 },
@@ -45,7 +46,8 @@ export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' 
   | 'sukuna-sweep' | 'sukuna-world' | 'sukuna-arrow' | 'sukuna-hell-arrow'
   | 'sukuna-column' | 'sukuna-hell-column' | 'sukuna-scorch' | 'sukuna-shock'
   | 'armin-spear' | 'armin-spear-blast' | 'armin-sweep' | 'armin-steam'
-  | 'jinwoo-daggers' | 'jinwoo-echo' | 'jinwoo-authority' | 'jinwoo-legion-beam';
+  | 'jinwoo-daggers' | 'jinwoo-echo' | 'jinwoo-authority' | 'jinwoo-legion-beam'
+  | 'goku-ki' | 'goku-kamehameha' | 'goku-instinct-beam' | 'goku-warp';
 
 const ULTIMATE_ONLY = new Set(['vegeta', 'ichigo', 'sasuke', 'gold-knight', 'prism-king']);
 export const usesLegacyFireAndForm = (skinId: string): boolean => ULTIMATE_ONLY.has(skinId);

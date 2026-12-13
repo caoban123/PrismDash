@@ -903,7 +903,7 @@ test('skin catalog starts strictly with Adam & Eva unlocked at 0 xu, includes 25
   const expectedAnimeStyles: Record<string, { beamStyle: string; ultStyle: string }> = {
     vegeta: { beamStyle: 'ki_blast_volley', ultStyle: 'mega_beam' },
     luffy: { beamStyle: 'rubber_punch', ultStyle: 'haki_fist' },
-    goku: { beamStyle: 'beam', ultStyle: 'spirit_bomb' },
+    goku: { beamStyle: 'ki_blast_volley', ultStyle: 'mega_beam' },
     naruto: { beamStyle: 'rasengan_stream', ultStyle: 'rasenshuriken' },
     ichigo: { beamStyle: 'crescent_slash', ultStyle: 'mugetsu_slash' },
     gojo: { beamStyle: 'red_reversal', ultStyle: 'hollow_purple' },

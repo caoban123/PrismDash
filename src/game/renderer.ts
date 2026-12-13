@@ -29,6 +29,7 @@ import { getPlayfieldFrame } from './playfield';
 import { ARMIN } from './armin';
 import { JINWOO } from './jinwoo';
 import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight } from './jinwooVfx';
+import { drawGokuAura, drawGokuAwaken, drawGokuSky } from './gokuVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
@@ -589,6 +590,25 @@ export class PrismDashRenderer {
     for (const ev of events) {
       if (ev.detail === 'signature') continue;
       switch (ev.type) {
+        case 'goku_ki_impact':
+          this.spawnShockwave(ev.x, ev.y, 45, '#ffe57b', 0.20);
+          this.spawnDust(ev.x, ev.y, -36, 47, 6, 18, 0.23, 'rgba(255, 252, 225, 0.64)');
+          break;
+        case 'goku_counter':
+          this.spawnShockwave(ev.x, ev.y, 96, '#f4fbff', 0.31);
+          this.spawnShockwave(ev.x, ev.y, 63, '#60a5fa', 0.24);
+          for (let i = 0; i < 9; i++) {
+            this.spawnParticle(ev.x, ev.y, 96 + Math.random() * 195, -74 + Math.random() * 238,
+              3 + Math.random() * 4, 0.24 + Math.random() * 0.16, i % 3 ? '#e2e8f0' : '#60a5fa', 'shard');
+          }
+          break;
+        case 'goku_warp':
+          this.spawnShockwave(ev.x, ev.y, 131, '#e2f5ff', 0.32);
+          break;
+        case 'goku_instinct':
+          this.spawnCallout(ev.x, ev.y + 73, 'BẢN NĂNG VÔ CỰC', '#e2e8f0');
+          this.spawnShockwave(ev.x, ev.y, 142, '#e2e8f0', 0.39);
+          break;
         case 'jinwoo_arise':
           this.spawnShockwave(ev.x, ev.y, 181, '#7c3aed', 0.50);
           break;
@@ -2259,7 +2279,7 @@ export class PrismDashRenderer {
       duration: formStrike.delay + formStrike.duration,
       phase: formStrike.stage === 'warning' ? 'charge' as const : 'beam' as const,
     };
-    const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
+    const ultimateCutIn = skin.id === 'goku' ? null : formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
     const beatPeriod = 60 / Math.max(90, bpm);
@@ -2285,6 +2305,7 @@ export class PrismDashRenderer {
     this.drawSkyAndParallax(ctx, width, height, groundScreenY, cameraX, biome, beatPulse);
     if (phase !== 'title' && skin.id === 'armin' && sim.isColossal) drawArminHeat(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'jinwoo' && sim.invincibleTimer > 0) drawJinwooNight(ctx, sim, width, groundScreenY);
+    if (phase !== 'title' && skin.id === 'goku' && sim.invincibleTimer > 0) drawGokuSky(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2484,6 +2505,8 @@ export class PrismDashRenderer {
           drawSukunaAura(ctx, sim, cameraX);
         } else if (isInvincible && skin.id === 'jinwoo') {
           drawJinwooAura(ctx, sim, cameraX);
+        } else if (skin.id === 'goku') {
+          drawGokuAura(ctx, sim, skin, cameraX);
         } else if (isInvincible && !isTitanGiant && skin.id !== 'zenitsu') {
           drawCharacterFormOverlay(
             ctx,
@@ -2967,6 +2990,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'sukuna') drawSukunaScreen(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'armin') drawArminBurst(ctx, sim, width, height, cameraX, scale, groundScreenY);
     if (phase !== 'title' && skin.id === 'jinwoo') drawJinwooArise(ctx, sim, width, height, groundScreenY);
+    if (phase !== 'title' && skin.id === 'goku') drawGokuAwaken(ctx, sim, cameraX, scale, groundScreenY);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

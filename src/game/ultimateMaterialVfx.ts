@@ -65,6 +65,10 @@ const PALETTES = {
   'jinwoo-echo': ['#e7f7ff', '#902ef0', '#160e2b'],
   'jinwoo-authority': ['#8bebff', '#7857ea', '#32197b'],
   'jinwoo-legion-beam': ['#d2f9ff', '#c793ff', '#30135b'],
+  'goku-ki': ['#fffefa', '#facc15', '#d97706'],
+  'goku-kamehameha': ['#ffffff', '#00e5ff', '#2567cf'],
+  'goku-instinct-beam': ['#ffffff', '#60a5fa', '#6678de'],
+  'goku-warp': ['#f5fbff', '#e2e8f0', '#60a5fa'],
 } as const;
 
 type Palette = readonly [string, string, string];

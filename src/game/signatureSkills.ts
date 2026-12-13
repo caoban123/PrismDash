@@ -11,6 +11,7 @@ import { SUKUNA, type SukunaCut, type SukunaCutPattern } from './sukuna';
 import { ARMIN } from './armin';
 import { getPlayfieldFrame } from './playfield';
 import { JINWOO, type ShadowMinion, type ShadowSample } from './jinwoo';
+import { GOKU, type GokuAfterimage } from './goku';
 import { isUltimateShowcase, ULTIMATE_SHOWCASE, usesLegacyFireAndForm, type ShowcaseMaterial } from './ultimateShowcase';
 
 export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: string; form: number }>> = {
@@ -18,7 +19,7 @@ export const SIGNATURE_KITS: Readonly<Record<string, { fire: string; ultimate: s
   'plumber-hero': { fire: '16m · nảy sàn', ultimate: `${ULTIMATE_SHOWCASE['plumber-hero'].reach}m · vùng lửa`, form: 6 },
   levi: { fire: '12m · cần điểm móc', ultimate: `${ULTIMATE_SHOWCASE.levi.reach}m · tối đa 3 móc`, form: 7 },
   gojo: { fire: '8m · đẩy lùi', ultimate: `${ULTIMATE_SHOWCASE.gojo.reach}m · tạo đất`, form: 5 },
-  goku: { fire: '20m · tia xuyên', ultimate: `${ULTIMATE_SHOWCASE.goku.reach}m · điểm rơi`, form: 7 },
+  goku: { fire: `${GOKU.ki.reach}m · ba quả Ki`, ultimate: `${GOKU.beam.reach}m · tia bám độ cao`, form: GOKU.instinct.duration },
   vegeta: { fire: '20m', ultimate: `${ULTIMATE_SHOWCASE.vegeta.reach}m · tia xuyên`, form: 10 },
   'dan-brawler': { fire: '4m · ba cú đấm', ultimate: `${ULTIMATE_SHOWCASE['dan-brawler'].reach}m · thăng quyền`, form: 7 },
   luffy: { fire: `${LUFFY.jet.reach}m · Gear 5 ${LUFFY.jet.gearReach}m`, ultimate: `${ULTIMATE_SHOWCASE.luffy.reach}m + ${ULTIMATE_SHOWCASE.luffy.wave}m sóng`, form: LUFFY.gear.duration },
@@ -69,6 +70,7 @@ export interface SkillEffect {
   onHit?: (target: Obstacle, sim: SimulationState, hit: Point, events: GameEvent[]) => void;
   onEnd?: (hit: Point, sim: SimulationState, events: GameEvent[]) => void;
   pierces: boolean;
+  followBeam?: boolean;
   stopsOn?: (obstacle: Obstacle) => boolean;
   seen: Set<string>;
   pitSweep?: boolean;
@@ -128,6 +130,8 @@ export interface SignatureRuntime {
   shadowSouls?: ShadowSample[];
   shadowEyes?: ShadowSample[];
   shadowAriseAt?: number;
+  gokuAwaken?: Point & { at: number };
+  gokuImages?: GokuAfterimage[];
 }
 
 const point = (x: number, y: number): Point => ({ x, y });
@@ -169,7 +173,7 @@ function addEffect(
   delay: number,
   duration: number,
   track = (_t: number, _sim: SimulationState): SkillShape | null => preview,
-  options: Partial<Pick<SkillEffect, 'pierces' | 'stopsOn' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
+  options: Partial<Pick<SkillEffect, 'pierces' | 'followBeam' | 'stopsOn' | 'onHit' | 'onEnd' | 'pitSweep' | 'targetable' | 'material' | 'strikeEnd' | 'gear'>> = {},
 ): void {
   runtime.effects.push({
     style, shape: preview, origin: preview.from, delay, duration, track, age: 0, remaining: delay + duration,
@@ -330,6 +334,7 @@ function fillTouchedPits(sim: SimulationState, sweep: SkillShape, events: GameEv
 
 function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: number, events: GameEvent[]): void {
   for (const effect of [...runtime.effects]) {
+    if (effect.followBeam) continue;
     const previousAge = effect.age;
     effect.age += dt;
     effect.remaining = Math.max(0, effect.delay + effect.duration - effect.age);
@@ -742,6 +747,102 @@ function castJinwoo(
   return travel + crush;
 }
 
+function touchesBeam(beam: SkillShape, obstacle: Obstacle, state: SimulationState): boolean {
+  const bottom = getObstacleDynamicY(obstacle, state.time);
+  return obstacle.x < beam.to.x && obstacle.x + obstacle.w > beam.from.x &&
+    bottom < beam.from.y + beam.radius && bottom + obstacle.h > beam.from.y - beam.radius;
+}
+
+export function advanceGokuBeam(sim: SimulationState, runtime: SignatureRuntime, dt: number, events: GameEvent[]): void {
+  const beam = runtime.effects.find((effect) => effect.followBeam);
+  if (!beam || dt <= 0) return;
+  const launching = beam.age === 0 || beam.age < beam.delay;
+  beam.age += dt;
+  beam.remaining = Math.max(0, beam.delay + beam.duration - beam.age);
+  beam.shape = beam.track(0, sim) ?? beam.shape;
+  if (beam.age < beam.delay) return;
+  beam.stage = 'active';
+  if (launching) events.push({ type: 'goku_kamehameha', ...beam.shape.from, detail: beam.material });
+  sim.shakeTrauma = Math.max(sim.shakeTrauma, beam.material === 'goku-instinct-beam' ? 0.32 : 0.23);
+  for (const obstacle of sim.obstacles) {
+    if (safeTarget(sim, obstacle) && touchesBeam(beam.shape, obstacle, sim)) breakObstacle(sim, obstacle, events);
+  }
+  if (beam.remaining <= 0) runtime.effects = runtime.effects.filter((effect) => effect !== beam);
+}
+
+function castGoku(
+  sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number, events: GameEvent[],
+): number {
+  const instinct = sim.invincibleTimer > 0;
+  if (slot === 'Q') {
+    const { halfHeight, reach, duration, instinctDuration } = GOKU.beam;
+    const radius = halfHeight * (instinct ? 2 : 1);
+    const line = (_t: number, state: SimulationState) => {
+      const p = state.player;
+      const start = point(p.x + p.size, p.y + p.height * 0.55);
+      const { width, height } = state.viewport ?? { width: 960, height: 540 };
+      const frame = getPlayfieldFrame(width, height, p.x);
+      const right = Math.max(start.x + meters(reach), frame.cameraX + width / frame.scale);
+      return shape(start, point(right, start.y), radius);
+    };
+    const sustain = instinct ? instinctDuration : duration;
+    addEffect(runtime, 'beam', line(0, sim), delay, sustain, line,
+      { followBeam: true, material: instinct ? 'goku-instinct-beam' : 'goku-kamehameha' });
+    return sustain;
+  }
+
+  if (instinct) {
+    const p = sim.player;
+    const { reach, dash, halfHeight, duration } = GOKU.warp;
+    const end = point(origin.x + meters(reach), origin.y);
+    const area = shape(origin, end, halfHeight);
+    (runtime.gokuImages ??= []).push({ ...playerCenter(sim), at: sim.time, kind: 'warp' });
+    const pits = sim.obstacles.filter((obstacle) => obstacle.kind === 'pit' && !obstacle.bridged)
+      .sort((a, b) => b.x - a.x);
+    let landingX = p.x + meters(dash);
+    for (const pit of pits) {
+      if (landingX < pit.x + pit.w && landingX + p.size > pit.x) {
+        landingX = Math.max(p.x, pit.x - p.size - 3);
+      }
+    }
+    for (const obstacle of sim.obstacles) {
+      if (safeTarget(sim, obstacle) && touchesBeam(area, obstacle, sim)) breakObstacle(sim, obstacle, events);
+    }
+    p.x = landingX;
+    const punch = shape(point(p.x + p.size, origin.y), end, halfHeight);
+    addEffect(runtime, 'impact', punch, 0, duration, undefined, { material: 'goku-warp', targetable: () => false });
+    sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.48);
+    events.push({ type: 'goku_warp', ...playerCenter(sim) });
+    return duration;
+  }
+
+  const { reach, radius, stagger, travel } = GOKU.ki;
+  for (const [i, lift] of [0, 87, -27].entries()) {
+    const start = point(origin.x, origin.y + Math.sign(lift) * 5);
+    const end = point(origin.x + meters(reach) - radius, Math.max(9, origin.y + lift));
+    shot(runtime, 'bolt', start, end, radius, stagger * i, travel, {
+      material: 'goku-ki',
+      onHit: (target, state, at, impacts) => {
+        if (breakObstacle(state, target, impacts, false)) impacts.push({ type: 'goku_ki_impact', ...at });
+      },
+    });
+  }
+  events.push({ type: 'goku_ki', ...origin });
+  return travel + stagger * 2;
+}
+
+function awakenGoku(sim: SimulationState, runtime: SignatureRuntime, events: GameEvent[]): void {
+  const center = playerCenter(sim);
+  runtime.gokuAwaken = { ...center, at: sim.time };
+  const wave = circle(center, GOKU.instinct.burstRadius);
+  for (const obstacle of sim.obstacles) {
+    if (safeTarget(sim, obstacle) && Number.isFinite(contactAt(wave, obstacle.x, getObstacleDynamicY(obstacle, sim.time), obstacle.w, obstacle.h))) {
+      breakObstacle(sim, obstacle, events);
+    }
+  }
+  sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.45);
+}
+
 function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, origin: Point, delay: number): number {
   const isF = slot === 'F';
   const powered = sim.invincibleTimer > 0;
@@ -979,10 +1080,10 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
 function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSlot, events: GameEvent[]): boolean {
   const origin = point(sim.player.x + sim.player.size, sim.player.y + sim.player.height * 0.55);
   const { skinId } = runtime;
-  const instant = slot === 'F' || (skinId === 'sukuna' && sim.invincibleTimer > 0);
+  const instant = slot === 'F' || ((skinId === 'sukuna' || skinId === 'goku') && sim.invincibleTimer > 0);
   const delay = instant ? 0 : sim.isColossal ? ARMIN.steam.charge
     : skinId === 'jinwoo' && sim.invincibleTimer > 0 ? JINWOO.legion.beamCharge
-    : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : skinId === 'goku' ? 0.6 : 0.32;
+    : isUltimateShowcase(skinId) ? ULTIMATE_SHOWCASE[skinId].charge : 0.32;
   let duration = 0.45;
   const horizontal = (distance: number, elevation = 0) => point(origin.x + meters(distance), origin.y + elevation);
   if (skinId === 'sukuna') {
@@ -991,6 +1092,8 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     duration = castArmin(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'jinwoo') {
     duration = castJinwoo(sim, runtime, slot, origin, delay, events);
+  } else if (skinId === 'goku') {
+    duration = castGoku(sim, runtime, slot, origin, delay, events);
   } else if (skinId === 'levi') {
     if (!startRope(sim, runtime, origin, slot)) return false;
     duration = 0.26 * (runtime.movement?.points.length ?? 1);
@@ -1005,18 +1108,16 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
       const p = mix(start, end, leg);
       return circle(point(p.x, p.y + Math.sin(leg * Math.PI) * (outbound ? 16 : 76)), 19);
     });
-  } else if ((skinId === 'steve-miner' || skinId === 'goku') && slot === 'Q') {
-    const isMiner = skinId === 'steve-miner';
-    const spec = ULTIMATE_SHOWCASE[isMiner ? 'steve-miner' : 'goku'];
+  } else if (skinId === 'steve-miner' && slot === 'Q') {
+    const spec = ULTIMATE_SHOWCASE['steve-miner'];
     const landing = point(horizontal(spec.reach).x, 0);
     const radius = meters(spec.radius);
-    const style = skinId === 'goku' ? 'sphere' : 'crystal';
     const fallTime = 0.28;
     duration = fallTime + 0.35;
-    addEffect(runtime, style, circle(landing, radius), delay, fallTime,
-      (t) => circle(point(landing.x, 310 * (1 - t * t)), isMiner ? 22 : 62), { onHit: () => {}, material: isMiner ? 'meteor' : 'genki' });
+    addEffect(runtime, 'crystal', circle(landing, radius), delay, fallTime,
+      (t) => circle(point(landing.x, 310 * (1 - t * t)), 22), { onHit: () => {}, material: 'meteor' });
     addEffect(runtime, 'impact', circle(landing, radius), delay + fallTime, 0.35,
-      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)), { material: isMiner ? 'shards' : 'genki' });
+      (t) => circle(landing, radius * Math.min(1, 0.28 + t * 4)), { material: 'shards' });
   } else if (skinId === 'plumber-hero' && slot === 'F') {
     duration = 0.82;
     for (let n = 0; n < 3; n += 1) {
@@ -1059,8 +1160,6 @@ function castSkill(sim: SimulationState, runtime: SignatureRuntime, slot: SkillS
     const corridor = shape(origin, horizontal(reach - radius), meters(radius));
     duration = 0.52;
     addEffect(runtime, 'beam', corridor, delay, duration, undefined, { material: 'flash' });
-  } else if (skinId === 'goku') {
-    addEffect(runtime, 'beam', shape(origin, horizontal(20), 40), 0, 0.45);
   } else if (usesLegacyFireAndForm(skinId)) {
     if (slot !== 'Q') return false;
     duration = castLegacyHeroUltimate(sim, runtime, origin, delay);
@@ -1109,12 +1208,13 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     sim.invincibleDuration = kit.form;
     sim.invincibleTimer = kit.form;
     sim.invincibleUsed += 1;
-    runtime.charges = skinId === 'steve-miner' || skinId === 'goku' ? 2
+    runtime.charges = skinId === 'steve-miner' ? 2
       : skinId === 'cyber-agent' || skinId === 'shadow-ninja' ? 1 : 0;
     runtime.dodgeReady = skinId === 'zenitsu' && sim.player.grounded;
     runtime.luffyBounceReady = skinId === 'luffy' && sim.player.grounded;
     if (skinId === 'sukuna') runtime.sukunaDomainX = sim.player.x;
     if (skinId === 'armin') startArminColossal(sim, runtime, events);
+    if (skinId === 'goku') awakenGoku(sim, runtime, events);
     if (skinId === 'jinwoo') {
       runtime.shadowAriseAt = sim.time;
       runtime.shadowMinions = [
@@ -1165,7 +1265,8 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     }
     const formEvent = skinId === 'luffy' ? 'gear_awaken' : skinId === 'zenitsu' ? 'zenitsu_focus'
       : skinId === 'tanjiro' ? 'tanjiro_dawn_charge' : skinId === 'sukuna' ? 'sukuna_domain'
-        : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise' : 'invincible_start';
+        : skinId === 'armin' ? 'armin_colossal' : skinId === 'jinwoo' ? 'jinwoo_arise'
+          : skinId === 'goku' ? 'goku_instinct' : 'invincible_start';
     events.push({ type: formEvent, ...playerCenter(sim) });
   }
   if (skinId === 'zenitsu' && sim.invincibleTimer > 0 && runtime.dodgeReady && input.duckHeld &&
@@ -1197,12 +1298,12 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
       if (!sim.isTraining) sim.ammo -= slot === 'Q' ? 5 : 3;
       if (slot === 'Q') sim.hollowPurpleFired += 1;
       else sim.kamehamehaFired += 1;
-      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo')) {
+      if (slot === 'Q' || (skinId !== 'luffy' && skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku')) {
         events.push({ type: slot === 'Q' ? 'hollow_purple_charge' : 'kamehameha', ...playerCenter(sim), detail: 'signature' });
       }
     }
   }
-  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
+  if (skinId !== 'zenitsu' && skinId !== 'tanjiro' && skinId !== 'naruto' && skinId !== 'zoro' && skinId !== 'saitama' && skinId !== 'sukuna' && skinId !== 'armin' && skinId !== 'jinwoo' && skinId !== 'goku' && runtime.cast?.slot === 'Q' && runtime.cast.elapsed >= runtime.cast.chargeDuration &&
       runtime.cast.elapsed - dt < runtime.cast.chargeDuration) {
     events.push({ type: 'hollow_purple', ...playerCenter(sim), detail: 'signature' });
   }
@@ -1211,6 +1312,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
     events.push({ type: 'rubber_release', ...playerCenter(sim) });
   }
   advanceEffects(sim, runtime, dt, events);
+  if (runtime.gokuImages?.length) runtime.gokuImages = runtime.gokuImages.filter((image) => sim.time - image.at < GOKU.instinct.afterimage);
   if (skinId === 'jinwoo') updateShadowLegion(sim, runtime, events);
   if (sim.isColossal && runtime.arminStepAt !== undefined && sim.time >= runtime.arminStepAt && sim.player.grounded) {
     runtime.arminStepAt = sim.time + ARMIN.titan.step;
@@ -1238,6 +1340,13 @@ export function absorbSignatureHit(
   if (!runtime) return false;
   if (runtime.ignored.has(obstacle.id)) return true;
   if (sim.invincibleTimer <= 0) return false;
+  if (runtime.skinId === 'goku') {
+    if (!breakObstacle(sim, obstacle, events, false, true)) return false;
+    (runtime.gokuImages ??= []).push({ ...playerCenter(sim), at: sim.time, kind: 'dodge' });
+    sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.33);
+    events.push({ type: 'goku_counter', ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h });
+    return true;
+  }
   if (runtime.skinId === 'plumber-hero' && (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) {
     breakObstacle(sim, obstacle, events);
     return true;
@@ -1257,7 +1366,6 @@ export function absorbSignatureHit(
   runtime.charges -= 1;
   runtime.ignored.add(obstacle.id);
   p.flashTimer = 0.14;
-  if (runtime.skinId === 'goku') p.vy = Math.max(p.vy, 390);
   sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.24);
   events.push({ type: 'invincible_start', ...playerCenter(sim), detail: 'guard' });
   return true;

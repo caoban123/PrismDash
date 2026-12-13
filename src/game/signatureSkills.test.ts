@@ -27,6 +27,8 @@ import { drawArminBurst, drawArminGrapple, drawArminHeat, drawArminSkill } from 
 import { getPlayfieldFrame } from './playfield';
 import { drawColossalTitanForm } from './erenVfx';
 import { JINWOO } from './jinwoo';
+import { GOKU } from './goku';
+import { drawGokuAura, drawGokuAwaken, drawGokuSkill, drawGokuSky } from './gokuVfx';
 import { drawJinwooArise, drawJinwooAura, drawJinwooCrush, drawJinwooEyes, drawJinwooNight, drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
 
 const idle: InputCommand = {
@@ -208,25 +210,120 @@ test('Gojo pushes hazards, slows moving objects, and creates ground only in the 
   assert.ok(purple.obstacles.some((obstacle) => !obstacle.bridged && obstacle.x + obstacle.w === 2120));
 });
 
-test('Goku locks beam height, delays impact until the bomb lands, and cannot dodge pits', () => {
-  const yIn = target('in', 220, 92);
-  const ground = target('ground', 190);
-  const beam = fixture('goku', yIn, ground);
-  beam.player.y = 100;
-  advance(beam, 0.2, fire);
-  assert.equal(yIn.destroyed, true);
-  assert.ok(!ground.destroyed);
-  const atDrop = target('drop', 810);
-  const bomb = fixture('goku', atDrop);
-  advance(bomb, 0.7, ultimate);
-  assert.ok(!atDrop.destroyed);
-  advance(bomb, 0.35);
-  assert.equal(atDrop.destroyed, true);
+test('Goku F fans three Ki Blasts from the ground to the elevated lane', () => {
+  const straight = { ...target('straight', 470, 28), h: 12 };
+  const up = target('up', 490, 81, 'sawblade');
+  const down = { ...target('down', 510), h: 8 };
+  const far = target('far', 44 + GOKU.ki.reach * 24 + 5);
+  const state = fixture('goku', straight, up, down, far);
+  const events = stepSimulation(state, 1 / 120, fire);
+  assert.equal(state.signature?.effects.length, 3);
+  for (let i = 0; i < 60; i++) events.push(...stepSimulation(state, 1 / 120, idle));
+  assert.ok(straight.destroyed && up.destroyed && down.destroyed && !far.destroyed);
+  assert.equal(events.filter((event) => event.type === 'goku_ki_impact').length, 3);
+});
+
+test('Kamehameha charges for 0.1s and follows the current height through a jump', () => {
+  const near = target('low', 190);
+  const end = target('edge', 44 + GOKU.beam.reach * 24 - 6, 34, 'overhead_beam');
+  const beyond = target('outside', 44 + GOKU.beam.reach * 24 + 6, 34, 'overhead_beam');
+  const high = target('high', 620, 129, 'sawblade');
+  const state = fixture('goku', near, end, beyond, high);
+  advance(state, 0.09, ultimate);
+  assert.ok(!near.destroyed && !end.destroyed);
+  advance(state, 0.045);
+  assert.ok(near.destroyed && end.destroyed && !beyond.destroyed && !high.destroyed);
+  const beam = state.signature!.effects[0];
+  assert.equal(beam.duration, 0.6);
+  assert.equal(beam.shape.radius, GOKU.beam.halfHeight);
+  advance(state, 0.28, { ...idle, jumpPressed: true });
+  assert.ok(high.destroyed);
+  assert.equal(beam.shape.from.y, state.player.y + state.player.height * 0.55);
+  advance(state, 0.42);
+  assert.equal(state.signature!.effects.length, 0);
+});
+
+test('Ultra Instinct bursts nearby obstacles and counters every ordinary trap without consuming charges', () => {
+  const near = target('burst', 87);
+  const state = fixture('goku', near);
+  const awaken = stepSimulation(state, 1 / 120, strongest);
+  assert.equal(state.invincibleTimer, 10);
+  assert.ok(near.destroyed && awaken.some((event) => event.type === 'goku_instinct'));
+  const counters: string[] = [];
+  for (const kind of ['spike', 'sawblade', 'overhead_beam', 'block'] as const) {
+    const obstacle = target(kind, 17, kind === 'spike' || kind === 'block' ? 0 : 17, kind);
+    state.obstacles = [obstacle];
+    counters.push(...stepSimulation(state, 1 / 120, idle).map((event) => event.type));
+    assert.equal(obstacle.destroyed, true);
+    assert.equal(state.status, 'running');
+  }
+  assert.equal(counters.filter((type) => type === 'goku_counter').length, 4);
+  assert.equal(state.signature?.charges, 0);
   const pit = { ...target('pit', -100, -200, 'pit'), w: 400 };
   const fall = fixture('goku', pit);
   advance(fall, 0.65, form);
   assert.equal(fall.status, 'crashed');
-  assert.equal(fall.signature?.charges, 2);
+});
+
+test('Goku warps with a 35m punch and instantly fires a twice-thick 0.8s silver beam', () => {
+  const inside = target('inside', 44 + GOKU.warp.reach * 24 - 6);
+  const outside = target('outside', 44 + GOKU.warp.reach * 24 + 6);
+  const state = fixture('goku', inside, outside);
+  advance(state, 0, form);
+  advance(state, 0, fire);
+  assert.equal(state.player.x, GOKU.warp.dash * 24);
+  assert.ok(inside.destroyed && !outside.destroyed);
+  advance(state, 0.40);
+  const above = target('above', state.player.x + 140, 84, 'overhead_beam');
+  state.obstacles = [above];
+  const released = stepSimulation(state, 1 / 120, ultimate);
+  const beam = state.signature!.effects.find((effect) => effect.material === 'goku-instinct-beam');
+  assert.ok(beam && released.some((e) => e.type === 'goku_kamehameha'));
+  assert.equal(beam.stage, 'active');
+  assert.equal(beam.delay, 0);
+  assert.equal(beam.duration, GOKU.beam.instinctDuration);
+  assert.equal(beam.shape.radius, GOKU.beam.halfHeight * 2);
+  assert.ok(above.destroyed);
+
+  const pit = { ...target('pit', 195, -200, 'pit'), w: 120 };
+  const ledge = fixture('goku', pit);
+  advance(ledge, 0, form);
+  advance(ledge, 0, fire);
+  assert.ok(ledge.player.x > 0 && ledge.player.x + ledge.player.size < pit.x);
+  assert.equal(ledge.status, 'running');
+});
+
+test('Goku’s Ki, beams and silver effects draw finite and balanced Canvas geometry', () => {
+  const state = fixture('goku');
+  const skin = CUBE_SKINS.find(({ id }) => id === 'goku')!;
+  let depth = 0;
+  const materials = new Set<string>();
+  const ctx = new Proxy({}, {
+    get(_target, name) {
+      return (...args: unknown[]) => {
+        if (name === 'save') depth++;
+        if (name === 'restore') depth--;
+        assert.ok(args.every((arg) => typeof arg !== 'number' || Number.isFinite(arg)), String(name));
+        return { addColorStop() {} };
+      };
+    },
+  }) as CanvasRenderingContext2D;
+  for (const command of [fire, ultimate, form, fire, ultimate]) {
+    state.ammo = 15;
+    stepSimulation(state, 1 / 120, command);
+    for (let i = 0; i < 110; i++) {
+      for (const effect of state.signature!.effects) {
+        assert.equal(drawGokuSkill(ctx, effect, 25), true);
+        if (effect.material) materials.add(effect.material);
+      }
+      if (state.invincibleTimer > 0) drawGokuSky(ctx, state, 960, 410);
+      drawGokuAura(ctx, state, skin, 25);
+      drawGokuAwaken(ctx, state, 25, 0.85, 410);
+      assert.equal(depth, 0);
+      stepSimulation(state, 1 / 120, idle);
+    }
+  }
+  assert.deepEqual([...materials].sort(), ['goku-instinct-beam', 'goku-kamehameha', 'goku-ki', 'goku-warp']);
 });
 
 test('Brawler needs the final punch for blocks and lifts his body on the uppercut', () => {
@@ -957,7 +1054,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -983,7 +1080,7 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'genki', 'gold', 'haki', 'indra', 'ink', 'ion',
+  assert.deepEqual([...materials].sort(), ['embers', 'flash', 'gold', 'haki', 'indra', 'ink', 'ion',
     'luffy-impact', 'meteor', 'prism', 'shards', 'star', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {

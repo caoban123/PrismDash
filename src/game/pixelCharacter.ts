@@ -122,7 +122,7 @@ function resolvePalette(skin: CubeSkin, transformed: boolean): EffectivePalette 
       // Bản Năng Vô Cực (Mastered Ultra Instinct)
       p.hair = '#f1f5f9';
       p.hairShade = '#94a3b8';
-      p.eye = '#38bdf8';
+      p.eye = '#e2e8f0';
       p.prop2 = '#e0f2fe';
       break;
     case 'vegeta':
@@ -436,7 +436,7 @@ export function drawPixelCharacter(
   } = options;
   const time = Number.isFinite(rawTime) && rawTime > 0 ? rawTime : 0;
 
-  const isWarning = invincible && invincibleTimeLeft < 2.5;
+  const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku';
   const warningBlink = isWarning && Math.floor(time * 16) % 2 === 0;
   const isTransformed = invincible && !warningBlink;
   const wave = Math.round(Math.sin(time * (anim === 'run' ? 18 : 6.5)));

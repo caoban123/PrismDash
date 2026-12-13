@@ -12,6 +12,7 @@ import { drawSaitamaSkill } from './saitamaVfx';
 import { drawSukunaCuts, drawSukunaSkill } from './sukunaVfx';
 import { drawArminGrapple, drawArminSkill } from './arminVfx';
 import { drawJinwooShadows, drawJinwooSkill } from './jinwooVfx';
+import { drawGokuSkill } from './gokuVfx';
 
 function drawEffect(ctx: CanvasRenderingContext2D, effect: SkillEffect, cameraX: number, accent: string, core: string): void {
   const { from, to, radius } = effect.shape;
@@ -106,6 +107,7 @@ export function drawSignatureSkills(
     if (drawSukunaSkill(ctx, effect, cameraX)) continue;
     if (drawArminSkill(ctx, effect, cameraX)) continue;
     if (drawJinwooSkill(ctx, sim, skin, effect, cameraX)) continue;
+    if (drawGokuSkill(ctx, effect, cameraX)) continue;
     if (drawShowcaseEffect(ctx, effect, cameraX)) continue;
     drawEffect(ctx, effect, cameraX, accent, core);
     if (ultimate && effect.style !== 'bolt') drawUltimateWorldAccent(ctx, skin, ultimate, effect.shape, cameraX);

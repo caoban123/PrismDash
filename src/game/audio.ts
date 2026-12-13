@@ -216,6 +216,32 @@ export class GameAudioEngine {
         else if (!water) this.playTone(105, 'sine', now, 0.13, 0.12, 49);
         break;
       }
+      case 'goku_ki':
+        for (let i = 0; i < 3; i++) {
+          this.playTone(920 - i * 120, 'triangle', now + 0.055 * i, 0.095, 0.09, 255);
+          this.playNoiseBurst(now + 0.055 * i, 0.071, 0.048, 2700, 640);
+        }
+        break;
+      case 'goku_ki_impact':
+        this.playTone(160, 'sine', now, 0.13, 0.105, 64);
+        this.playNoiseBurst(now, 0.10, 0.078, 1460, 530);
+        break;
+      case 'goku_kamehameha': {
+        const instinct = detail === 'goku-instinct-beam';
+        this.playTone(98, 'sine', now, instinct ? 0.80 : 0.60, 0.14, 47);
+        this.playTone(instinct ? 483 : 412, 'triangle', now + 0.03, instinct ? 0.72 : 0.54, 0.082, 181);
+        this.playNoiseBurst(now, instinct ? 0.76 : 0.57, 0.13, 1800, 590);
+        break;
+      }
+      case 'goku_instinct':
+        this.playTone(392, 'sine', now, 0.36, 0.12, 940);
+        this.playNoiseBurst(now, 0.31, 0.10, 990, 490);
+        break;
+      case 'goku_counter':
+      case 'goku_warp':
+        this.playTone(810, 'triangle', now, 0.08, 0.075, 270);
+        this.playTone(112, 'sine', now + 0.025, 0.21, 0.12, 45);
+        break;
       case 'jinwoo_daggers':
         for (let i = 0; i < 5; i++) this.playNoiseBurst(now + 0.025 * i, 0.048, 0.063, 3750 - i * 290, 820);
         break;
