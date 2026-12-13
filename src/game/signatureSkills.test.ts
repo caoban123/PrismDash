@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { InputCommand } from './gestureController';
 import { createSimulation, stepSimulation } from './physics';
@@ -527,13 +527,15 @@ test('Goku’s Ki, beams and silver effects draw finite and balanced Canvas geom
   assert.deepEqual([...materials].sort(), ['goku-instinct-beam', 'goku-kamehameha', 'goku-ki', 'goku-warp']);
 });
 
-test('Brawler needs the final punch for blocks and lifts his body on the uppercut', () => {
+test('Brawler punches break blocks, lasers, and platforms and lifts his body on the uppercut', () => {
   const block = target('block', 100, 0, 'block');
-  const brawler = fixture('dan-brawler', block);
+  const beam = target('beam', 110, 32, 'overhead_beam');
+  const plat = target('plat', 120, 12, 'moving_platform');
+  const brawler = fixture('dan-brawler', block, beam, plat);
   advance(brawler, 0.22, fire);
-  assert.ok(!block.destroyed);
-  advance(brawler, 0.18);
   assert.equal(block.destroyed, true);
+  assert.equal(beam.destroyed, true);
+  assert.equal(plat.destroyed, true);
   const uppercut = fixture('dan-brawler');
   advance(uppercut, 0.47, ultimate);
   assert.ok(uppercut.player.y > 85);
@@ -991,18 +993,18 @@ test('Saitama pressure rings and terrain debris draw balanced Canvas paths', () 
   assert.deepEqual([...materials].sort(), ['saitama-combo', 'saitama-flip', 'saitama-serious', 'saitama-serious-powered']);
 });
 
-test('Sukuna F cuts immediately, alternates patterns, and replaces generic debris with fragments', () => {
+test('Sukuna F cuts immediately, alternates patterns, breaks overhead beams, and replaces generic debris with fragments', () => {
   const saw = target('saw', 260, 55, 'sawblade');
   const spike = target('spike', 430);
   const outside = target('outside', 44 + SUKUNA.slash.reach * 24 + 4);
   const beam = target('beam', 290, 70, 'overhead_beam');
   const state = fixture('sukuna', saw, spike, outside, beam);
   const events = stepSimulation(state, 1 / 120, fire);
-  assert.ok(saw.destroyed && spike.destroyed && !outside.destroyed && !beam.destroyed);
+  assert.ok(saw.destroyed && spike.destroyed && beam.destroyed && !outside.destroyed);
   assert.equal(state.hitstopTimer, 0.02);
-  assert.equal(state.obstaclesDestroyed, 2);
+  assert.equal(state.obstaclesDestroyed, 3);
   assert.equal(events.some((event) => event.type === 'obstacle_destroy'), false);
-  assert.deepEqual(state.signature?.sukunaCuts?.map((cut) => cut.pattern), ['down', 'down']);
+  assert.deepEqual(state.signature?.sukunaCuts?.map((cut) => cut.pattern), ['down', 'down', 'down']);
   for (const pattern of ['up', 'cross', 'down']) {
     advance(state, 0.23);
     assert.equal(stepSimulation(state, 1 / 120, fire).find((event) => event.type === 'sukuna_slice')?.detail, pattern);
@@ -1717,6 +1719,7 @@ test('Eren Titan expansion uses the configured height and radius and preserves t
     assert.equal(state.hollowPurple?.halfHeightPx, spec.height * 24);
     advance(state, 0.2);
     assert.equal(near.destroyed, true);
+    assert.equal(support.destroyed, true);
     // The separate Titan body can smash nearby blocks after transformation.
     assert.ok(!above.destroyed && !beyond.destroyed && !pit.bridged);
   }
@@ -1742,7 +1745,7 @@ test('Jet Gatling delivers seven punches to low and middle lanes within 25m', ()
   const events = stepSimulation(luffy, 1 / 120, fire);
   for (let i = 0; i < 30; i++) events.push(...stepSimulation(luffy, 1 / 120, idle));
   assert.equal(events.filter((event) => event.type === 'rubber_release').length, LUFFY.jet.punchCount);
-  assert.ok(spike.destroyed && air.destroyed && !above.destroyed && !block.destroyed);
+  assert.ok(spike.destroyed && air.destroyed && block.destroyed && !above.destroyed);
 });
 
 test('Red Roc pierces obstacles to 70m, detonates once and recoils without another hit', () => {
@@ -2052,4 +2055,26 @@ test('Tanjiro water, sun, and opening threads produce finite balanced Canvas pat
   }
   assert.deepEqual([...rendered].sort(), ['tanjiro-foam', 'tanjiro-mark', 'tanjiro-scorch', 'tanjiro-sun-dragon',
     'tanjiro-sunburst', 'tanjiro-waltz', 'tanjiro-water-dragon', 'tanjiro-wheel']);
+});
+
+test('Every playable skill hero destroys all five destructible obstacle families with F and survives/breaks them in B form', () => {
+  const kinds: Obstacle['kind'][] = ['spike', 'sawblade', 'block', 'overhead_beam', 'moving_platform'];
+  const allSkillIds = CUBE_SKINS.filter((skin) => skin.skills).map((skin) => skin.id);
+  assert.equal(allSkillIds.length, 23);
+
+  for (const id of allSkillIds) {
+    for (const kind of kinds) {
+      const fObs = target(`${id}-f-${kind}`, 100, 20, kind);
+      const fState = fixture(id, fObs);
+      advance(fState, 0.85, fire);
+      assert.equal(fObs.destroyed, true, `${id} [F] must destroy ${kind}`);
+
+      const bObs = target(`${id}-b-${kind}`, 24, 16, kind);
+      const bState = fixture(id, bObs);
+      advance(bState, 0, form);
+      advance(bState, 0.15);
+      assert.equal(bState.status, 'running', `${id} [B] must survive contacting ${kind}`);
+      assert.equal(bObs.destroyed, true, `${id} [B] must destroy ${kind} on contact`);
+    }
+  }
 });

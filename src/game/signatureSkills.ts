@@ -1,4 +1,4 @@
-﻿import type { InputCommand } from './gestureController';
+import type { InputCommand } from './gestureController';
 import { getObstacleDynamicY, isDestructibleObstacle, PIXELS_PER_METER, PLAYER_SIZE } from './physics';
 import type { GameEvent, Obstacle, SimulationState } from './types';
 import { LUFFY, type LuffyToonHit } from './luffy';
@@ -205,11 +205,11 @@ function addEffect(
   });
 }
 
-function safeTarget(sim: SimulationState, obstacle: Obstacle, platforms = false): boolean {
+function safeTarget(sim: SimulationState, obstacle: Obstacle, platforms = true): boolean {
   if (obstacle.destroyed || !isDestructibleObstacle(obstacle, platforms)) return false;
   const { player } = sim;
   const top = getObstacleDynamicY(obstacle, sim.time) + obstacle.h;
-  return obstacle.kind !== 'block' || player.y < top - 3 ||
+  return (obstacle.kind !== 'block' && obstacle.kind !== 'moving_platform') || player.y < top - 3 ||
     player.x + player.size <= obstacle.x || player.x >= obstacle.x + obstacle.w;
 }
 
@@ -221,7 +221,7 @@ function markDestroyed(sim: SimulationState, obstacle: Obstacle, events: GameEve
   }
 }
 
-function breakObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], showDebris = true, platforms = false): boolean {
+function breakObstacle(sim: SimulationState, obstacle: Obstacle, events: GameEvent[], showDebris = true, platforms = true): boolean {
   if (!safeTarget(sim, obstacle, platforms)) return false;
   markDestroyed(sim, obstacle, events, showDebris);
   return true;
@@ -264,11 +264,10 @@ function cutSukunaRegion(
 ): void {
   let heavy = false;
   for (const obstacle of sim.obstacles) {
-    if (obstacle.destroyed || obstacle.x >= right || obstacle.x + obstacle.w <= left ||
-        (obstacle.kind === 'overhead_beam' && pattern !== 'world')) continue;
+    if (obstacle.destroyed || obstacle.x >= right || obstacle.x + obstacle.w <= left) continue;
     const y = getObstacleDynamicY(obstacle, sim.time);
     if (y >= centerY + halfHeight || y + obstacle.h <= centerY - halfHeight ||
-        !breakObstacle(sim, obstacle, events, false)) continue;
+        !breakObstacle(sim, obstacle, events, false, true)) continue;
     (runtime.sukunaCuts ??= []).push({ x: obstacle.x, y, w: obstacle.w, h: obstacle.h, at: sim.time, kind: obstacle.kind, pattern });
     heavy ||= obstacle.kind === 'sawblade' || obstacle.kind === 'tall_spike' ||
       (obstacle.kind.endsWith('spike') && (obstacle.w >= 44 || obstacle.h >= 44));
@@ -411,12 +410,7 @@ function advanceEffects(sim: SimulationState, runtime: SignatureRuntime, dt: num
     const contacts: { obstacle: Obstacle; at: number; sweep: SkillShape }[] = [];
     for (const obstacle of sim.obstacles) {
       if (previousAge >= strikeEndsAt) break;
-      if (!safeTarget(sim, obstacle, effect.material === 'mario-mega' || effect.material === 'naruto-bomb' || effect.material === 'naruto-vortex' ||
-          effect.material === 'gojo-purple' || effect.material === 'gojo-purple-max' || effect.material === 'gojo-reversal' ||
-          effect.material === 'sasuke-amaterasu' || effect.material === 'sasuke-crescent' ||
-          effect.material === 'sasuke-arrow' || effect.material === 'sasuke-voltage' ||
-          effect.material === 'naruto-massive' || effect.material === 'luffy-whip' ||
-          effect.material === 'luffy-kaminari' || effect.material === 'tanjiro-sun-dragon' || effect.material === 'tanjiro-waltz') ||
+      if (!safeTarget(sim, obstacle, true) ||
           effect.seen.has(obstacle.id) || effect.targetable?.(obstacle) === false) continue;
       const y = getObstacleDynamicY(obstacle, sim.time);
       const top = y + obstacle.h;
@@ -687,7 +681,8 @@ function castArmin(
     const start = point(origin.x, origin.y + lift);
     const end = point(origin.x + meters(spec.reach) - radius, start.y);
     shot(runtime, 'bolt', start, end, radius, delay, spec.travel, {
-      material: 'armin-spear', onHit: () => {},
+      material: 'armin-spear',
+      onHit: (target) => { runtime.ignored.add(target.id); },
       onEnd: (at, _state, impacts) => {
         const r = meters(spec.blast);
         impacts.push({ type: 'armin_spear', ...at, detail: 'pin' });
@@ -850,8 +845,9 @@ function castGoku(
     const end = point(origin.x + meters(reach) - radius, Math.max(9, origin.y + lift));
     shot(runtime, 'bolt', start, end, radius, stagger * i, travel, {
       material: 'goku-ki',
+      pierces: true,
       onHit: (target, state, at, impacts) => {
-        if (breakObstacle(state, target, impacts, false)) impacts.push({ type: 'goku_ki_impact', ...at });
+        if (breakObstacle(state, target, impacts, false, true)) impacts.push({ type: 'goku_ki_impact', ...at });
       },
     });
   }
@@ -896,7 +892,7 @@ function castLevi(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSl
     };
     addEffect(runtime, 'slash', track(0, sim), 0, duration, track, {
       material: 'levi-spin',
-      targetable: (target) => !isLeviMarked(runtime, target) && (target.kind === 'sawblade' || target.kind.endsWith('spike')),
+      targetable: (target) => !isLeviMarked(runtime, target),
       onHit: (target, state, _at, impacts) => cutLeviObstacle(state, target, impacts, 'spin'),
     });
     if (powered) {
@@ -917,9 +913,9 @@ function castLevi(sim: SimulationState, runtime: SignatureRuntime, slot: SkillSl
   const left = powered ? cameraX : origin.x;
   const right = powered ? cameraX + width / scale : origin.x + meters(LEVI.blitz.reach);
   const targets = sim.obstacles.filter((target) => {
-    if (target.destroyed || !isDestructibleObstacle(target, powered) || isLeviMarked(runtime, target) ||
+    if (target.destroyed || !isDestructibleObstacle(target, true) || isLeviMarked(runtime, target) ||
         target.x >= right || target.x + target.w <= left) return false;
-    if (!powered) return safeTarget(sim, target);
+    if (!powered) return safeTarget(sim, target, true);
     const y = getObstacleDynamicY(target, sim.time);
     return y < groundScreenY / scale && y + target.h > (groundScreenY - height) / scale;
   }).sort((a, b) => a.x - b.x);
@@ -948,7 +944,7 @@ function advanceLevi(sim: SimulationState, runtime: SignatureRuntime, events: Ga
       if (blitz.shattered || sim.time - blitz.at + 1e-8 < LEVI.blitz.breakAt) continue;
       blitz.shattered = true;
       for (const target of blitz.targets) {
-        if (!target.destroyed && isDestructibleObstacle(target, blitz.powered)) cutLeviObstacle(sim, target, events, 'blitz');
+        if (!target.destroyed && isDestructibleObstacle(target, true)) cutLeviObstacle(sim, target, events, 'blitz');
       }
       const last = blitz.route[blitz.route.length - 1];
       events.push({ type: 'levi_break', ...last, detail: blitz.powered ? 'powered' : undefined });
@@ -1071,8 +1067,8 @@ function castSteve(
       return STEVE.fill.preview + 0.23;
     }
 
-    const targets = sim.obstacles.filter((obstacle) => safeTarget(sim, obstacle) &&
-      (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike')) && touchesBeam(box, obstacle, sim));
+    const targets = sim.obstacles.filter((obstacle) => safeTarget(sim, obstacle, true) &&
+      touchesBeam(box, obstacle, sim));
     runtime.steveMining = targets;
     runtime.steveCracks = targets.map((obstacle) => ({
       ...positionOf(obstacle, sim), w: obstacle.w, h: obstacle.h, at: sim.time,
@@ -1114,8 +1110,6 @@ function castSteve(
     return circle(point(x, spec.body + (canBounce ? 132 * u * (1 - u) : -86 * u * u)), spec.body);
   }, {
     material: 'steve-tnt', pierces: false,
-    targetable: (target) => target.kind.endsWith('spike') ||
-      ((target.kind === 'block' || target.kind === 'overhead_beam') && (target.w >= 58 || target.h >= 58)),
     onHit: () => {},
     onEnd: (at) => armSteveTnt(runtime, at),
   });
@@ -1156,10 +1150,9 @@ function castMario(
         const u = bounce % 1;
         return circle(point(x, r + 4 * peak * u * (1 - u)), r);
       }, {
-        material: powered ? 'mario-rainbow-fire' : 'mario-fire', pierces: false,
-        targetable: (target) => target.kind.endsWith('spike') || target.kind === 'sawblade',
+        material: powered ? 'mario-rainbow-fire' : 'mario-fire', pierces: true,
         onHit: (target, state, _at, impacts) => {
-          if (!breakObstacle(state, target, impacts, false)) return;
+          if (!breakObstacle(state, target, impacts, false, true)) return;
           state.energy = Math.min(state.maxEnergy, state.energy + coinEnergy);
           const coin = positionOf(target, state);
           (runtime.marioCoins ??= []).push({ ...coin, at: state.time });
@@ -1185,8 +1178,7 @@ function castMario(
   };
   addEffect(runtime, 'fire', shape(start, end, r), delay, travel, (t) => circle(mix(start, end, t), r), {
     material: powered ? 'mario-mega' : 'mario-shell',
-    targetable: (target) => getObstacleDynamicY(target, sim.time) < maxY && (powered ||
-      marioShellStops(target) || target.kind.endsWith('spike') || target.kind === 'sawblade'),
+    targetable: (target) => getObstacleDynamicY(target, sim.time) < maxY,
     stopsOn: !powered ? marioShellStops : undefined,
     onHit: (target, state, _at, impacts) => {
       if (powered || !marioShellStops(target)) launch(target, state, impacts);
@@ -1290,7 +1282,7 @@ function castGojo(
       return circle(point(tip.x, tip.y + 14 * Math.sin(t * Math.PI)), radius);
     }, {
       material: 'gojo-blue',
-      targetable: (target) => (target.kind.endsWith('spike') || target.kind === 'sawblade') && target.x + target.w > start.x,
+      targetable: (target) => target.x + target.w > start.x,
       onHit: (target, state, at) => {
         if (!runtime.gojoDistortions?.some((entry) => entry.target === target)) distortGojoTrap(state, runtime, target, 'pull', at);
       },
@@ -1508,6 +1500,7 @@ function castNaruto(
       targetable: (target) => target.x + target.w > origin.x - 8,
       onHit: (target, state, at, events) => {
         impacted = true;
+        if (!powered) runtime.ignored.add(target.id);
         if (powered && breakObstacle(state, target, events, true, true)) {
           events.push({ type: 'naruto_chakra', ...at, detail: 'naruto-rasengan-hit' });
         }
@@ -1579,7 +1572,7 @@ function castNaruto(
 function cutTanjiro(
   sim: SimulationState, runtime: SignatureRuntime, target: Obstacle, events: GameEvent[], fire: boolean, thread = false,
 ): boolean {
-  if (target.destroyed || !isDestructibleObstacle(target, fire)) return false;
+  if (target.destroyed || !isDestructibleObstacle(target, true)) return false;
   const at = positionOf(target, sim);
   markDestroyed(sim, target, events, false);
   const opening = runtime.tanjiroThreads?.find((line) => line.target === target && line.severedAt === undefined);
@@ -1630,15 +1623,14 @@ function castTanjiro(
     const right = low.x + meters(fire ? sunReach : reach);
     const end = point(right - size, low.y);
     const band = shape(point(low.x, low.y + 12), point(right, low.y + 12), size);
-    const canWheelHit = (target: Obstacle) => target.kind.endsWith('spike') || target.kind === 'sawblade';
     const opening = !fire ? sim.obstacles.reduce<Obstacle | undefined>((nearest, target) =>
-      safeTarget(sim, target) && canWheelHit(target) && touchesBeam(band, target, sim) &&
+      safeTarget(sim, target, true) && touchesBeam(band, target, sim) &&
       (!nearest || target.x < nearest.x) ? target : nearest, undefined) : undefined;
     if (opening) (runtime.tanjiroThreads ??= []).push({ target: opening, at: sim.time, fire: false, mode: 'wheel' });
     addEffect(runtime, fire ? 'fire' : 'water', shape(low, end, size), charge, travel, (t) =>
       circle(point(mix(low, end, t).x, low.y + Math.sin(t * Math.PI) * (fire ? 34 : 22)), size), {
         material: fire ? 'tanjiro-waltz' : 'tanjiro-wheel',
-        targetable: fire ? (target) => getObstacleDynamicY(target, sim.time) < low.y + size * 1.75 : canWheelHit,
+        targetable: fire ? (target) => getObstacleDynamicY(target, sim.time) < low.y + size * 1.75 : undefined,
         onStart: (state, events) => { if (opening) cutTanjiro(state, runtime, opening, events, false); },
         onHit: (target, state, _at, events) => { cutTanjiro(state, runtime, target, events, fire); },
         onEnd: fire ? () => addEffect(runtime, 'fire', shape(point(low.x, 5), point(right, 5), size), 0, wake, undefined,
@@ -1692,8 +1684,8 @@ function castLuffy(
         material: 'luffy-gatling', targetable: () => false,
         onStart: (state, impacts) => {
           for (const target of state.obstacles) {
-            if (!(target.kind.endsWith('spike') || target.kind === 'sawblade') || !touchesBeam(band, target, state)) continue;
-            if (breakObstacle(state, target, impacts)) {
+            if (!touchesBeam(band, target, state)) continue;
+            if (breakObstacle(state, target, impacts, true, true)) {
               impacts.push({ type: 'luffy_punch', ...positionOf(target, state), detail: 'hit' });
             }
           }
@@ -1804,18 +1796,18 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
         return 0.58;
       }
       for (let i = 0; i < 3; i += 1) {
-        band('fist', aim(4), i * 0.15, 20, origin, (o) => i === 2 || o.kind === 'sawblade' || o.kind.endsWith('spike'));
+        band('fist', aim(4), i * 0.15, 20, origin);
       }
-      if (powered) band('impact', point(aim(6).x, 12), 0.43, 19, point(origin.x, 12));
+      if (powered) band('impact', point(aim(6).x, 12), 0.43, 28, point(origin.x, 12));
       return 0.58;
     case 'cyber-agent':
       if (isF) {
-        const closest = sim.obstacles.filter((o) => safeTarget(sim, o) && o.x >= origin.x && o.x - origin.x <= meters(18))
+        const closest = sim.obstacles.filter((o) => safeTarget(sim, o, true) && o.x >= origin.x && o.x - origin.x <= meters(18))
           .sort((a, b) => a.x - b.x)[0];
         const endpoint = closest ? positionOf(closest, sim) : aim(18);
         runtime.mark = null;
         for (let i = -1; i <= 1; i += 1) {
-          shot(runtime, 'bolt', point(origin.x, origin.y + 28 * i), endpoint, 13, (i + 1) * 0.14, 0.36, { onHit: markHit });
+          shot(runtime, 'bolt', point(origin.x, origin.y + 28 * i), endpoint, 13, (i + 1) * 0.14, 0.36, { pierces: true, onHit: markHit });
         }
         return 0.65;
       }
@@ -1843,7 +1835,7 @@ function castSecondWave(sim: SimulationState, runtime: SignatureRuntime, slot: S
     case 'shadow-ninja':
       if (isF) {
         runtime.mark = null;
-        for (const dy of [-52, 0, 65]) shot(runtime, 'slash', origin, aim(12, dy), 10, 0, 0.35, { onHit: markHit });
+        for (const dy of [-52, 0, 65]) shot(runtime, 'slash', origin, aim(12, dy), 10, 0, 0.35, { pierces: true, onHit: markHit });
         return 0.35;
       }
       {
@@ -1917,9 +1909,9 @@ function castLegacyHeroUltimate(sim: SimulationState, runtime: SignatureRuntime,
     case 'prism-king': {
       const { reach } = ULTIMATE_SHOWCASE['prism-king'];
       for (let i = 0; i < 3; i += 1) {
-        const y = Math.max(24, origin.y + i * 82);
+        const y = Math.max(24, origin.y + i * 72);
         const start = point(origin.x + i * 46, y);
-        addEffect(runtime, 'beam', shape(start, aim(reach - 18 / 24, y), 18), delay + i * 0.16, 0.29, undefined, { material: 'prism' });
+        addEffect(runtime, 'beam', shape(start, aim(reach - 38 / 24, y), 38), delay + i * 0.16, 0.29, undefined, { material: 'prism' });
       }
       return 0.61;
     }
@@ -2208,7 +2200,7 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
 }
 
 export function absorbSignatureHit(
-  sim: SimulationState, obstacle: Obstacle, prevX: number, events: GameEvent[],
+  sim: SimulationState, obstacle: Obstacle, _prevX: number, events: GameEvent[],
 ): boolean {
   const runtime = sim.signature;
   if (!runtime) return false;
@@ -2235,20 +2227,38 @@ export function absorbSignatureHit(
   if (runtime.skinId === 'naruto') return narutoTailStrike(sim, runtime, obstacle, events);
   if (runtime.skinId === 'sasuke') return breakSasukeTrap(sim, obstacle, events, 'armor-hit');
   if (runtime.skinId === 'gojo') return freezeGojoTrap(sim, runtime, obstacle);
-  if (runtime.skinId === 'zenitsu' && runtime.zenitsuDodgeAt === sim.time &&
-      (obstacle.kind === 'sawblade' || obstacle.kind.endsWith('spike'))) return true;
+  if (runtime.skinId === 'sukuna' && isDestructibleObstacle(obstacle, true)) {
+    const y = getObstacleDynamicY(obstacle, sim.time);
+    markDestroyed(sim, obstacle, events, false);
+    (runtime.sukunaCuts ??= []).push({ x: obstacle.x, y, w: obstacle.w, h: obstacle.h, at: sim.time, kind: obstacle.kind, pattern: 'cross' });
+    return true;
+  }
+  if (runtime.skinId === 'levi' && isDestructibleObstacle(obstacle, true)) {
+    cutLeviObstacle(sim, obstacle, events, 'counter');
+    return true;
+  }
+  if (runtime.skinId === 'jinwoo' && isDestructibleObstacle(obstacle, true)) {
+    const impact = positionOf(obstacle, sim);
+    markDestroyed(sim, obstacle, events, false);
+    events.push({ type: 'jinwoo_minion', ...impact, w: obstacle.w, h: obstacle.h, detail: 'igris' });
+    return true;
+  }
+  if (runtime.skinId === 'zenitsu' || runtime.skinId === 'zoro' || runtime.skinId === 'saitama' || runtime.skinId === 'dan-brawler') {
+    if (!isDestructibleObstacle(obstacle, true)) return false;
+    markDestroyed(sim, obstacle, events, true);
+    sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.24);
+    return true;
+  }
   if (!runtime.charges) return false;
+  if (!isDestructibleObstacle(obstacle, true)) return false;
   const p = sim.player;
-  const fromFront = prevX + p.size / 2 <= obstacle.x + obstacle.w / 2;
   if (runtime.skinId === 'cyber-agent') {
-    if (obstacle.kind !== 'sawblade' && obstacle.kind !== 'overhead_beam') return false;
     const origin = playerCenter(sim);
-    shot(runtime, 'bolt', origin, point(origin.x + meters(8), origin.y), 13, 0, 0.22);
-  } else if (!fromFront || obstacle.kind === 'overhead_beam') {
-    return false;
+    shot(runtime, 'bolt', origin, point(origin.x + meters(8), origin.y), 13, 0, 0.22, { pierces: true });
   }
   runtime.charges -= 1;
   runtime.ignored.add(obstacle.id);
+  markDestroyed(sim, obstacle, events, true);
   p.flashTimer = 0.14;
   sim.shakeTrauma = Math.max(sim.shakeTrauma, 0.24);
   events.push({ type: 'invincible_start', ...playerCenter(sim), detail: 'guard' });

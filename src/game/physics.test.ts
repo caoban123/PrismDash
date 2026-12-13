@@ -509,7 +509,7 @@ const HOLLOW_PURPLE_ONCE: InputCommand = {
   activeGestureName: 'run',
 };
 
-test('Kamehameha destroys obstacles inside its exact visual 20m capsule, spares above-beam threats, collectibles, moving platforms, standing block, and distant obstacles', () => {
+test('Kamehameha destroys obstacles inside its exact visual 20m capsule (including moving platforms ahead), spares above-beam threats, collectibles, standing block, and distant obstacles', () => {
   const sim = createSimulation(0);
   sim.ammo = 3;
   // Place player standing on top of a safe block (x: 0..200, h: 40) -> beam centerY = 62, halfH = 68 (top = 130)
@@ -524,7 +524,7 @@ test('Kamehameha destroys obstacles inside its exact visual 20m capsule, spares 
     { id: 'mid_in_beam_saw', kind: 'sawblade', x: 340, y: 95, w: 64, h: 64 },
     { id: 'above_beam_saw', kind: 'sawblade', x: 340, y: 155, w: 64, h: 64 },
     { id: 'keep_coin', kind: 'coin', x: 170, y: 90, w: 36, h: 36 },
-    { id: 'keep_bridge', kind: 'moving_platform', x: 220, y: 80, w: 120, h: 28 },
+    { id: 'ahead_bridge', kind: 'moving_platform', x: 220, y: 80, w: 120, h: 28 },
     { id: 'far_spike', kind: 'spike', x: 1100, y: 0, w: 52, h: 52 },
   ];
 
@@ -545,10 +545,10 @@ test('Kamehameha destroys obstacles inside its exact visual 20m capsule, spares 
   assert.equal(sim.obstacles.find((o) => o.id === 'mid_in_beam_saw')?.destroyed, true, 'Obstacle inside visual capsule must be shattered');
   assert.equal(sim.obstacles.find((o) => o.id === 'above_beam_saw')?.destroyed, undefined, 'Obstacle floating above rendered beam must NOT be destroyed');
   assert.equal(sim.obstacles.find((o) => o.id === 'keep_coin')?.destroyed, undefined, 'Coins must not be destroyed');
-  assert.equal(sim.obstacles.find((o) => o.id === 'keep_bridge')?.destroyed, undefined, 'Moving platforms must not be destroyed');
+  assert.equal(sim.obstacles.find((o) => o.id === 'ahead_bridge')?.destroyed, true, 'Moving platforms ahead inside beam must be destroyed');
   assert.equal(sim.obstacles.find((o) => o.id === 'far_spike')?.destroyed, undefined, 'Distant obstacle outside 20m must stay intact');
-  assert.equal(destroyEvents, 3);
-  assert.equal(sim.obstaclesDestroyed, 3);
+  assert.equal(destroyEvents, 4);
+  assert.equal(sim.obstaclesDestroyed, 4);
 });
 
 test('Kamehameha exact 1:1 capsule hitbox has zero overhang past front rounded nosecone or vertical rim', () => {

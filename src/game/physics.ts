@@ -298,7 +298,7 @@ function sweptCircleHitsRect(
 
 export function isDestructibleObstacle(
   obs: Obstacle,
-  includeMovingPlatforms = false
+  includeMovingPlatforms = true
 ): boolean {
   if (obs.shadowCrushUntil !== undefined) return false;
   return (
@@ -1151,7 +1151,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
               ? '#4ade80'
               : undefined;
       for (const obs of state.obstacles) {
-        if (obs.destroyed || !isDestructibleObstacle(obs, isTitanF)) continue;
+        if (obs.destroyed || !isDestructibleObstacle(obs, true)) continue;
         if (obs.x + obs.w < cap.startX || obs.x > cap.endX) continue;
         const obsY = getObstacleDynamicY(obs, state.time);
         // Never shatter a solid block/platform the player is actively standing on top of
@@ -1249,7 +1249,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         );
 
         for (const obs of state.obstacles) {
-          if (obs.destroyed || !isDestructibleObstacle(obs, !state.titanUltimate)) continue;
+          if (obs.destroyed || !isDestructibleObstacle(obs, true)) continue;
           if (obs.x + obs.w < minX || obs.x > maxX) continue;
           const obsY = getObstacleDynamicY(obs, state.time);
           if (obsY > maxY || obsY + obs.h < -20) continue;
