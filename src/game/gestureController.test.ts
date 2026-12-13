@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { GESTURE_FEATURE_COUNT, writeGestureFeatures } from './gestureFeatures';
 import {
   ACTION_DOUBLE_JUMP,
   ACTION_DUCK,
@@ -18,7 +20,47 @@ import {
   shouldMirrorInferFrame,
 } from './robustGestureBrain';
 
-test('V2 6-class GestureBrain mapping: run, 1-finger jump, 2-finger double_jump, open-palm duck', () => {
+test('V3 weights match the feature count and six-class gesture output', () => {
+  const asset = new URL('../../public/assets/aistudio/v3/gesture_weights.js', import.meta.url);
+  const source = readFileSync(asset, 'utf8');
+  const weights = JSON.parse(source.slice(source.indexOf('{')).trim().replace(/;$/, ''));
+  const layers = [
+    ['layer1', 128, GESTURE_FEATURE_COUNT],
+    ['layer2', 64, 128],
+    ['output', GESTURE_CLASS_NAMES.length, 64],
+  ] as const;
+  for (const [name, outputs, inputs] of layers) {
+    const matrix: number[][] = weights[`${name}.weight`];
+    assert.equal(matrix.length, outputs);
+    assert.ok(matrix.every((row) => row.length === inputs && row.every(Number.isFinite)));
+    assert.equal(weights[`${name}.bias`].length, outputs);
+  }
+});
+
+test('V3 writes rotated coordinates, original orientation and finger straightness in training order', () => {
+  const hand = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 }));
+  hand[9].x = 0.5;
+  hand[4].x = hand[2].x = 0.25;
+  hand[4].y = 0.25;
+  hand[5].x = 0.25;
+  hand[6].x = 0.5;
+  hand[8].x = 1;
+  hand[18].x = 0.75;
+  hand[20].x = 0.5;
+  const features = new Float64Array(GESTURE_FEATURE_COUNT);
+  writeGestureFeatures(hand, features);
+  assert.equal(features.length, 49);
+  assert.ok(features.every(Number.isFinite));
+  assert.ok(Math.abs(features[18]) < 1e-10);
+  assert.equal(features[19], -0.5);
+  assert.deepEqual(Array.from(features.slice(42)), [1, 0, 0, 1, 0, 0, -1]);
+
+  writeGestureFeatures(hand.map(() => ({ x: 0.3, y: 0.7, z: 0 })), features);
+  assert.ok(features.slice(0, 42).every((value) => value === 0));
+  assert.deepEqual(Array.from(features.slice(42)), [1, 0, 0, 0, 0, 0, 0]);
+});
+
+test('Six-class GestureBrain mapping: run, 1-finger jump, 2-finger double_jump, open-palm duck', () => {
   assert.equal(GESTURE_CLASS_NAMES.length, 6);
   const ctrl = new UnifiedInputController({ continuousJumpHold: false });
 

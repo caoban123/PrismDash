@@ -1,4 +1,5 @@
 import type { GestureActionCode, GestureActionName, GestureBrainState, HandLandmark } from './types';
+import { GESTURE_FEATURE_COUNT, HAND_LANDMARK_COUNT, writeGestureFeatures } from './gestureFeatures';
 
 const MEDIAPIPE_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
@@ -122,7 +123,7 @@ interface FlattenedWeights {
   w3: Float32Array;
   b3: Float32Array;
   out3: number;
-  featBuf: Float32Array;
+  featBuf: Float64Array;
   h1Buf: Float32Array;
   h2Buf: Float32Array;
   outBuf: Float32Array;
@@ -144,6 +145,9 @@ function flattenMatrix(mat: number[][]): { data: Float32Array; rows: number; col
 }
 
 function buildFlattenedWeights(w: NetworkWeights): FlattenedWeights {
+  if (w['layer1.weight']?.[0]?.length !== GESTURE_FEATURE_COUNT) {
+    throw new Error(`Trọng số cử chỉ V3 phải có ${GESTURE_FEATURE_COUNT} đầu vào.`);
+  }
   const m1 = flattenMatrix(w['layer1.weight']);
   const m2 = flattenMatrix(w['layer2.weight']);
   const m3 = flattenMatrix(w['output.weight']);
@@ -159,7 +163,7 @@ function buildFlattenedWeights(w: NetworkWeights): FlattenedWeights {
     w3: m3.data,
     b3: Float32Array.from(w['output.bias']),
     out3: m3.rows,
-    featBuf: new Float32Array(m1.cols),
+    featBuf: new Float64Array(m1.cols),
     h1Buf: new Float32Array(m1.rows),
     h2Buf: new Float32Array(m2.rows),
     outBuf: new Float32Array(m3.rows),
@@ -168,24 +172,8 @@ function buildFlattenedWeights(w: NetworkWeights): FlattenedWeights {
 }
 
 function predictProbabilitiesFast(landmarks: HandLandmark[], fw: FlattenedWeights): number[] {
-  const wristX = landmarks[WRIST].x;
-  const wristY = landmarks[WRIST].y;
   const feat = fw.featBuf;
-  let maxValue = 0;
-  for (let i = 0; i < landmarks.length; i++) {
-    const dx = landmarks[i].x - wristX;
-    const dy = landmarks[i].y - wristY;
-    feat[i * 2] = dx;
-    feat[i * 2 + 1] = dy;
-    const ax = dx < 0 ? -dx : dx;
-    const ay = dy < 0 ? -dy : dy;
-    if (ax > maxValue) maxValue = ax;
-    if (ay > maxValue) maxValue = ay;
-  }
-  const invMax = maxValue === 0 ? 1 : 1 / maxValue;
-  for (let i = 0; i < fw.in1; i++) {
-    feat[i] *= invMax;
-  }
+  writeGestureFeatures(landmarks, feat);
 
   // Layer 1 + ReLU
   const { w1, b1, in1, out1, h1Buf } = fw;
@@ -392,8 +380,8 @@ export function classifyCameraError(err: unknown): CameraErrorInfo {
 }
 
 /**
- * Ultra-low-latency desktop & mobile webcam runner using the team's exact V2 6-class window.GESTURE_WEIGHTS
- * (42 -> 128 -> 64 -> 6) with 60fps requestVideoFrameCallback capture, numHands=1 ROI tracking,
+ * Desktop and mobile webcam runner using the V3 6-class window.GESTURE_WEIGHTS
+ * (49 -> 128 -> 64 -> 6) with 60fps requestVideoFrameCallback capture, numHands=1 ROI tracking,
  * zero-frame instant action classification, and synchronous input controller push.
  */
 export class RobustGestureBrain {
@@ -1014,7 +1002,7 @@ export class RobustGestureBrain {
 
     const landmarks = this.findControlHandFast(result, now);
 
-    if (landmarks === null) {
+    if (landmarks?.length !== HAND_LANDMARK_COUNT) {
       this.state.handFound = false;
       this.state.className = '';
       this.state.classIndex = -1;
