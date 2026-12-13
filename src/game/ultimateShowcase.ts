@@ -18,7 +18,7 @@ export const ULTIMATE_SHOWCASE = {
   'steve-miner': { reach: STEVE.tnt.reach, charge: STEVE.tnt.charge },
   vegeta: { reach: 78, radius: 3, charge: 0.65 },
   'dan-brawler': { reach: 9, radius: 4, charge: 0.32 },
-  luffy: { reach: 24, wave: 16, charge: LUFFY.haki.charge },
+  luffy: { reach: LUFFY.roc.reach, charge: LUFFY.roc.charge },
   'cyber-agent': { reach: 29, radius: 2, charge: 0.32 },
   zenitsu: { reach: ZENITSU.dragon.reach, charge: ZENITSU.dragon.charge },
   tanjiro: { reach: TANJIRO.sun.reach, charge: TANJIRO.sun.charge },
@@ -41,7 +41,7 @@ export const ULTIMATE_SHOWCASE = {
 export type ShowcaseMaterial = 'void' | 'star' | 'embers' | 'meteor' | 'shards' | 'flash'
   | 'heat' | 'haki' | 'ion' | 'thunder' | 'sun' | 'wind' | 'steel' | 'jade' | 'ink'
   | 'indra' | 'gold' | 'cables' | 'genki' | 'pressure' | 'fuga' | 'rupture' | 'steam' | 'shadows' | 'prism'
-  | 'rubber' | 'luffy-impact' | 'luffy-bounce'
+  | 'rubber' | 'luffy-impact' | 'luffy-bounce' | 'luffy-gatling' | 'luffy-roc' | 'luffy-whip' | 'luffy-kaminari' | 'luffy-thunder'
   | 'tanjiro-water' | 'tanjiro-wheel' | 'tanjiro-rise' | 'tanjiro-dawn'
   | 'naruto-clone' | 'naruto-wind' | 'naruto-vortex' | 'naruto-chakra-wind' | 'naruto-chakra-vortex' | 'naruto-fox'
   | 'zoro-cannon' | 'zoro-asura' | 'zoro-haki' | 'zoro-king'

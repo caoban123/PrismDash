@@ -149,9 +149,10 @@ function resolvePalette(skin: CubeSkin, transformed: boolean): EffectivePalette 
       p.topShade = '#cbd5e1';
       p.bottom = '#e2e8f0';
       p.bottomShade = '#94a3b8';
-      p.accent = '#c084fc';
+      p.accent = '#fff9dc';
       p.eye = '#ef4444';
       p.prop = '#fde047';
+      p.shoes = '#f8fafc';
       break;
     case 'naruto':
       p.hair = '#facc15';
@@ -445,7 +446,8 @@ export function drawPixelCharacter(
   } = options;
   const time = Number.isFinite(rawTime) && rawTime > 0 ? rawTime : 0;
 
-  const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku' && skin.variant !== 'miner';
+  const isWarning = invincible && invincibleTimeLeft < 2.5 && skin.variant !== 'goku' &&
+    skin.variant !== 'miner' && skin.variant !== 'luffy';
   const warningBlink = isWarning && Math.floor(time * 16) % 2 === 0;
   const isTransformed = invincible && !warningBlink;
   const wave = Math.round(Math.sin(time * (anim === 'run' ? 18 : 6.5)));
@@ -1253,9 +1255,9 @@ function drawTorso(
       rect(x + 2, y, 2, 4, p.skin);
       px(x + 3, y + 1, '#d97757'); // X-scar hint
       px(x + 2, y + 2, '#d97757');
-      px(x + 1, y + 2, '#facc15'); // gold vest button
-      px(x + 4, y + 2, '#facc15');
-      rect(x, y + 4, 6, 1, isTransformed ? '#c084fc' : '#facc15'); // waist sash
+      px(x + 1, y + 2, isTransformed ? '#fff9dc' : '#facc15');
+      px(x + 4, y + 2, isTransformed ? '#fff9dc' : '#facc15');
+      rect(x, y + 4, 6, 1, isTransformed ? '#fff9dc' : '#facc15');
       rect(x, y + 5, 6, 1, p.bottom);
       break;
     }
@@ -1706,6 +1708,17 @@ function drawHead(
       break;
     }
     case 'luffy': {
+      if (isTransformed) {
+        rect(x, y, 8, 2, p.hair);
+        rect(x, y + 1, 2, 3, p.hairShade);
+        rect(x + 7, y + 1, 1, 3, p.hairShade);
+        rect(x + 1, y - 2, 6, 2, p.hair);
+        rect(x + 2, y - 3, 2, 2, '#ffffff');
+        rect(x + 5, y - 4, 2, 3, '#ffffff');
+        px(x + 7, y - 2, '#eef2ff');
+        px(x + 4, y - 1, '#cbd5e1');
+        break;
+      }
       // Iconic wide golden-yellow Straw Hat with red ribbon band (matches screenshot 2!)
       rect(x, y + 1, 8, 2, p.hair); // messy black hair underneath
       rect(x, y + 2, 2, 3, p.hairShade);
@@ -1715,7 +1728,7 @@ function drawHead(
       px(x - 2, y, '#eab308');
       px(x + 9, y, '#fef08a');
       // Red hat ribbon band
-      rect(x, y - 1, 8, 1, isTransformed ? '#c084fc' : '#dc2626');
+      rect(x, y - 1, 8, 1, '#dc2626');
       // Straw hat crown dome
       rect(x, y - 3, 8, 2, '#facc15');
       rect(x + 1, y - 3, 6, 1, '#fef08a');
@@ -2015,7 +2028,7 @@ function buildDuckSprite(
   } else if (variant === 'goku') {
     rect(11, ty, 2, 4, '#1d4ed8');
   } else if (variant === 'luffy') {
-    rect(10, ty, 2, 4, isTransformed ? '#c084fc' : '#facc15');
+    rect(10, ty, 2, 4, isTransformed ? '#fff9dc' : '#facc15');
   } else if (variant === 'adam' || variant === 'eva') {
     rect(6, ty + 1, 5, 3, p.bottom);
   }

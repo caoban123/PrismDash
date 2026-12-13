@@ -780,6 +780,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
   const isGodMode = isInvincible || isTraining;
   const steveFlying = signature?.skinId === 'steve-miner' && state.invincibleTimer > 0;
   const marioStar = signature?.skinId === 'plumber-hero' && state.invincibleTimer > 0;
+  const luffyGear = signature?.skinId === 'luffy' && state.invincibleTimer > 0;
   const hoverHeight = steveFlying ? STEVE.creative.lift : 0;
   const hasPitProtection = steveFlying || marioStar || (isGodMode && (!state.titanUltimate || isTraining || state.invincibleTimer > 0));
   const smashColor = isErenFoundingTitan ? '#4ade80' : isArminColossalTitan ? '#fb923c' : isInvincible ? '#facc15' : '#2ceaa3';
@@ -1501,7 +1502,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
         p.y <= topY + 8;
 
       if (landingOnTop || ridingMovingDown) {
-        if ((steveFlying || marioStar) && absorbSignatureHit(state, obs, prevX, events)) continue;
+        if ((steveFlying || marioStar || luffyGear) && absorbSignatureHit(state, obs, prevX, events)) continue;
         p.y = topY;
         p.vy = 0;
         landed = true;

@@ -9,7 +9,7 @@ import { drawUltimateAtmosphere, drawUltimateWorldAccent, hasUltimateArt, ultima
 import { drawShowcaseEffect, drawShowcaseRegion } from './ultimateMaterialVfx';
 import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
 import { LUFFY } from './luffy';
-import { drawLuffyGear, drawLuffySkill } from './luffyVfx';
+import { drawLuffyGear, drawLuffyIntro, drawLuffySkill, drawLuffySky, drawLuffyToonPuff, luffyToonPose } from './luffyVfx';
 import { ZENITSU } from './zenitsu';
 import { drawZenitsuSkills } from './zenitsuVfx';
 import { TANJIRO } from './tanjiro';
@@ -505,9 +505,9 @@ test('Brawler needs the final punch for blocks and lifts his body on the uppercu
   assert.ok(uppercut.player.y > 85);
 });
 
-test('Luffy hits only along his reaching fist and jumps higher in Gear 5', () => {
+test('Luffy respects Gatling range and jumps higher in Gear 5', () => {
   const near = target('near', 310);
-  const far = target('far', 460);
+  const far = target('far', 44 + LUFFY.jet.reach * 24 + 5);
   const luffy = fixture('luffy', near, far);
   advance(luffy, 0.48, fire);
   assert.equal(near.destroyed, true);
@@ -1368,7 +1368,7 @@ test('Final Flash locks height for 0.65s and only hits its 78m corridor', () => 
 test('Showcase materials draw warnings and active textures with finite Canvas geometry', () => {
   const materials = new Set<string>();
   for (const id of Object.keys(ULTIMATE_SHOWCASE)) {
-    if (['dan-brawler', 'levi', 'steve-miner', 'plumber-hero', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
+    if (['dan-brawler', 'levi', 'luffy', 'steve-miner', 'plumber-hero', 'zenitsu', 'eren', 'armin', 'naruto', 'zoro', 'saitama', 'sukuna', 'jinwoo', 'goku'].includes(id)) continue;
     const state = fixture(id);
     const warnings = new Set<string>();
     stepSimulation(state, 1 / 120, ultimate);
@@ -1394,8 +1394,8 @@ test('Showcase materials draw warnings and active textures with finite Canvas ge
     }
     assert.ok(warnings.size > 0);
   }
-  assert.deepEqual([...materials].sort(), ['flash', 'gold', 'haki', 'indra', 'ink', 'ion',
-    'luffy-impact', 'prism', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
+  assert.deepEqual([...materials].sort(), ['flash', 'gold', 'indra', 'ink', 'ion',
+    'prism', 'steel', 'tanjiro-rise', 'tanjiro-wheel', 'void']);
 
   for (const material of ['heat', 'cables', 'thunder', 'rupture', 'steam'] as const) {
     let depth = 0;
@@ -1449,40 +1449,82 @@ test('Long-range cuts reach the new end and preserve a target beyond it', () => 
   assert.ok(!outside.destroyed && !above.destroyed);
 });
 
-test('Luffy snaps Jet Pistol once and the returning hand does not hit new targets', () => {
-  const luffy = fixture('luffy', target('forward', 292));
+test('Jet Gatling delivers seven punches to low and middle lanes within 25m', () => {
+  const spike = target('low', 150);
+  const air = target('mid', 44 + LUFFY.jet.reach * 24 - 8, 105, 'sawblade');
+  const above = target('above', 310, 154, 'sawblade');
+  const block = target('block', 446, 0, 'block');
+  const luffy = fixture('luffy', spike, air, above, block);
   const events = stepSimulation(luffy, 1 / 120, fire);
-  for (let i = 0; i < 37; i += 1) events.push(...stepSimulation(luffy, 1 / 120, idle));
-  assert.equal(events.filter((event) => event.type === 'rubber_release').length, 1);
-  assert.equal(luffy.obstacles[0].destroyed, true);
-  const late = target('late', 258);
-  luffy.obstacles = [late];
-  advance(luffy, 0.22);
-  assert.ok(!late.destroyed);
-  const normal = fixture('luffy');
-  const gear = fixture('luffy');
-  advance(normal, 0, fire);
-  advance(gear, 0, form);
-  advance(gear, 0, fire);
-  const a = normal.signature!.effects[0].shape;
-  const b = gear.signature!.effects[0].shape;
-  assert.equal(a.to.x - a.from.x + a.radius, LUFFY.jet.reach * 24);
-  assert.equal(b.to.x - b.from.x + b.radius, LUFFY.jet.gearReach * 24);
+  for (let i = 0; i < 30; i++) events.push(...stepSimulation(luffy, 1 / 120, idle));
+  assert.equal(events.filter((event) => event.type === 'rubber_release').length, LUFFY.jet.punchCount);
+  assert.ok(spike.destroyed && air.destroyed && !above.destroyed && !block.destroyed);
 });
 
-test('Haki strikes diagonally and releases a separate low wave even on open ground', () => {
-  const low = target('wave', 682);
-  const high = target('above-wave', 682, 125, 'sawblade');
-  const distant = target('outside', 980);
-  const luffy = fixture('luffy', low, high, distant);
-  const effects = stepSimulation(luffy, 1 / 120, ultimate);
-  const warning = luffy.signature!.effects[0];
-  assert.ok(warning.shape.from.y > warning.shape.to.y + 110);
+test('Red Roc pierces obstacles to 70m, detonates once and recoils without another hit', () => {
+  const low = target('low', 360);
+  const block = target('block', 668, 0, 'block');
+  const beam = target('beam', 910, 190, 'overhead_beam');
+  const blast = target('blast', 1630, 165, 'sawblade');
+  const distant = target('outside', 1890);
+  const luffy = fixture('luffy', low, block, beam, blast, distant);
+  const events = stepSimulation(luffy, 1 / 120, ultimate);
+  const warning = luffy.signature?.effects.find((effect) => effect.material === 'luffy-roc');
+  assert.ok(warning);
   assert.equal(warning.shape.to.x + warning.shape.radius, 44 + ULTIMATE_SHOWCASE.luffy.reach * 24);
-  for (let i = 0; i < 159; i += 1) effects.push(...stepSimulation(luffy, 1 / 120, idle));
-  assert.equal(effects.filter((event) => event.type === 'haki_impact').length, 1);
-  assert.equal(low.destroyed, true);
-  assert.ok(!high.destroyed && !distant.destroyed);
+  for (let i = 0; i < 62; i++) events.push(...stepSimulation(luffy, 1 / 120, idle));
+  assert.equal(events.filter((event) => event.type === 'haki_impact').length, 1);
+  assert.ok(low.destroyed && block.destroyed && beam.destroyed && blast.destroyed && !distant.destroyed);
+  const x = warning.shape.to.x;
+  const late = target('late', 825);
+  luffy.obstacles.push(late);
+  advance(luffy, 0.07);
+  assert.ok(warning.shape.to.x < x);
+  advance(luffy, 0.3);
+  assert.ok(!late.destroyed);
+});
+
+test('Gear 5 rubberizes contact hazards and Dawn Whip flattens its 45m sweep', () => {
+  const luffy = fixture('luffy');
+  advance(luffy, 0, form);
+  assert.equal(luffy.invincibleTimer, LUFFY.gear.duration);
+  for (const kind of ['spike', 'sawblade', 'overhead_beam', 'block'] as const) {
+    const trap = target(kind, 24, 15, kind);
+    luffy.obstacles = [trap];
+    advance(luffy, 0);
+    assert.ok(trap.destroyed && luffy.status === 'running', kind);
+  }
+  const contact = luffy.signature?.luffyToonHits?.[0];
+  assert.ok(contact?.launch);
+  const compressed = luffyToonPose(contact, contact.at + 0.063);
+  const rebounded = luffyToonPose(contact, contact.at + 0.13);
+  assert.ok(compressed.sy < 0.35 && rebounded.sy > 1.4 && rebounded.dx > 0);
+  const near = target('beam', 44 + LUFFY.whip.reach * 24 - 4, 99, 'overhead_beam');
+  const far = target('far', near.x + 10);
+  luffy.obstacles = [near, far];
+  advance(luffy, 0.32, fire);
+  assert.ok(near.destroyed && !far.destroyed);
+  assert.ok(luffy.signature?.luffyToonHits?.some((hit) => hit.obstacle.id === near.id && !hit.launch));
+});
+
+test('Kaminari clears the visible lane ahead from ground to sky', () => {
+  const luffy = fixture('luffy');
+  const width = 600;
+  const height = 420;
+  luffy.viewport = { width, height };
+  const frame = getPlayfieldFrame(width, height, luffy.player.x);
+  const right = frame.cameraX + width / frame.scale;
+  const floor = target('floor', 95);
+  const air = target('air', right - 20, frame.groundScreenY / frame.scale - 30, 'overhead_beam');
+  const outside = target('outside', right + 5, 65, 'block');
+  const above = target('above', 235, frame.groundScreenY / frame.scale + 10, 'sawblade');
+  luffy.obstacles = [floor, air, outside, above];
+  advance(luffy, 0, form);
+  advance(luffy, 0.1, ultimate);
+  assert.ok(!floor.destroyed && !air.destroyed);
+  advance(luffy, 0.46);
+  assert.ok(floor.destroyed && air.destroyed && !above.destroyed && !outside.destroyed);
+  assert.ok(luffy.signature?.effects.some((effect) => effect.material === 'luffy-thunder'));
 });
 
 test('Gear 5 emits one floor pulse per takeoff and never grants pit protection', () => {
@@ -1514,22 +1556,29 @@ test('Luffy effect animation renders a complete and bounded canvas pass', () => 
       };
     },
   }) as CanvasRenderingContext2D;
-  const luffy = fixture('luffy');
-  advance(luffy, 0, form);
-  for (const command of [fire, ultimate, { ...idle, jumpPressed: true }]) {
-    stepSimulation(luffy, 1 / 120, command);
-    for (let i = 0; i < 155; i += 1) {
-      for (const effect of luffy.signature!.effects) {
-        if (!effect.material) continue;
-        assert.equal(drawLuffySkill(ctx, luffy, effect, 20), true);
-        seen.add(effect.material);
+  for (const gear of [false, true]) {
+    const luffy = fixture('luffy', target('spike', 166));
+    if (gear) advance(luffy, 0, form);
+    for (const command of [fire, ultimate, { ...idle, jumpPressed: true }]) {
+      stepSimulation(luffy, 1 / 120, command);
+      for (let i = 0; i < 155; i += 1) {
+        for (const effect of luffy.signature!.effects) {
+          if (!effect.material) continue;
+          assert.equal(drawLuffySkill(ctx, luffy, effect, 20), true);
+          seen.add(effect.material);
+        }
+        if (gear) {
+          drawLuffyGear(ctx, luffy, 20);
+          drawLuffyIntro(ctx, luffy, 640, 420);
+          drawLuffySky(ctx, luffy, 640, 420);
+          drawLuffyToonPuff(ctx, 160, -24, i / 120);
+        }
+        assert.equal(depth, 0);
+        stepSimulation(luffy, 1 / 120, idle);
       }
-      drawLuffyGear(ctx, luffy, 20);
-      assert.equal(depth, 0);
-      stepSimulation(luffy, 1 / 120, idle);
     }
   }
-  assert.deepEqual([...seen].sort(), ['haki', 'luffy-bounce', 'luffy-impact', 'rubber']);
+  assert.deepEqual([...seen].sort(), ['luffy-bounce', 'luffy-gatling', 'luffy-impact', 'luffy-kaminari', 'luffy-roc', 'luffy-thunder', 'luffy-whip']);
 });
 
 test('Zenitsu has one real path for Flash and three distinct cuts for Thunder God', () => {

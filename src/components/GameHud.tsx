@@ -372,8 +372,8 @@ export const GameHud = memo(function GameHud({
   const ackerman = equippedSkin.id === 'levi' && invincibleActive;
   const creative = equippedSkin.id === 'steve-miner' && invincibleActive;
   const superStar = equippedSkin.id === 'plumber-hero' && invincibleActive;
-  const fireRange = equippedSkin.id === 'luffy'
-    ? `${gearFive ? LUFFY.jet.gearReach : LUFFY.jet.reach}m · tay cao su`
+  const fireRange = gearFive
+    ? `${LUFFY.whip.reach}m · đập bẹp bẫy`
     : isArminColossalNow ? `${ARMIN.sweep.reach}m · quét ngang`
       : isMonarch ? `${JINWOO.knives.reach * 2}m · hai phân thân`
         : ultraInstinct ? `${GOKU.warp.reach}m · dịch chuyển`
@@ -381,7 +381,8 @@ export const GameHud = memo(function GameHud({
             : creative ? `${STEVE.fill.reach}m · xóa khối`
               : superStar ? `${MARIO.fire.reach}m · 3 quả cầu lửa` : signature?.fire ?? '20m';
   const titan = equippedSkin.id === 'eren' ? ULTIMATE_SHOWCASE.eren : null;
-  const ultimateRange = isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
+  const ultimateRange = gearFive ? 'quét toàn màn hình phía trước'
+    : isArminColossalNow ? `${ARMIN.steam.reach}m · ${ARMIN.steam.duration}s`
     : isMonarch ? 'tia xuyên màn hình'
       : ultraInstinct ? `${GOKU.beam.reach}m · ${GOKU.beam.instinctDuration}s`
         : ackerman ? 'quét toàn màn hình' : creative ? '3 TNT · toàn màn hình'
@@ -395,7 +396,7 @@ export const GameHud = memo(function GameHud({
   const hasSkills = Boolean(kit);
   const isErenFoundingNow = equippedSkin.variant === 'eren' && invincibleActive;
   const isErenAttackNow = equippedSkin.variant === 'eren' && !invincibleActive && titanFormActive;
-  const beamLabel = isArminColossalNow
+  const beamLabel = gearFive ? 'DAWN WHIP' : isArminColossalNow
     ? 'QUÉT TAY'
     : isErenFoundingNow
       ? 'TITAN VÔ TRI'
@@ -403,7 +404,7 @@ export const GameHud = memo(function GameHud({
         ? 'BÚA CHIẾN'
         : isMonarch ? 'ẢNH BỘ' : ultraInstinct ? 'PHÁ GIÁP' : ackerman ? 'ĐẠI XOÁY'
           : creative ? '/FILL AIR' : superStar ? 'LỬA CẦU VỒNG' : kit?.beamShort ?? 'KAMEHAMEHA';
-  const beamFullName = isArminColossalNow
+  const beamFullName = gearFive ? 'Dawn Whip · Cú Đấm Khổng Lồ' : isArminColossalNow
     ? 'Quét Tay Khổng Lồ'
     : isErenFoundingNow
       ? 'Triệu Hồi Titan Vô Tri'
@@ -412,10 +413,10 @@ export const GameHud = memo(function GameHud({
         : isMonarch ? 'Ảnh Bộ · Liên Trảm' : ultraInstinct ? 'Dịch Chuyển Phá Giáp'
           : ackerman ? 'Đại Xoáy Kiếm Khí' : creative ? 'Lệnh /fill air'
             : superStar ? 'Mưa Cầu Lửa Cầu Vồng' : kit?.beamName ?? 'Kamehameha';
-  const orbLabel = gearFive ? 'BÌNH MINH' : isArminColossalNow ? 'XẢ HƠI NƯỚC'
+  const orbLabel = gearFive ? 'KAMINARI' : isArminColossalNow ? 'XẢ HƠI NƯỚC'
     : isMonarch ? 'XUNG PHONG' : ultraInstinct ? 'KAMEHAMEHA UI' : ackerman ? 'LIÊN HOÀN TRẢM'
       : creative ? '/SUMMON' : superStar ? 'MEGA SHELL' : kit?.orbShort ?? 'HƯ THỨC: TỬ';
-  const orbFullName = gearFive ? 'Đại Quyền Bình Minh' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt'
+  const orbFullName = gearFive ? 'Bắt Sét · Kaminari' : isArminColossalNow ? 'Xả Hơi Nước Thiêu Đốt'
     : isMonarch ? 'Quân Đoàn Xung Phong' : ultraInstinct ? 'Kamehameha Vô Cực'
       : ackerman ? 'Liên Hoàn Trảm Toàn Màn Hình' : creative ? 'Mưa TNT & Sét · /summon'
         : superStar ? 'Mai Rùa Khổng Lồ' : kit?.orbName ?? 'Hư Thức: Tử';
@@ -614,7 +615,7 @@ export const GameHud = memo(function GameHud({
           }}
           title={
             invincibleActive
-              ? gearFive ? `Gear 5 · Nhảy từ sàn tạo xung ${LUFFY.gear.bounceReach}m`
+              ? gearFive ? 'Gear 5 · Bật văng bẫy khi chạm. F đập bẹp, Q ném sét.'
                 : equippedSkin.id === 'zenitsu' ? 'Cúi để lướt né, rồi bấm F phản kích. Hồi lượt né khi đáp đất.'
                 : equippedSkin.id === 'naruto' ? `F thêm một phân thân trên cao. Q mở rộng bán kính xoáy lên ${NARUTO.wind.chakraBlastRadius}m.`
                 : equippedSkin.id === 'zoro' ? 'A Tu La phủ Haki. Cả ba đường kiếm đều quét rộng hơn.'

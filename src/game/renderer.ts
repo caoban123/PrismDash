@@ -14,7 +14,8 @@ import {
 } from './erenVfx';
 import { GojoCutInEffect } from './gojoCutIn';
 import { drawSignatureSkills } from './signatureSkillVfx';
-import { drawLuffyGear } from './luffyVfx';
+import { LUFFY } from './luffy';
+import { drawLuffyGear, drawLuffyIntro, drawLuffySky, drawLuffyToonPuff, luffyToonPose } from './luffyVfx';
 import { drawTanjiroEmbers } from './tanjiroVfx';
 import { TANJIRO } from './tanjiro';
 import { NARUTO } from './naruto';
@@ -37,7 +38,7 @@ import { MARIO } from './mario';
 import { drawMarioStarSky, marioHue } from './marioVfx';
 import { drawUltimateAtmosphere, drawUltimateWorldAccent } from './ultimateEffects';
 import { drawShowcaseRegion } from './ultimateMaterialVfx';
-import { ULTIMATE_SHOWCASE, usesLegacyFireAndForm } from './ultimateShowcase';
+import { usesLegacyFireAndForm } from './ultimateShowcase';
 import { HeroCutInEffect } from './heroCutIn';
 import { BIOMES, CUBE_SKINS, TILE } from './levels';
 import { drawPixelCharacter, type PixelAnimState } from './pixelCharacter';
@@ -706,8 +707,20 @@ export class PrismDashRenderer {
           this.spawnShockwave(ev.x, ev.y, 95, '#f2cd57', 0.36);
           break;
         case 'gear_awaken':
-          this.spawnCallout(ev.x, ev.y + 58, 'GEAR 5 · NIKA', '#fff8e6');
           this.spawnShockwave(ev.x, ev.y, 104, '#e3ebff', 0.36);
+          break;
+        case 'luffy_punch':
+          if (ev.detail === 'hit') {
+            this.spawnShockwave(ev.x, ev.y, 43, '#ef4444', 0.15);
+            for (let i = 0; i < 6; i++) {
+              this.spawnParticle(ev.x, ev.y, -150 + Math.random() * 310, 45 + Math.random() * 170,
+                2 + Math.random() * 3, 0.20, i % 2 ? '#ef4444' : '#111827', 'shard');
+            }
+          }
+          break;
+        case 'haki_impact':
+          this.spawnShockwave(ev.x, ev.y, 171, '#ef4444', 0.28);
+          this.spawnShockwave(ev.x, ev.y, 126, '#f97316', 0.21);
           break;
         case 'jump':
           for (let i = 0; i < 6; i++) {
@@ -2331,7 +2344,7 @@ export class PrismDashRenderer {
     };
     const ultimateCutIn = formStrikeCutIn ?? signatureUltimate ?? legacyUltimate;
     const compactCutIn = skin.id === 'goku' || skin.id === 'levi' || skin.id === 'steve-miner' || skin.id === 'armin' ||
-      skin.id === 'plumber-hero';
+      skin.id === 'plumber-hero' || skin.id === 'luffy';
     const marioStar = skin.id === 'plumber-hero' && sim.invincibleTimer > 0;
 
     // Beat pulse (0..1 sawtooth decay synced to BPM)
@@ -2361,6 +2374,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'goku' && sim.invincibleTimer > 0) drawGokuSky(ctx, sim, width, groundScreenY);
     if (phase !== 'title' && skin.id === 'levi' && sim.invincibleTimer > 0) drawLeviWind(ctx, sim, width, height);
     if (phase !== 'title' && marioStar) drawMarioStarSky(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'luffy' && sim.invincibleTimer > 0) drawLuffySky(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'sukuna' && sim.invincibleTimer > 0) {
       drawSukunaShrine(ctx, sim, width, height, groundScreenY);
     }
@@ -2467,6 +2481,24 @@ export class PrismDashRenderer {
         ctx.translate(-centerX, -centerY);
         this.drawObstacle(ctx, obstacle, cameraX, launch.at, biome, beatPulse);
         ctx.restore();
+      }
+      for (const hit of sim.signature?.luffyToonHits ?? []) {
+        const { obstacle } = hit;
+        const pose = luffyToonPose(hit, sim.time);
+        const cx = obstacle.x + obstacle.w * 0.5 - cameraX;
+        const cy = -obstacle.y - obstacle.h * 0.5;
+        const x = cx + pose.dx;
+        const y = cy + pose.dy;
+        if (x + obstacle.w + 85 < 0 || x - obstacle.w - 85 > width / scale) continue;
+        ctx.save();
+        ctx.globalAlpha = pose.alpha;
+        ctx.translate(x, y);
+        ctx.rotate(pose.angle);
+        ctx.scale(pose.sx, pose.sy);
+        ctx.translate(-cx, -cy);
+        this.drawObstacle(ctx, obstacle, cameraX, hit.at, biome, beatPulse);
+        ctx.restore();
+        drawLuffyToonPuff(ctx, x, y, sim.time - hit.at);
       }
 
       // Resolve current pixel-art animation state for player & afterimages
@@ -3030,8 +3062,8 @@ export class PrismDashRenderer {
       if (skin.skills.showGojoCutIn) {
         this.gojoCutIn.render(ctx, width, height, ultimateCutIn, this.ambientTime);
       } else {
-        const gearPunch = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
-          effect.gear && (effect.material === 'haki' || effect.material === 'luffy-impact'));
+        const kaminari = skin.id === 'luffy' && sim.signature?.effects.some((effect) =>
+          effect.material === 'luffy-kaminari' || effect.material === 'luffy-thunder');
         const kuramaWind = skin.id === 'naruto' && sim.signature?.effects.some((effect) => effect.material === 'naruto-chakra-vortex');
         const asuraHaki = skin.id === 'zoro' && sim.signature?.effects.some((effect) => effect.material === 'zoro-haki');
         const hellFuga = sim.signature?.effects.some((effect) => effect.material === 'sukuna-hell-arrow' || effect.material === 'sukuna-hell-column');
@@ -3086,9 +3118,11 @@ export class PrismDashRenderer {
         } : kuramaWind ? {
           chargeMain: 'KURAMA · TỤ CHAKRA', chargeSub: 'NARUTO UZUMAKI', main: 'RASENSHURIKEN CỬU VĨ',
           sub: `ĐIỂM NỔ ${NARUTO.wind.reach}M · XOÁY ${NARUTO.wind.chakraBlastRadius}M`,
-        } : gearPunch ? {
-          chargeMain: 'GEAR 5 · TỤ LỰC', chargeSub: 'LUFFY MŨ RƠM', main: 'ĐẠI QUYỀN BÌNH MINH',
-          sub: `GEAR 5 · ${ULTIMATE_SHOWCASE.luffy.reach}M + SÓNG ${ULTIMATE_SHOWCASE.luffy.wave}M`,
+        } : skin.id === 'luffy' ? {
+          compact: true,
+          chargeMain: kaminari ? 'GEAR 5 · TÓM SÉT' : 'RED ROC · BỌC HAKI', chargeSub: 'LUFFY MŨ RƠM',
+          main: kaminari ? 'BẮT SÉT · KAMINARI' : 'RED ROC · HỎA QUYỀN',
+          sub: kaminari ? 'GEAR 5 · THẦN MẶT TRỜI NIKA' : `HỎA QUYỀN KHỔNG LỒ · ${LUFFY.roc.reach}M`,
         } : undefined);
       }
     }
@@ -3098,6 +3132,7 @@ export class PrismDashRenderer {
     if (phase !== 'title' && skin.id === 'goku') drawGokuAwaken(ctx, sim, cameraX, scale, groundScreenY);
     if (phase !== 'title' && skin.id === 'levi') drawLeviScreen(ctx, sim, width, height);
     if (phase !== 'title' && skin.id === 'steve-miner') drawSteveCreative(ctx, sim, width, height);
+    if (phase !== 'title' && skin.id === 'luffy') drawLuffyIntro(ctx, sim, width, height);
 
     // Eren-only [B] Founding Titan anime hand-bite cut-in matching [Q]
     if (

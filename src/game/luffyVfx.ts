@@ -1,5 +1,6 @@
 import type { SkillEffect } from './signatureSkills';
 import type { SimulationState } from './types';
+import { LUFFY, type LuffyToonHit } from './luffy';
 import { drawMaterialDust } from './ultimateMaterialVfx';
 
 const TAU = Math.PI * 2;
@@ -29,9 +30,9 @@ function drawArm(ctx: CanvasRenderingContext2D, x: number, y: number, len: numbe
   if (len < 14) return;
   const width = r * (coated ? 0.78 : 0.46);
   const shade = ctx.createLinearGradient(0, -width, 0, width);
-  shade.addColorStop(0, coated ? '#3b3048' : gear ? '#fff9ea' : '#f2ad71');
-  shade.addColorStop(0.42, coated ? '#6f3e49' : gear ? '#ecd0bd' : '#e18b54');
-  shade.addColorStop(1, coated ? '#130e1d' : gear ? '#957d94' : '#9b3c31');
+  shade.addColorStop(0, coated ? '#252938' : gear ? '#ffffff' : '#f2ad71');
+  shade.addColorStop(0.42, coated ? '#501d29' : gear ? '#fff8e3' : '#e18b54');
+  shade.addColorStop(1, coated ? '#111827' : gear ? '#aebdd9' : '#9b3c31');
   ctx.save();
   ctx.translate(x, y);
   ctx.beginPath();
@@ -43,12 +44,12 @@ function drawArm(ctx: CanvasRenderingContext2D, x: number, y: number, len: numbe
   ctx.fillStyle = shade;
   ctx.fill();
   ctx.lineWidth = Math.max(1.4, width * 0.09);
-  ctx.strokeStyle = coated ? '#432039' : '#713a32';
+  ctx.strokeStyle = coated ? '#451321' : gear ? '#899abb' : '#713a32';
   ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(-len * 0.81, bend * 0.46 - width * 0.27);
   ctx.bezierCurveTo(-len * 0.50, bend - width * 0.24, -len * 0.22, bend - width * 0.10, -r * 0.73, -width * 0.42);
-  ctx.strokeStyle = coated ? '#a46365' : '#ffd4a9';
+  ctx.strokeStyle = coated ? '#db5c5a' : gear ? '#ffffff' : '#ffd4a9';
   ctx.lineWidth = 1.35;
   ctx.stroke();
   ctx.restore();
@@ -56,10 +57,10 @@ function drawArm(ctx: CanvasRenderingContext2D, x: number, y: number, len: numbe
 
 function drawKnuckles(ctx: CanvasRenderingContext2D, r: number, coated: boolean, gear: boolean): void {
   const diffuse = ctx.createLinearGradient(-r * 0.42, -r, r * 0.55, r * 0.75);
-  diffuse.addColorStop(0, coated ? gear ? '#f4dfdf' : '#977181' : gear ? '#fff9df' : '#ffe3ae');
-  diffuse.addColorStop(0.38, coated ? gear ? '#67516b' : '#403143' : '#e79c67');
-  diffuse.addColorStop(0.78, coated ? '#1a1422' : '#9d4d45');
-  diffuse.addColorStop(1, coated ? '#523141' : '#b9674b');
+  diffuse.addColorStop(0, coated ? '#c16d66' : gear ? '#ffffff' : '#ffe3ae');
+  diffuse.addColorStop(0.38, coated ? '#403143' : gear ? '#fff8e3' : '#e79c67');
+  diffuse.addColorStop(0.78, coated ? '#111827' : gear ? '#d9e5fe' : '#9d4d45');
+  diffuse.addColorStop(1, coated ? '#472030' : gear ? '#a8b9da' : '#b9674b');
   ctx.beginPath();
   ctx.moveTo(-r * 0.83, -r * 0.54);
   ctx.bezierCurveTo(-r * 0.55, -r * 0.91, -r * 0.14, -r * 0.89, r * 0.24, -r * 0.77);
@@ -69,7 +70,7 @@ function drawKnuckles(ctx: CanvasRenderingContext2D, r: number, coated: boolean,
   ctx.closePath();
   ctx.fillStyle = diffuse;
   ctx.fill();
-  ctx.strokeStyle = coated ? '#321424' : '#713a30';
+  ctx.strokeStyle = coated ? '#321424' : gear ? '#9aabce' : '#713a30';
   ctx.lineWidth = Math.max(1.2, r * 0.065);
   ctx.stroke();
   for (let i = 0; i < 4; i += 1) {
@@ -78,7 +79,7 @@ function drawKnuckles(ctx: CanvasRenderingContext2D, r: number, coated: boolean,
     ctx.beginPath();
     ctx.moveTo(x - r * 0.36, y + r * 0.05);
     ctx.quadraticCurveTo(x - r * 0.02, y - r * 0.13, x + r * 0.20, y + r * 0.02);
-    ctx.strokeStyle = coated ? '#ae7b81' : '#ffd2a0';
+    ctx.strokeStyle = coated ? '#ae7b81' : gear ? '#f6fbff' : '#ffd2a0';
     ctx.lineWidth = Math.max(0.9, r * 0.037);
     ctx.globalAlpha = 0.35 + i * 0.065;
     ctx.stroke();
@@ -88,7 +89,7 @@ function drawKnuckles(ctx: CanvasRenderingContext2D, r: number, coated: boolean,
   ctx.moveTo(-r * 0.31, r * 0.41);
   ctx.bezierCurveTo(-r * 0.19, r * 0.12, r * 0.24, r * 0.03, r * 0.42, r * 0.29);
   ctx.bezierCurveTo(r * 0.49, r * 0.58, r * 0.11, r * 0.71, -r * 0.18, r * 0.69);
-  ctx.fillStyle = coated ? '#604152' : '#b8624c';
+  ctx.fillStyle = coated ? '#604152' : gear ? '#dee9ff' : '#b8624c';
   ctx.fill();
 }
 
@@ -96,17 +97,19 @@ function drawPunch(ctx: CanvasRenderingContext2D, sim: SimulationState, effect: 
   const p = sim.player;
   const shoulderX = p.x + p.size * 0.78 - camera;
   const shoulderY = -p.y - p.height * 0.60;
-  const coated = effect.material === 'haki';
+  const roc = effect.material === 'luffy-roc';
+  const coated = !effect.gear;
   const charge = effect.stage === 'warning';
   const elapsed = Math.max(0, effect.age - effect.delay);
   const t = clamp(elapsed / effect.duration);
   const windup = charge ? clamp(effect.age / effect.delay) : 1;
   const r = effect.shape.radius * (charge ? 0.55 + windup * 0.45 : 1);
-  const x = charge ? shoulderX - r * (coated ? 0.55 : 0.34) : effect.shape.to.x - camera;
-  const y = charge ? shoulderY - (coated ? r * (0.8 + windup) : r * 0.3) : -effect.shape.to.y;
+  const x = charge ? shoulderX - r * 0.39 : effect.shape.to.x - camera;
+  const y = charge ? shoulderY - r * (roc ? 0.32 : 0.1) : -effect.shape.to.y;
   const length = Math.hypot(x - shoulderX, y - shoulderY);
-  const angle = charge ? (coated ? -0.26 : 0) : Math.atan2(y - shoulderY, x - shoulderX);
-  if (charge && coated) {
+  const angle = charge ? -0.15 : Math.atan2(y - shoulderY, x - shoulderX);
+  if (charge && !roc) return;
+  if (charge && roc) {
     // A broken ground guide identifies the locked path while the fist is still overhead.
     ctx.save();
     ctx.strokeStyle = '#f5856d';
@@ -120,21 +123,35 @@ function drawPunch(ctx: CanvasRenderingContext2D, sim: SimulationState, effect: 
   }
   ctx.translate(x, y);
   ctx.rotate(angle);
-  if (coated) {
+  if (roc) {
     const heat = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.9);
-    heat.addColorStop(0, '#ff3d5777');
-    heat.addColorStop(0.56, '#ae294348');
-    heat.addColorStop(1, '#300d2100');
+    heat.addColorStop(0, '#fff0aacc');
+    heat.addColorStop(0.56, '#ff54168a');
+    heat.addColorStop(1, '#a1231900');
     ctx.fillStyle = heat;
     ctx.fillRect(-r * 1.9, -r * 1.9, r * 3.8, r * 3.8);
+    for (let i = 0; i < 18; i++) {
+      const jitter = noise(i + 6);
+      const back = r * 0.35 + noise(i + 37) * Math.max(r, length * 0.62);
+      const yy = (jitter - 0.5) * r * 2.65;
+      const wave = Math.sin(effect.age * 30 + i);
+      ctx.globalAlpha = 0.3 + 0.70 * jitter;
+      ctx.strokeStyle = i % 4 ? '#f97316' : '#fff0a0';
+      ctx.lineWidth = 1.5 + jitter * 4;
+      ctx.beginPath();
+      ctx.moveTo(-back, yy);
+      ctx.quadraticCurveTo(-back + r * 0.42, yy + wave * 14, -back + r * (0.53 + jitter), yy * 0.82);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   }
   drawArm(ctx, 0, 0, length, r, Math.sin(t * Math.PI * (effect.gear ? 2.4 : 1)) * r * (effect.gear ? 0.56 : 0.22), coated, Boolean(effect.gear));
   drawKnuckles(ctx, r, coated, Boolean(effect.gear));
   if (coated || (!charge && t < 0.55)) {
-    const count = coated ? 12 : 6;
+    const count = roc ? 12 : 6;
     for (let i = 0; i < count; i += 1) {
       const a = (coated ? TAU : Math.PI * 0.8) * i / count + (coated ? effect.age * 3 : 2);
-      ctx.strokeStyle = coated ? (i % 3 === 0 ? '#fff2be' : effect.gear ? '#f8d8ec' : '#ed3158') : '#ffdec1';
+      ctx.strokeStyle = coated ? (i % 3 === 0 ? '#111827' : '#ef4444') : '#fef3c7';
       ctx.lineWidth = i % 3 === 0 ? 1.8 : 1.05;
       ctx.globalAlpha = (charge ? windup : 1) * (0.28 + noise(i + 20) * 0.59);
       spark(ctx, Math.cos(a) * r * 0.66, Math.sin(a) * r * 0.72, r * (0.37 + noise(i) * 0.92), a, i * 7 + Math.floor(effect.age * 21));
@@ -143,46 +160,190 @@ function drawPunch(ctx: CanvasRenderingContext2D, sim: SimulationState, effect: 
 }
 
 function drawImpact(ctx: CanvasRenderingContext2D, effect: SkillEffect, camera: number): void {
-  const t = clamp(effect.age / effect.duration);
+  if (effect.stage === 'warning') return;
+  const t = clamp((effect.age - effect.delay) / effect.duration);
   const bounce = effect.material === 'luffy-bounce';
+  const thunder = effect.material === 'luffy-thunder';
   const x = effect.shape.to.x - camera;
   const y = -effect.shape.to.y;
-  const start = effect.origin.x - camera;
   const r = effect.shape.radius;
   ctx.save();
   ctx.translate(x, y);
-  ctx.strokeStyle = bounce ? '#f0f5ff' : '#ffbfab';
   for (let i = 0; i < 4; i += 1) {
-    ctx.globalAlpha = (1 - t * 0.77) * (1 - i * 0.18);
-    ctx.lineWidth = (bounce ? 2.1 : 3.4) - i * 0.37;
+    ctx.strokeStyle = bounce ? '#f0f5ff' : thunder ? (i % 2 ? '#fde047' : '#ffffff')
+      : (i % 2 ? '#111827' : '#ef4444');
+    ctx.globalAlpha = (1 - t) * (1 - i * 0.16);
+    ctx.lineWidth = (bounce ? 2.1 : 5.4) - i * 0.37;
+    const size = r * (0.11 + t * (1.2 + i * 0.13));
     ctx.beginPath();
-    ctx.ellipse(-i * r * 0.5, 0, r * (0.43 + i * 0.14), r * (0.77 + i * 0.16), 0, -Math.PI * 0.49, Math.PI * 0.49);
+    ctx.ellipse(0, 0, size, size * (bounce ? 0.54 : 0.92), 0, 0, TAU);
     ctx.stroke();
   }
   ctx.restore();
   if (!bounce) {
-    drawMaterialDust(ctx, start - 25, y + 13, Math.max(25, x - start + r), 21 + r * t * 0.7, effect.age, (1 - t) * 0.63);
+    const burst = ctx.createRadialGradient(x, y, 1, x, y, r * (0.55 + t * 0.45));
+    burst.addColorStop(0, '#ffffff');
+    burst.addColorStop(0.45, thunder ? '#fde047cf' : '#ff7a21e0');
+    burst.addColorStop(1, '#ef444400');
+    ctx.globalAlpha = (1 - t) ** 2 * 0.82;
+    ctx.fillStyle = burst;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
     const firstShock = Math.max(0, 1 - t * 2.1);
     if (firstShock > 0) {
       ctx.globalAlpha = firstShock * 0.92;
-      ctx.strokeStyle = effect.gear ? '#fff4d7' : '#fe5266';
       for (let i = 0; i < 12; i += 1) {
+        ctx.strokeStyle = thunder ? (i % 2 ? '#fde047' : '#fffceb') : (i % 2 ? '#111827' : '#ef4444');
         ctx.lineWidth = 0.9 + noise(i + 10) * 2.2;
-        spark(ctx, start, y + 6, r * (1.0 + noise(i * 5) * 2.6) * (0.44 + 1.6 * t), -Math.PI * (0.12 + noise(i + 3) * 0.78), i * 11);
+        spark(ctx, x, y, r * (0.55 + noise(i * 5)) * (0.44 + t), i * TAU / 12, i * 11);
       }
     }
   }
 }
 
+function drawKaminari(ctx: CanvasRenderingContext2D, effect: SkillEffect, camera: number): void {
+  const charging = effect.stage === 'warning';
+  const t = charging ? clamp(effect.age / effect.delay) : clamp((effect.age - effect.delay) / effect.duration);
+  const tip = charging ? effect.origin : effect.shape.to;
+  const x = tip.x - camera;
+  const y = -tip.y - (charging ? (1 - t ** 1.5) * 440 : 0);
+  ctx.translate(x, y);
+  ctx.rotate(charging ? 1.3 - 1.1 * t : Math.sin(t * Math.PI * 2) * 0.16);
+  const span = charging ? 108 + t * 53 : 148 + t * 57;
+  for (let i = 0; i < 7; i++) {
+    ctx.lineWidth = 2 + i % 2;
+    ctx.strokeStyle = i % 3 ? '#fde047' : '#ffffff';
+    ctx.globalAlpha = charging ? 0.38 + t * 0.5 : 0.48 + 0.36 * noise(i + 2);
+    spark(ctx, -i * span * 0.09, (noise(i * 4) - 0.5) * 65, 38 + i * 12, Math.PI * (0.4 + i * 0.18), i * 19);
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#211b32';
+  const gold = ctx.createLinearGradient(-span, -26, 8, 18);
+  gold.addColorStop(0, '#f59e0b');
+  gold.addColorStop(0.50, '#fde047');
+  gold.addColorStop(1, '#fffbdb');
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(span * 0.19, 0);
+  ctx.lineTo(-span * 0.35, 22);
+  ctx.lineTo(-span * 0.25, 1);
+  ctx.lineTo(-span * 0.72, 15);
+  ctx.lineTo(-span * 0.65, -1);
+  ctx.lineTo(-span, -15);
+  ctx.lineTo(-span * 0.62, -34);
+  ctx.lineTo(-span * 0.69, -15);
+  ctx.lineTo(-span * 0.24, -29);
+  ctx.lineTo(-span * 0.33, -10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
 export function drawLuffySkill(ctx: CanvasRenderingContext2D, sim: SimulationState, effect: SkillEffect, camera: number): boolean {
   if (sim.signature?.skinId !== 'luffy') return false;
   const material = effect.material;
-  if (material !== 'rubber' && material !== 'haki' && material !== 'luffy-impact' && material !== 'luffy-bounce') return false;
+  if (!material?.startsWith('luffy-')) return false;
   ctx.save();
-  if (material === 'rubber' || material === 'haki') drawPunch(ctx, sim, effect, camera);
+  if (material === 'luffy-gatling' || material === 'luffy-roc' || material === 'luffy-whip') drawPunch(ctx, sim, effect, camera);
+  else if (material === 'luffy-kaminari') drawKaminari(ctx, effect, camera);
   else drawImpact(ctx, effect, camera);
   ctx.restore();
   return true;
+}
+
+export function luffyToonPose(hit: LuffyToonHit, time: number) {
+  const age = Math.max(0, time - hit.at);
+  const flatten = clamp(age / (hit.launch ? LUFFY.toon.squash * 0.53 : LUFFY.toon.squash));
+  const release = hit.launch ? clamp((age - LUFFY.toon.squash * 0.53) / (LUFFY.toon.squash * 0.47)) : 0;
+  const fly = hit.launch ? Math.max(0, age - LUFFY.toon.squash) : 0;
+  const t = clamp(fly / (LUFFY.toon.life - LUFFY.toon.squash));
+  return {
+    sx: blend(blend(1, 1.6, flatten), 0.4 + 0.60 * t, release),
+    sy: blend(blend(1, 0.3, flatten), 1.5 - 0.5 * t, release),
+    dx: fly * 255, dy: -(190 * fly - 170 * fly * fly),
+    angle: fly * 8.5,
+    alpha: hit.launch ? 1 - t ** 1.8 : 1 - clamp((age - LUFFY.toon.squash) / 0.07),
+  };
+}
+
+export function drawLuffyToonPuff(ctx: CanvasRenderingContext2D, x: number, y: number, age: number): void {
+  const t = (age - LUFFY.toon.squash * 0.76) / (LUFFY.toon.life - LUFFY.toon.squash * 0.76);
+  if (t < 0 || t >= 1) return;
+  ctx.save();
+  ctx.globalAlpha = (1 - t) * 0.92;
+  for (let i = 0; i < 9; i++) {
+    const a = i * TAU / 9;
+    const distance = 9 + t * (41 + noise(i) * 27);
+    ctx.fillStyle = i % 3 ? '#fffff7' : '#e6ecff';
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * distance, y + Math.sin(a) * distance * 0.72 - 21 * t, 5 + (1 - t) * (10 + i % 3), 0, TAU);
+    ctx.fill();
+    if (i % 2) {
+      const starX = x + Math.cos(a) * (distance + 16);
+      const starY = y + Math.sin(a) * (distance + 14);
+      ctx.beginPath();
+      for (let n = 0; n < 10; n++) {
+        const angle = a + n * Math.PI / 5;
+        const size = (n % 2 ? 4 : 9) * (1 - 0.65 * t);
+        const sx = starX + Math.cos(angle) * size;
+        const sy = starY + Math.sin(angle) * size;
+        if (n === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+    }
+  }
+  ctx.textAlign = 'center';
+  ctx.font = 'italic 900 14px monospace';
+  ctx.strokeStyle = '#44435d';
+  ctx.lineWidth = 3;
+  ctx.strokeText('POOF!', x, y - 18 - t * 23);
+  ctx.fillStyle = '#fffdf2';
+  ctx.fillText('POOF!', x, y - 18 - t * 23);
+  ctx.restore();
+}
+
+export function drawLuffySky(ctx: CanvasRenderingContext2D, sim: SimulationState, width: number, height: number): void {
+  ctx.save();
+  const day = ctx.createLinearGradient(0, 0, 0, height);
+  day.addColorStop(0, '#fff5cd41');
+  day.addColorStop(1, '#ffffff00');
+  ctx.fillStyle = day;
+  ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < 8; i++) {
+    const x = width + 60 - ((sim.time * (88 + i % 3 * 37) + i * 177) % (width + 190));
+    const y = height * (0.13 + i % 4 * 0.105);
+    ctx.fillStyle = i % 2 ? '#eef6ff54' : '#fffdeb55';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 34 + i % 3 * 13, 12, 0, 0, TAU);
+    ctx.ellipse(x + 13, y - 8, 23, 14, 0, 0, TAU);
+    ctx.ellipse(x - 17, y - 4, 24, 10, 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+export function drawLuffyIntro(ctx: CanvasRenderingContext2D, sim: SimulationState, width: number, height: number): void {
+  const start = sim.signature?.luffyGearAt;
+  if (start === undefined) return;
+  const t = (sim.time - start) / LUFFY.gear.intro;
+  if (t < 0 || t >= 1) return;
+  ctx.save();
+  ctx.globalAlpha = Math.sin(t * Math.PI * 2) ** 2 * (1 - t) * 0.24;
+  ctx.fillStyle = '#ffefad';
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalAlpha = Math.min(1, t * 7, (1 - t) * 5);
+  ctx.textAlign = 'center';
+  ctx.font = `italic 900 ${Math.max(24, Math.min(72, width * 0.095))}px sans-serif`;
+  ctx.strokeStyle = '#352a48';
+  ctx.fillStyle = '#fff8d7';
+  ctx.lineWidth = 5;
+  ctx.strokeText('GEAR 5', width * 0.5, height * 0.32);
+  ctx.fillText('GEAR 5', width * 0.5, height * 0.32);
+  ctx.restore();
 }
 
 export function drawLuffyGear(ctx: CanvasRenderingContext2D, sim: SimulationState, camera: number): void {

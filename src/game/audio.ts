@@ -407,8 +407,19 @@ export class GameAudioEngine {
         break;
       }
       case 'rubber_release':
-        this.playTone(155 * jitter, 'triangle', now, 0.13, 0.15, 570);
-        this.playNoiseBurst(now, 0.12, 0.097, 490, 2300);
+        this.playTone(155 * jitter, 'triangle', now, 0.087, 0.061, 570);
+        this.playNoiseBurst(now, 0.052, 0.030, 760, 2280);
+        break;
+      case 'luffy_punch':
+        this.playNoiseBurst(now, detail === 'roc' ? 0.26 : 0.093, detail === 'hit' ? 0.041 : 0.12, 1750, 465);
+        this.playTone(detail === 'hit' ? 150 : 98, 'triangle', now, 0.10, 0.05, 52);
+        break;
+      case 'luffy_toon':
+        this.playTone(178 * jitter, 'sine', now + 0.045, 0.13, 0.044, 515);
+        break;
+      case 'luffy_lightning':
+        this.playNoiseBurst(now, 0.23, 0.12, 2800, 245, 1.1);
+        this.playTone(detail === 'throw' ? 315 : 106, 'triangle', now, 0.22, 0.08, 62);
         break;
       case 'haki_impact':
         this.playTone(110, 'sine', now, 0.26, 0.23, 38);
@@ -420,8 +431,8 @@ export class GameAudioEngine {
         this.playTone(328, 'triangle', now + 0.055, 0.12, 0.068, 770);
         break;
       case 'gear_awaken':
-        [0, 0.14, 0.31].forEach((offset, index) => {
-          this.playTone(93 + index * 16, 'sine', now + offset, 0.15, 0.17, 43);
+        [0, 0.12, 0.24].forEach((offset, index) => {
+          this.playTone(93 + index * 16, 'sine', now + offset, 0.13, 0.17, 43);
           this.playNoiseBurst(now + offset, 0.08, 0.08, 920, 220);
         });
         break;
