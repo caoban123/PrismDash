@@ -36,6 +36,7 @@ import type {
   GamePhase,
   RunSummary,
   SimulationState,
+  TrainingThumbSkillMode,
 } from './game/types';
 
 const STORAGE_BEST_KEY = 'prism_dash_ai_best_v1';
@@ -208,6 +209,7 @@ export default function App() {
   );
   const [continuousSkillHold, setContinuousSkillHold] = useState<boolean>(initialContinuous.skill);
   const [controlHand, setControlHand] = useState<ControlHand>(() => loadSavedHand());
+  const [trainingThumbMode, setTrainingThumbMode] = useState<TrainingThumbSkillMode>('cycle');
 
   // Isolated simulation & DOM refs (zero 60Hz React reconciliation)
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -237,6 +239,7 @@ export default function App() {
   const skinIdRef = useRef<string>(selectedSkinId);
   const isTrainingRef = useRef<boolean>(false);
   const trainingSkinIdRef = useRef<string | null>(null);
+  const trainingThumbModeRef = useRef<TrainingThumbSkillMode>('cycle');
   const walletCoinsRef = useRef<number>(walletCoins);
   const unlockedSkinIdsRef = useRef<string[]>(unlockedSkinIds);
   const attemptsRef = useRef<number>(1);
@@ -302,6 +305,16 @@ export default function App() {
 
   const handleSelectControlHand = useCallback((hand: ControlHand) => {
     setControlHand(hand);
+  }, []);
+
+  const handleSelectTrainingThumbMode = useCallback((mode: TrainingThumbSkillMode) => {
+    trainingThumbModeRef.current = mode;
+    setTrainingThumbMode(mode);
+    if (simRef.current.isTraining) {
+      simRef.current.trainingThumbMode = mode;
+      simRef.current.trainingCycleStep = 0;
+    }
+    canvasRef.current?.focus();
   }, []);
 
   const handleSelectSkin = useCallback((skinId: string) => {
@@ -441,7 +454,10 @@ export default function App() {
       trainingSkinIdRef.current = nextTrial;
       setTrainingSkinId(nextTrial);
 
-      simRef.current = createTrainingSimulation();
+      const nextTrainingSim = createTrainingSimulation();
+      nextTrainingSim.trainingThumbMode = trainingThumbModeRef.current;
+      nextTrainingSim.trainingCycleStep = 0;
+      simRef.current = nextTrainingSim;
       rendererRef.current.resetEffects();
       inputRef.current.clearAll();
       lastCoinsRef.current = 0;
@@ -1275,6 +1291,8 @@ export default function App() {
           }
           onExitTraining={handleGoTitle}
           onSelectTrainingSkin={handleSelectTrainingSkin}
+          trainingThumbMode={trainingThumbMode}
+          onSelectTrainingThumbMode={handleSelectTrainingThumbMode}
           onToggleMute={handleToggleMute}
           onToggleCamera={handleToggleCamera}
           onSelectControlHand={handleSelectControlHand}

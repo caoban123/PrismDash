@@ -473,11 +473,18 @@ export interface GameEvent {
   impulse?: number;
 }
 
+/** Which skill 👍 (Ngón cái lên) triggers inside Phòng Luyện Tập */
+export type TrainingThumbSkillMode = 'cycle' | 'F' | 'Q' | 'B';
+
 export interface SimulationState {
   levelId: string;
   levelIndex: number;
   isEndless: boolean;
   isTraining?: boolean;
+  /** Selected 👍 gesture skill mode in Training Room ('cycle' rotates F -> Q -> B -> powered F -> powered Q) */
+  trainingThumbMode?: TrainingThumbSkillMode;
+  /** Internal step counter for 'cycle' mode in Training Room */
+  trainingCycleStep?: number;
   signature?: SignatureRuntime;
   titanUltimate?: { reach: number; height: number };
   /** True when the equipped skin has no skill kit (e.g. default Adam & Eva) */

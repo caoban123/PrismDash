@@ -194,6 +194,7 @@ export function selectSignatureSkin(sim: SimulationState, skinId: string): void 
   sim.titanFormTimer = 0;
   sim.skillPitShieldTimer = 0;
   sim.skillPitShieldDuration = 0;
+  sim.trainingCycleStep = 0;
   if (sim.isColossal) {
     sim.isColossal = false;
     sim.player.size = PLAYER_SIZE;
@@ -2013,6 +2014,9 @@ export function stepSignatureSkills(sim: SimulationState, input: InputCommand, d
           runtime.cast = null;
           runtime.effects = runtime.effects.filter((effect) => effect.material !== 'armin-sweep' && effect.material !== 'armin-steam');
         }
+      }
+      if (sim.isTraining) {
+        sim.trainingCycleStep = 0;
       }
       events.push({ type: 'invincible_end', ...playerCenter(sim) });
     }

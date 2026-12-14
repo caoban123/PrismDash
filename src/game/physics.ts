@@ -427,6 +427,8 @@ export function createTrainingSimulation(): SimulationState {
     levelIndex: TRAINING_LEVEL.index,
     isEndless: true,
     isTraining: true,
+    trainingThumbMode: 'cycle',
+    trainingCycleStep: 0,
     time: 0,
     speed: TRAINING_LEVEL.baseSpeed,
     baseSpeed: TRAINING_LEVEL.baseSpeed,
@@ -718,9 +720,51 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
   if (input.strongestSkillPressed && !state.skillsDisabled &&
       !input.invinciblePressed && !input.hollowPurplePressed && !input.hollowPurpleHeld && !input.firePressed) {
-    if (state.energy >= state.maxEnergy && state.invincibleTimer <= 0) {
+    const skillBusy = Boolean(
+      state.kamehameha || state.hollowPurple || signature?.cast || signature?.movement
+    );
+    if (isTraining) {
+      const mode = state.trainingThumbMode ?? 'cycle';
+      if (mode === 'F') {
+        if (!skillBusy && state.ammo >= KAMEHAMEHA_COST) {
+          input = { ...input, firePressed: true };
+        }
+      } else if (mode === 'Q') {
+        if (!skillBusy && state.ammo >= HOLLOW_PURPLE_COST) {
+          input = { ...input, hollowPurplePressed: true };
+        }
+      } else if (mode === 'B') {
+        if (state.energy >= state.maxEnergy && state.invincibleTimer <= 0) {
+          input = { ...input, invinciblePressed: true };
+        }
+      } else if (!skillBusy) {
+        // 'cycle': F -> Q -> B -> powered F -> powered Q
+        const step = state.trainingCycleStep ?? 0;
+        if (state.invincibleTimer > 0) {
+          if (step % 2 === 0 && state.ammo >= KAMEHAMEHA_COST) {
+            input = { ...input, firePressed: true };
+            state.trainingCycleStep = step + 1;
+          } else if (state.ammo >= HOLLOW_PURPLE_COST) {
+            input = { ...input, hollowPurplePressed: true };
+            state.trainingCycleStep = step + 1;
+          }
+        } else {
+          const baseStep = step % 3;
+          if (baseStep === 0 && state.ammo >= KAMEHAMEHA_COST) {
+            input = { ...input, firePressed: true };
+            state.trainingCycleStep = 1;
+          } else if (baseStep === 1 && state.ammo >= HOLLOW_PURPLE_COST) {
+            input = { ...input, hollowPurplePressed: true };
+            state.trainingCycleStep = 2;
+          } else if (baseStep === 2 && state.energy >= state.maxEnergy) {
+            input = { ...input, invinciblePressed: true };
+            state.trainingCycleStep = 0;
+          }
+        }
+      }
+    } else if (state.energy >= state.maxEnergy && state.invincibleTimer <= 0) {
       input = { ...input, invinciblePressed: true };
-    } else if (!state.kamehameha && !state.hollowPurple && !signature?.cast && !signature?.movement) {
+    } else if (!skillBusy) {
       if (state.ammo >= HOLLOW_PURPLE_COST) {
         input = { ...input, hollowPurplePressed: true };
       } else if (state.ammo >= KAMEHAMEHA_COST) {
@@ -754,6 +798,7 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
       state.invincibleTimer = 0;
       if (isTraining) {
         state.energy = state.maxEnergy;
+        state.trainingCycleStep = 0;
       }
       events.push({
         type: 'invincible_end',

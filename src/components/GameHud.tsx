@@ -36,7 +36,13 @@ import { drawLiveCameraWithSkeleton, getActionAccentColor } from '../game/handOv
 import { GESTURE_CLASS_NAMES } from '../game/gestureController';
 import { VISIBLE_CUBE_SKINS } from '../game/levels';
 import { gestureBrainEngine, type CameraStage, type ControlHand } from '../game/robustGestureBrain';
-import type { CubeSkin, GestureActionCode, GestureBrainState, LevelDefinition } from '../game/types';
+import type {
+  CubeSkin,
+  GestureActionCode,
+  GestureBrainState,
+  LevelDefinition,
+  TrainingThumbSkillMode,
+} from '../game/types';
 import { CubeSkinPreview } from './CubeSkinPreview';
 
 function getActionLabel(cameraStage: CameraStage, activeAction: GestureActionCode): string {
@@ -312,6 +318,8 @@ interface GameHudProps {
   onRestart: () => void;
   onExitTraining?: () => void;
   onSelectTrainingSkin?: (skinId: string) => void;
+  trainingThumbMode?: TrainingThumbSkillMode;
+  onSelectTrainingThumbMode?: (mode: TrainingThumbSkillMode) => void;
   onToggleMute: () => void;
   onToggleCamera: () => void;
   onSelectControlHand: (hand: ControlHand) => void;
@@ -352,6 +360,8 @@ export const GameHud = memo(function GameHud({
   onRestart,
   onExitTraining,
   onSelectTrainingSkin,
+  trainingThumbMode = 'cycle',
+  onSelectTrainingThumbMode,
   onToggleMute,
   onToggleCamera,
   onSelectControlHand,
@@ -968,6 +978,53 @@ export const GameHud = memo(function GameHud({
               )
             )}
 
+            {isTraining && hasSkills && onSelectTrainingThumbMode && (
+              <div
+                data-testid="training-thumb-mode"
+                onPointerDown={(e) => e.stopPropagation()}
+                className="flex items-center bg-[#060d1f]/94 border-2 border-[#00f0ff]/55 overflow-hidden shrink-0"
+                title="Chọn chiêu sẽ thi triển khi giơ 👍 (Ngón cái lên) trong Phòng Luyện Tập"
+              >
+                <span className="px-2 py-1.5 font-mono-num text-[10px] font-black text-[#7dd3fc] border-r border-white/15 whitespace-nowrap">
+                  👍 CHIÊU
+                </span>
+                {(
+                  [
+                    { id: 'cycle', label: 'XOAY', hint: 'Xoay vòng tự động: F → Q → B (F/Q cường hóa khi biến hình)' },
+                    { id: 'F', label: 'F', hint: 'Giơ 👍 luôn thi triển chiêu [F]' },
+                    { id: 'Q', label: 'Q', hint: 'Giơ 👍 luôn thi triển đại chiêu [Q]' },
+                    { id: 'B', label: 'B', hint: 'Giơ 👍 kích hoạt biến hình [B]' },
+                  ] as const
+                ).map((opt) => {
+                  const active = trainingThumbMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      tabIndex={-1}
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        onSelectTrainingThumbMode(opt.id);
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                      }}
+                      title={opt.hint}
+                      className={`px-2 py-1.5 font-mono-num text-[10.5px] font-black uppercase cursor-pointer whitespace-nowrap transition-colors ${
+                        active
+                          ? 'bg-[#00f0ff] text-[#040814]'
+                          : 'text-[#9fb3d1] hover:bg-white/10 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {isTraining && onSelectTrainingSkin && (
               <button
                 type="button"
@@ -1043,7 +1100,7 @@ export const GameHud = memo(function GameHud({
           <div className="hidden sm:block text-[10.5px] font-mono-num text-[#cbd5e1]/85 hud-stroke">
             {isTraining
               ? hasSkills
-                ? `PHÒNG LUYỆN BẤT TỬ // F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} ${formRange ?? `${formDuration}s`} (∞) · SPACE: Nhảy · ↓: Lép · P: Dừng`
+                ? `PHÒNG LUYỆN BẤT TỬ // 👍 (${trainingThumbMode === 'cycle' ? 'XOAY F→Q→B' : `CHIÊU ${trainingThumbMode}`}) · F: ${beamFullName} (∞) · Q: ${orbFullName} (∞) · B: ${formLabel} ${formRange ?? `${formDuration}s`} (∞)`
                 : `PHÒNG LUYỆN // NHÂN VẬT MẶC ĐỊNH CHƯA CÓ SKILL · CHỌN SKIN PHÍA TRÊN ĐỂ TEST CHIÊU · SPACE: Nhảy · ↓: Lép · P: Dừng`
               : aiReady
                 ? hasSkills

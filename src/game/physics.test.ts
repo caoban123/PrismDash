@@ -1287,6 +1287,74 @@ test('continuous gesture holds: holding doubleJumpHeld chains 2-stage double jum
   assert.equal(simUlt.ammo, 0);
 });
 
+test('Training Room 👍 skill mode cycles F -> Q -> B -> powered F -> powered Q and supports fixed F / Q / B modes', () => {
+  const THUMB_UP: InputCommand = {
+    jumpPressed: false,
+    doubleJumpPressed: false,
+    jumpHeld: false,
+    duckHeld: false,
+    strongestSkillPressed: true,
+    activeGestureAction: 5,
+    activeGestureName: 'resume',
+  };
+
+  // 1. Default 'cycle' mode rotates F -> Q -> B -> powered F -> powered Q
+  const sim = createTrainingSimulation();
+  sim.obstacles = [];
+  assert.equal(sim.trainingThumbMode, 'cycle');
+
+  // 1st 👍 -> F
+  stepSimulation(sim, 1 / 60, THUMB_UP);
+  assert.equal(sim.kamehamehaFired, 1);
+  assert.equal(sim.hollowPurpleFired, 0);
+  assert.equal(sim.invincibleUsed, 0);
+  for (let f = 0; f < 50; f++) stepSimulation(sim, 1 / 60, NO_INPUT);
+
+  // 2nd 👍 -> Q
+  stepSimulation(sim, 1 / 60, THUMB_UP);
+  assert.equal(sim.hollowPurpleFired, 1);
+  assert.equal(sim.invincibleUsed, 0);
+  for (let f = 0; f < 130; f++) stepSimulation(sim, 1 / 60, NO_INPUT);
+
+  // 3rd 👍 -> B (Awakening)
+  stepSimulation(sim, 1 / 60, THUMB_UP);
+  assert.equal(sim.invincibleUsed, 1);
+  assert.ok(sim.invincibleTimer > 0);
+
+  // 4th 👍 inside [B] -> powered F
+  stepSimulation(sim, 1 / 60, THUMB_UP);
+  assert.equal(sim.kamehamehaFired, 2);
+  for (let f = 0; f < 50; f++) stepSimulation(sim, 1 / 60, NO_INPUT);
+
+  // 5th 👍 inside [B] -> powered Q
+  stepSimulation(sim, 1 / 60, THUMB_UP);
+  assert.equal(sim.hollowPurpleFired, 2);
+
+  // 2. Fixed 'F' mode always casts [F]
+  const simF = createTrainingSimulation();
+  simF.obstacles = [];
+  simF.trainingThumbMode = 'F';
+  stepSimulation(simF, 1 / 60, THUMB_UP);
+  assert.equal(simF.kamehamehaFired, 1);
+  assert.equal(simF.invincibleUsed, 0);
+
+  // 3. Fixed 'Q' mode always casts [Q]
+  const simQ = createTrainingSimulation();
+  simQ.obstacles = [];
+  simQ.trainingThumbMode = 'Q';
+  stepSimulation(simQ, 1 / 60, THUMB_UP);
+  assert.equal(simQ.hollowPurpleFired, 1);
+  assert.equal(simQ.invincibleUsed, 0);
+
+  // 4. Fixed 'B' mode activates [B]
+  const simB = createTrainingSimulation();
+  simB.obstacles = [];
+  simB.trainingThumbMode = 'B';
+  stepSimulation(simB, 1 / 60, THUMB_UP);
+  assert.equal(simB.invincibleUsed, 1);
+  assert.equal(simB.kamehamehaFired, 0);
+});
+
 
 
 
