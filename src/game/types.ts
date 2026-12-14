@@ -263,6 +263,10 @@ export interface Obstacle {
   targetSpeed?: number;
   /** Optional world signpost hint */
   hint?: SignpostHint;
+  /** Optional downward-pointing ceiling spike flag (for Geometry Dash ceiling traps) */
+  inverted?: boolean;
+  /** Optional pad/orb color variant ('yellow' = high launch, 'pink' = compact low hop) */
+  variant?: 'yellow' | 'pink';
   /** Runtime state: whether coin/ammo collected or orb/portal triggered */
   consumed?: boolean;
   /** Runtime state: whether obstacle was shattered by Kamehameha / Hollow Purple */

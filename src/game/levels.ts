@@ -1282,6 +1282,19 @@ function tripleSpike(tx: number, ty = 0): Obstacle {
   return { id: uid('tsp'), kind: 'triple_spike', x: tx * TILE, y: ty * TILE, w: TILE * 2.75, h: TILE };
 }
 
+/** Downward-pointing ceiling spikes anchored underneath suspended blocks (classic Geometry Dash ceiling traps) */
+function ceilingSpike(tx: number, ty: number): Obstacle {
+  return { id: uid('csp'), kind: 'spike', x: tx * TILE, y: ty * TILE, w: TILE, h: TILE, inverted: true };
+}
+
+function ceilingDoubleSpike(tx: number, ty: number): Obstacle {
+  return { id: uid('cdsp'), kind: 'double_spike', x: tx * TILE, y: ty * TILE, w: TILE * 2, h: TILE, inverted: true };
+}
+
+function ceilingTripleSpike(tx: number, ty: number): Obstacle {
+  return { id: uid('ctsp'), kind: 'triple_spike', x: tx * TILE, y: ty * TILE, w: TILE * 2.75, h: TILE, inverted: true };
+}
+
 /** Tall spire (~2.15 tiles tall): requires Double Jump (Xòe tay) to clear cleanly */
 function tallSpike(tx: number, ty = 0): Obstacle {
   return { id: uid('tall'), kind: 'tall_spike', x: tx * TILE, y: ty * TILE, w: TILE * 1.15, h: TILE * 2.1 };
@@ -1347,8 +1360,18 @@ function jumpPad(tx: number, ty = 0): Obstacle {
   return { id: uid('pad'), kind: 'jump_pad', x: tx * TILE, y: ty * TILE, w: TILE * 1.05, h: 18 };
 }
 
+/** Compact Geometry Dash Pink Pad: shorter hop for tight ceiling-spike corridors */
+function pinkJumpPad(tx: number, ty = 0): Obstacle {
+  return { id: uid('ppad'), kind: 'jump_pad', x: tx * TILE, y: ty * TILE, w: TILE * 1.05, h: 18, variant: 'pink' };
+}
+
 function jumpOrb(tx: number, ty: number): Obstacle {
   return { id: uid('orb'), kind: 'jump_orb', x: tx * TILE, y: ty * TILE, w: 46, h: 46 };
+}
+
+/** Compact Geometry Dash Pink Orb: crisp low mid-air bounce under overhead hazards */
+function pinkJumpOrb(tx: number, ty: number): Obstacle {
+  return { id: uid('porb'), kind: 'jump_orb', x: tx * TILE, y: ty * TILE, w: 46, h: 46, variant: 'pink' };
 }
 
 function portal(tx: number, targetBiome: number, targetSpeed: number): Obstacle {
@@ -1606,120 +1629,198 @@ function buildLevel2(): LevelDefinition {
 
 function buildLevel3(): LevelDefinition {
   const obstacles: Obstacle[] = [
-    coin(6, 0.3),
-    coin(8, 0.3),
-    ammo(10, 0.25),
-    energy(13, 0.35),
-    doubleSpike(18, 0),
-    coin(18.5, 2.2),
-    ammo(23, 0.25),
-    tallSpike(27, 0),
-    coin(27.2, 3.5),
-    ammo(31.2, 0.25),
-    overheadBeam(34, 4.2),
-    coin(35.3, 0.08),
-    coin(37.0, 0.08),
-    ammo(40.8, 0.25),
-    energy(42.5, 0.35),
-    spike(44, 0),
-    ammo(47.8, 0.25),
+    // =========================================================================
+    // ACT 1 (0% -> 24%): VOID SUMMIT · 1.0x (435 px/s) — Classic GD Cube Rhythm
+    // Safe 2s opening runway (tx = 0..19) before first spike at tx = 20
+    // =========================================================================
+    coin(7, 0.3),
+    coin(9, 0.3),
+    ammo(13.5, 0.25),
 
-    // Escalator platforms + coin
-    block(51, 0, 2.2, 1),
-    coin(51.8, 1.4),
-    block(56.5, 0, 2.2, 2.1),
-    ammo(57.3, 2.35),
-    block(62, 0, 2.6, 3.1),
-    coin(62.8, 4.4),
-    coin(64.0, 4.4),
-    sawblade(68, 1.3, 1.5, 60, 3.0, 0),
-    energy(71.5, 0.35),
+    // 1A. Classic Stereo Madness / Time Machine opening spike cadence
+    doubleSpike(20, 0),
+    coin(20.6, 2.2),
+    spike(27, 0),
+    tripleSpike(33.5, 0),
+    coin(34.7, 2.3),
+    ammo(38.8, 0.25),
 
-    // Pit + orb + tall spire landing
-    pit(74, 7),
-    jumpOrb(76.8, 1.9),
-    coin(77, 3.4),
-    ammo(83.5, 0.25),
-    tripleSpike(87, 0),
-    coin(88.2, 2.6),
+    // 1B. Iconic GD Staircase Pillars over continuous Pit + mid-deck spike
+    pit(42, 25),
+    block(42.5, 0, 3.0, 1.0),
+    coin(43.8, 1.4),
+    block(48.2, 0, 3.0, 1.9),
+    coin(49.4, 2.3),
+    block(53.6, 0, 6.4, 2.7),
+    spike(57.2, 2.7),
+    coin(57.3, 4.7),
+    block(61.5, 0, 4.0, 1.6),
+    energy(63.2, 2.0),
+
+    // 1C. First Ceiling-Spike Corridor (single-jump clears cleanly; double-jump or panic jump crashes!)
+    block(74, 4.35, 17, 1.0),
+    ceilingDoubleSpike(75, 3.35),
+    spike(75.5, 0),
+    block(80.5, 3.1, 3.0, 1.25),
+    ceilingDoubleSpike(81.0, 2.1),
+    ceilingDoubleSpike(86.5, 3.35),
+    doubleSpike(86.5, 0),
+    coin(87.2, 2.15),
     ammo(92.5, 0.25),
+    spike(95.5, 0),
 
-    // First Portal -> Crystal Dawn high tempo
-    portal(96, 0, 1.15),
-    energy(99.5, 0.35),
+    // =========================================================================
+    // ACT 2 (24% -> 50%): PORTAL 1 -> SOLAR FOUNDRY · 1.10x (478.5 px/s)
+    // Polargeist/Jumper Pad->Orb Chains, Secret Coin Split Route & Fast-Fall Drop
+    // =========================================================================
+    portal(101, 1, 1.1),
 
-    overheadBeam(103, 5),
-    coin(104.5, 0.08),
-    coin(106.5, 0.08),
-    ammo(110.2, 0.25),
-    tallSpike(114, 0),
-    coin(114.2, 3.6),
-    ammo(118.5, 0.25),
-    energy(120.2, 0.35),
-    jumpPad(122, 0),
-    block(127, 2.4, 3.8, 0.8),
-    coin(128.5, 3.6),
-    jumpOrb(134.8, 2.9),
-    block(139, 3.0, 4, 0.8),
-    coin(140.4, 4.6),
-    coin(141.8, 4.6),
+    // 2A. Yellow Pad -> Yellow Orb -> Pink Orb under ceiling spikes over Sawblade Chasm
+    jumpPad(107.8, 0),
+    pit(109, 15.0),
+    sawblade(111.5, -0.35, 1.45),
+    sawblade(116.8, -0.35, 1.45),
+    sawblade(121.8, -0.35, 1.45),
+    jumpOrb(113.8, 2.2),
+    coin(116.8, 4.6),
+    pinkJumpOrb(119.8, 2.2),
+    block(121.0, 6.0, 7.0, 0.9),
+    ceilingDoubleSpike(122.2, 5.0),
+    block(123.5, 0, 9.5, 2.1),
+    coin(126.2, 2.5),
+    spike(129.8, 2.1),
+    ammo(136.0, 0.25),
+    energy(138.0, 0.35),
 
-    // Oscillating twin sawblades
-    ammo(146, 0.25),
-    sawblade(150, 0.8, 1.4, 48, 2.8, 0),
-    energy(153, 0.35),
-    ammo(155, 0.25),
-    sawblade(159, 1.6, 1.4, 56, 2.8, Math.PI),
-    ammo(163.5, 0.25),
+    // 2B. Geometry Dash Split-Path: Upper Secret Coin Sky-Bridge vs Lower Floor Gauntlet
+    // Upper Route (optional high-risk): jump onto 142.0 block -> Pink Pad -> sky bridges
+    block(142.0, 1.6, 3.0, 0.7),
+    pinkJumpPad(143.9, 2.3),
+    block(149.2, 3.4, 5.2, 0.7),
+    ammo(151.0, 4.35),
+    coin(152.8, 4.35),
+    block(157.8, 3.7, 5.0, 0.7),
+    coin(159.5, 4.65),
+    energy(161.2, 4.65),
+    block(163.5, 7.2, 4.0, 0.8),
+    ceilingDoubleSpike(164.5, 6.2),
+    block(166.2, 2.8, 3.8, 0.7),
+    coin(167.8, 3.7),
 
-    // Second Portal -> Solar Foundry
-    portal(167, 1, 1.22),
-    coin(170.5, 0.3),
-    energy(172, 0.35),
+    // Lower Route (standard main path underneath)
+    overheadBeam(146.5, 4.8),
+    coin(148.5, 0.08),
+    doubleSpike(155.5, 0),
+    doubleSpike(163.5, 0),
 
-    // Moving platform gauntlet
-    pit(174, 13),
-    movingPlatform(176, 1.2, 2.6, 38, 2.5, 0),
-    coin(177.1, 2.9),
-    jumpOrb(181, 2.4),
-    movingPlatform(183.5, 1.7, 2.6, 40, 2.5, Math.PI * 0.7),
-    coin(184.5, 3.4),
+    // 2C. Elevated Fast-Fall Slam -> Low Laser Beam (anti-cheese roof) -> Instant Double Jump Spire
+    block(176, 0, 5.0, 1.6),
+    coin(178.0, 2.0),
+    block(183.5, 0, 3.5, 2.4),
+    coin(185.0, 2.8),
+    overheadBeam(191.5, 5.2),
+    block(192.0, 3.5, 4.4, 4.2),
+    coin(193.2, 0.08),
+    coin(195.2, 0.08),
+    ammo(198.5, 0.25),
+    tallSpike(202.0, 0),
+    coin(202.3, 3.6),
 
-    // Rapid AI gesture test: Run -> Double Jump -> Run -> Jump
-    ammo(189.8, 0.25),
-    overheadBeam(193, 4.5),
-    coin(194.8, 0.08),
-    ammo(199.5, 0.25),
-    energy(201.2, 0.35),
-    tallSpike(203, 0),
-    ammo(207.8, 0.25),
-    overheadBeam(211, 4.2),
-    coin(212.5, 0.08),
-    ammo(217.5, 0.25),
-    doubleSpike(221, 0),
-    coin(222, 2.8),
-    energy(225.2, 0.35),
-    ammo(227.5, 0.25),
-    tripleSpike(232, 0),
-    coin(235.8, 0.3),
-    ammo(238.5, 0.25),
-    sawblade(243, 0.1, 1.5),
-    coin(248, 0.3),
-    coin(250, 0.3),
-    coin(252, 0.3),
+    // =========================================================================
+    // ACT 3 (50% -> 76%): PORTAL 2 -> CRYSTAL DAWN · 1.20x (522 px/s) — THE DROP
+    // =========================================================================
+    portal(209, 0, 1.2),
+
+    // 3A. High-tempo Double/Triple Spikes + Pink-Pad Ceiling Corridor
+    doubleSpike(214.5, 0),
+    tripleSpike(222.5, 0),
+    coin(223.8, 2.3),
+    block(230.0, 0, 4.5, 1.1),
+    pinkJumpPad(233.2, 1.1),
+    pit(234.5, 4.0),
+    block(235.2, 5.4, 5.0, 0.9),
+    ceilingDoubleSpike(236.2, 4.4),
+    block(238.5, 0, 5.5, 1.5),
+    ammo(241.5, 1.9),
+    energy(246.2, 0.35),
+
+    // 3B. Moving Platform & Sawblade Chasm with Mid-Air Yellow Orb
+    pit(249, 19),
+    movingPlatform(250.5, 1.25, 3.2, 32, 2.3, 0),
+    coin(251.8, 2.8),
+    sawblade(256.2, -0.25, 1.4),
+    jumpOrb(256.4, 2.1),
+    movingPlatform(260.8, 1.75, 3.4, 32, 2.3, Math.PI),
+    energy(262.2, 3.2),
+
+    // 3C. Rapid AI Gesture Rhythm Mix (Duck -> Double Jump -> Fast-Fall Duck -> Saw -> Triple)
+    overheadBeam(273.5, 4.8),
+    block(274.0, 3.5, 4.0, 4.2),
+    coin(275.5, 0.08),
+    tallSpike(282.5, 0),
+    coin(282.7, 3.7),
+    overheadBeam(291.5, 4.6),
+    block(292.0, 3.5, 3.8, 4.2),
+    coin(293.4, 0.08),
+    sawblade(300.5, 0.1, 1.45),
+    ammo(301.2, 2.5),
+    tripleSpike(308.5, 0),
+    coin(309.7, 2.35),
+
+    // =========================================================================
+    // ACT 4 (76% -> 100%): PORTAL 3 -> VOID SUMMIT OVERDRIVE · 1.28x (557 px/s)
+    // Clubstep-inspired Tight Pillars, Double-Orb Sky Leap & Final Triple-Spike
+    // =========================================================================
+    portal(317, 3, 1.28),
+
+    // 4A. Tight Pillar Chain pinned under Ceiling Spikes
+    pit(324, 27),
+    block(324.5, 0, 3.4, 1.2),
+    coin(326.0, 1.6),
+    block(328.0, 5.5, 10.5, 0.9),
+    ceilingTripleSpike(328.5, 4.5),
+    block(331.4, 0, 3.4, 1.8),
+    ammo(332.8, 2.2),
+    block(338.8, 0, 3.6, 1.2),
+    coin(340.3, 1.6),
+    block(346.2, 0, 3.8, 1.6),
+    energy(347.8, 2.0),
+
+    // 4B. Yellow Pad -> Yellow Orb -> Pink Orb under Ceiling Spikes over Sawblade Pit
+    jumpPad(356.5, 0),
+    pit(358, 18.5),
+    sawblade(361.0, -0.35, 1.5),
+    sawblade(367.5, -0.35, 1.5),
+    sawblade(373.5, -0.35, 1.5),
+    jumpOrb(363.5, 2.2),
+    coin(367.0, 4.7),
+    pinkJumpOrb(370.5, 2.2),
+    block(372.0, 6.0, 6.5, 0.9),
+    ceilingDoubleSpike(373.2, 5.0),
+    block(376.0, 0, 5.5, 1.4),
+    coin(378.6, 1.8),
+
+    // 4C. Iconic Geometry Dash Final Triple-Spike Gauntlet (~95%)
+    doubleSpike(387.5, 0),
+    coin(388.3, 2.2),
+    tripleSpike(397.5, 0),
+    coin(398.8, 2.4),
+    coin(405.5, 0.3),
+    coin(408.0, 0.3),
+    coin(410.5, 0.3),
   ];
 
   return {
     id: 'level-3',
     index: 2,
     name: 'Đấu Trường AI',
-    subtitle: 'Tốc độ cao · Kết hợp 1 ngón, 2 ngón & Xòe tay lép xuống liên hoàn',
+    subtitle: 'Chuẩn Geometry Dash Khó · Gai trần, Bệ/Vòng Hồng, Nhánh Xu Bí Mật & 3 Cổng Tăng Tốc',
     difficulty: 'Khó',
     difficultyStars: 3,
-    bpm: 148,
-    baseSpeed: 425,
+    bpm: 156,
+    baseSpeed: 435,
     initialBiome: 3,
-    length: 256 * TILE,
+    length: 416 * TILE,
     isEndless: false,
     obstacles,
     totalCoins: obstacles.filter((o) => o.kind === 'coin').length,

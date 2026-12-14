@@ -30,7 +30,9 @@ export const DOUBLE_JUMP_VELOCITY = 760; // mid-air second impulse (clear second
 export const AUTO_DOUBLE_JUMP_DELAY = 0.21; // delay from stage 1 takeoff to stage 2 mid-air boost
 export const FAST_FALL_VELOCITY = -880; // ducking mid-air drops swiftly to clear low lasers
 export const JUMP_PAD_VELOCITY = 980;
+export const PINK_JUMP_PAD_VELOCITY = 735;
 export const JUMP_ORB_VELOCITY = 790;
+export const PINK_JUMP_ORB_VELOCITY = 600;
 export const MAX_FALL_SPEED = -1250;
 
 export const COYOTE_TIME = 0.02; // exact single-frame edge grace only (no jumping from thin air)
@@ -601,7 +603,7 @@ function isOverBridgedPit(
 }
 
 /**
- * Exact upward-pointing isosceles triangle vs player AABB collision.
+ * Exact isosceles triangle vs player AABB collision (upright or inverted ceiling spike).
  * Eliminates invisible spike-tip passthrough while keeping sloped air corners fair.
  */
 function playerHitsSpikeTriangle(
@@ -612,12 +614,24 @@ function playerHitsSpikeTriangle(
   sx: number,
   sy: number,
   sw: number,
-  sh: number
+  sh: number,
+  inverted = false
 ): boolean {
   const ax1 = px + 2;
   const ay1 = py + 1;
   const ax2 = px + pw - 2;
   const ay2 = py + ph - 2;
+
+  if (inverted) {
+    if (ax2 <= sx + 2 || ax1 >= sx + sw - 2 || ay2 <= sy + 3 || ay1 >= sy + sh - 1) {
+      return false;
+    }
+    const h = Math.max(0, sy + sh - ay2);
+    const ratio = Math.max(0, 1 - h / sh);
+    const halfW = Math.max(0, sw * 0.5 * ratio - 2);
+    const cx = sx + sw * 0.5;
+    return ax2 > cx - halfW && ax1 < cx + halfW;
+  }
 
   if (ax2 <= sx + 2 || ax1 >= sx + sw - 2 || ay2 <= sy + 1 || ay1 >= sy + sh - 3) {
     return false;
@@ -1605,18 +1619,24 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
 
     if (obs.kind === 'jump_pad') {
       if (rectsOverlap(p.x, p.y, p.size, p.height, obs.x, obsY, obs.w, obs.h + 10)) {
-        p.vy = JUMP_PAD_VELOCITY;
+        const isPink = obs.variant === 'pink';
+        p.vy = isPink ? PINK_JUMP_PAD_VELOCITY : JUMP_PAD_VELOCITY;
         p.grounded = false;
         p.coyoteTimer = 0;
         p.airTime = 0;
         p.airJumpAvailable = true;
         p.usedDoubleJump = false;
         p.pendingAutoDoubleJumpTimer = 0;
-        p.angularVelocity = 10.5;
-        p.scaleX = 0.76;
-        p.scaleY = 1.28;
+        p.angularVelocity = isPink ? 8.8 : 10.5;
+        p.scaleX = isPink ? 0.82 : 0.76;
+        p.scaleY = isPink ? 1.2 : 1.28;
         landed = false;
-        events.push({ type: 'pad', x: obs.x + obs.w * 0.5, y: obsY + obs.h });
+        events.push({
+          type: 'pad',
+          x: obs.x + obs.w * 0.5,
+          y: obsY + obs.h,
+          color: isPink ? '#ff4fd8' : undefined,
+        });
       }
       continue;
     }
@@ -1704,7 +1724,8 @@ function stepFrame(state: SimulationState, dt: number, input: InputCommand): Gam
             obs.x + i * toothW,
             obsY,
             toothW,
-            obs.h
+            obs.h,
+            Boolean(obs.inverted)
           )
         ) {
           hit = true;
@@ -1892,7 +1913,8 @@ function tryActivateJumpOrb(
       )
     ) {
       obs.consumed = true;
-      p.vy = JUMP_ORB_VELOCITY;
+      const isPink = obs.variant === 'pink';
+      p.vy = isPink ? PINK_JUMP_ORB_VELOCITY : JUMP_ORB_VELOCITY;
       p.grounded = false;
       p.coyoteTimer = 0;
       p.airTime = 0;
@@ -1901,11 +1923,16 @@ function tryActivateJumpOrb(
       p.airJumpAvailable = true;
       p.usedDoubleJump = false;
       p.pendingAutoDoubleJumpTimer = 0;
-      p.angularVelocity = 11.4;
-      p.scaleX = 0.8;
-      p.scaleY = 1.24;
+      p.angularVelocity = isPink ? 9.4 : 11.4;
+      p.scaleX = isPink ? 0.85 : 0.8;
+      p.scaleY = isPink ? 1.18 : 1.24;
       state.jumpsCount += 1;
-      events.push({ type: 'orb', x: obs.x + obs.w * 0.5, y: obsY + obs.h * 0.5 });
+      events.push({
+        type: 'orb',
+        x: obs.x + obs.w * 0.5,
+        y: obsY + obs.h * 0.5,
+        color: isPink ? '#ff4fd8' : undefined,
+      });
       return true;
     }
   }

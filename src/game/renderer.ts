@@ -3722,34 +3722,37 @@ export class PrismDashRenderer {
     w: number,
     h: number,
     biome: BiomePalette,
-    isTall = false
+    isTall = false,
+    inverted = false
   ): void {
     const topX = sx + w * 0.5;
-    const topY = syBottom - h;
+    const baseY = inverted ? syBottom - h : syBottom;
+    const tipY = inverted ? syBottom : syBottom - h;
+    const tipDir = inverted ? 1 : -1;
 
     // Dark crisp silhouette
     ctx.beginPath();
-    ctx.moveTo(sx - 1.5, syBottom);
-    ctx.lineTo(topX, topY - 2);
-    ctx.lineTo(sx + w + 1.5, syBottom);
+    ctx.moveTo(sx - 1.5, baseY);
+    ctx.lineTo(topX, tipY + tipDir * 2);
+    ctx.lineTo(sx + w + 1.5, baseY);
     ctx.closePath();
     ctx.fillStyle = '#060a16';
     ctx.fill();
 
     // Left bright specular crystal facet
     ctx.beginPath();
-    ctx.moveTo(sx + 1, syBottom);
-    ctx.lineTo(topX, topY);
-    ctx.lineTo(topX, syBottom);
+    ctx.moveTo(sx + 1, baseY);
+    ctx.lineTo(topX, tipY);
+    ctx.lineTo(topX, baseY);
     ctx.closePath();
     ctx.fillStyle = biome.hazardCore;
     ctx.fill();
 
     // Right deep shadow facet
     ctx.beginPath();
-    ctx.moveTo(topX, topY);
-    ctx.lineTo(sx + w - 1, syBottom);
-    ctx.lineTo(topX, syBottom);
+    ctx.moveTo(topX, tipY);
+    ctx.lineTo(sx + w - 1, baseY);
+    ctx.lineTo(topX, baseY);
     ctx.closePath();
     ctx.fillStyle = '#8f133b';
     ctx.fill();
@@ -3758,13 +3761,13 @@ export class PrismDashRenderer {
     ctx.strokeStyle = biome.hazardEdge;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(sx + 2, syBottom - 1);
-    ctx.lineTo(topX, topY + 1);
-    ctx.lineTo(sx + w - 2, syBottom - 1);
+    ctx.moveTo(sx + 2, baseY + tipDir);
+    ctx.lineTo(topX, tipY - tipDir);
+    ctx.lineTo(sx + w - 2, baseY + tipDir);
     ctx.stroke();
 
     // Tall spire double-chevron crest cue (signals Xòe tay / Double Jump!)
-    if (isTall) {
+    if (isTall && !inverted) {
       ctx.strokeStyle = '#ffd23f';
       ctx.lineWidth = 2.2;
       const cy = syBottom - h * 0.38;
@@ -3793,21 +3796,31 @@ export class PrismDashRenderer {
 
     switch (obs.kind) {
       case 'spike':
-        this.drawSingleFacetedSpike(ctx, sx, syBottom, obs.w, obs.h, biome);
+        this.drawSingleFacetedSpike(ctx, sx, syBottom, obs.w, obs.h, biome, false, Boolean(obs.inverted));
         break;
       case 'double_spike':
-        this.drawSingleFacetedSpike(ctx, sx, syBottom, obs.w * 0.5, obs.h, biome);
-        this.drawSingleFacetedSpike(ctx, sx + obs.w * 0.5, syBottom, obs.w * 0.5, obs.h, biome);
+        this.drawSingleFacetedSpike(ctx, sx, syBottom, obs.w * 0.5, obs.h, biome, false, Boolean(obs.inverted));
+        this.drawSingleFacetedSpike(
+          ctx,
+          sx + obs.w * 0.5,
+          syBottom,
+          obs.w * 0.5,
+          obs.h,
+          biome,
+          false,
+          Boolean(obs.inverted)
+        );
         break;
       case 'triple_spike': {
         const w3 = obs.w / 3;
-        this.drawSingleFacetedSpike(ctx, sx, syBottom, w3, obs.h, biome);
-        this.drawSingleFacetedSpike(ctx, sx + w3, syBottom, w3, obs.h, biome);
-        this.drawSingleFacetedSpike(ctx, sx + w3 * 2, syBottom, w3, obs.h, biome);
+        const inv = Boolean(obs.inverted);
+        this.drawSingleFacetedSpike(ctx, sx, syBottom, w3, obs.h, biome, false, inv);
+        this.drawSingleFacetedSpike(ctx, sx + w3, syBottom, w3, obs.h, biome, false, inv);
+        this.drawSingleFacetedSpike(ctx, sx + w3 * 2, syBottom, w3, obs.h, biome, false, inv);
         break;
       }
       case 'tall_spike':
-        this.drawSingleFacetedSpike(ctx, sx, syBottom, obs.w, obs.h, biome, true);
+        this.drawSingleFacetedSpike(ctx, sx, syBottom, obs.w, obs.h, biome, true, Boolean(obs.inverted));
         break;
       case 'block':
       case 'moving_platform': {
@@ -3943,11 +3956,12 @@ export class PrismDashRenderer {
         break;
       }
       case 'jump_pad': {
+        const isPink = obs.variant === 'pink';
         const topY = syBottom - obs.h;
         // Base dock
         ctx.fillStyle = '#090d1a';
         ctx.fillRect(sx - 2, topY + 4, obs.w + 4, obs.h - 4);
-        ctx.fillStyle = '#ffb800';
+        ctx.fillStyle = isPink ? '#ff4fd8' : '#ffb800';
         ctx.beginPath();
         ctx.moveTo(sx, syBottom);
         ctx.lineTo(sx + 8, topY);
@@ -3958,7 +3972,7 @@ export class PrismDashRenderer {
 
         // Animated upward chevrons above pad
         const lift = (simTime * 28) % 16;
-        ctx.strokeStyle = '#ffd23f';
+        ctx.strokeStyle = isPink ? '#fbcfe8' : '#ffd23f';
         ctx.lineWidth = 2.5;
         ctx.globalAlpha = 1 - lift / 16;
         ctx.beginPath();
@@ -3970,6 +3984,7 @@ export class PrismDashRenderer {
         break;
       }
       case 'jump_orb': {
+        const isPink = obs.variant === 'pink';
         const cx = sx + obs.w * 0.5;
         const cy = syBottom - obs.h * 0.5;
         const r = obs.w * 0.48 + beatPulse * 4;
@@ -3981,7 +3996,7 @@ export class PrismDashRenderer {
         // Rotating outer dashed energy ring
         ctx.save();
         ctx.rotate(simTime * 3.5);
-        ctx.strokeStyle = '#00f0ff';
+        ctx.strokeStyle = isPink ? '#f472b6' : '#00f0ff';
         ctx.lineWidth = 3;
         ctx.setLineDash(DASH_10_6);
         ctx.beginPath();
@@ -3992,7 +4007,7 @@ export class PrismDashRenderer {
         // Core glowing sphere
         ctx.beginPath();
         ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffb800';
+        ctx.fillStyle = isPink ? '#ff4fd8' : '#ffb800';
         ctx.fill();
         ctx.lineWidth = 3;
         ctx.strokeStyle = '#ffffff';

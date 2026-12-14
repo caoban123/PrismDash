@@ -28,6 +28,8 @@ import {
   HOLLOW_PURPLE_SCALE,
   HOLLOW_PURPLE_WIDTH_PX,
   INVINCIBLE_DURATION,
+  JUMP_ORB_VELOCITY,
+  JUMP_PAD_VELOCITY,
   KAMEHAMEHA_COST,
   KAMEHAMEHA_HALF_HEIGHT_PX,
   KAMEHAMEHA_RANGE_METERS,
@@ -35,6 +37,8 @@ import {
   KAMEHAMEHA_WIDTH_PX,
   MAX_AMMO,
   MAX_ENERGY,
+  PINK_JUMP_ORB_VELOCITY,
+  PINK_JUMP_PAD_VELOCITY,
   PLAYER_SIZE,
   stepSimulation,
   TRAINING_AMMO,
@@ -1353,6 +1357,178 @@ test('Training Room 👍 skill mode cycles F -> Q -> B -> powered F -> powered Q
   stepSimulation(simB, 1 / 60, THUMB_UP);
   assert.equal(simB.invincibleUsed, 1);
   assert.equal(simB.kamehamehaFired, 0);
+});
+
+test('inverted ceiling spikes spare grounded runners, kill players who jump into them, and are destructible by skills', () => {
+  const ceilingTrap: Obstacle = {
+    id: 'inv_sp_1',
+    kind: 'double_spike',
+    x: 160,
+    y: 120,
+    w: 104,
+    h: 52,
+    inverted: true,
+  };
+
+  // Running flat underneath clears safely
+  const simRun = createSimulation(0);
+  simRun.obstacles = [{ ...ceilingTrap }];
+  for (let f = 0; f < 60; f++) stepSimulation(simRun, 1 / 60, NO_INPUT);
+  assert.equal(simRun.status, 'running');
+  assert.ok(simRun.player.x > 300);
+
+  // Jumping straight up into the downward tip crashes cleanly
+  const simJump = createSimulation(0);
+  simJump.obstacles = [{ ...ceilingTrap }];
+  for (let f = 0; f < 60; f++) {
+    const inp = f === 8 ? JUMP_ONCE : NO_INPUT;
+    stepSimulation(simJump, 1 / 60, inp);
+    if (simJump.status === 'crashed') break;
+  }
+  assert.equal(simJump.status, 'crashed');
+
+  // Skills ([F] beam) still shatter inverted spikes cleanly
+  const simSkill = createSimulation(0);
+  simSkill.obstacles = [{ ...ceilingTrap, y: 78 }];
+  simSkill.ammo = 6;
+  stepSimulation(simSkill, 1 / 60, { ...NO_INPUT, firePressed: true });
+  for (let f = 0; f < 16; f++) stepSimulation(simSkill, 1 / 60, NO_INPUT);
+  assert.equal(simSkill.obstacles[0].destroyed, true);
+});
+
+test('Geometry Dash pink jump pad & pink jump orb launch strictly lower than classic yellow pad & orb', () => {
+  assert.ok(PINK_JUMP_PAD_VELOCITY < JUMP_PAD_VELOCITY);
+  assert.ok(PINK_JUMP_ORB_VELOCITY < JUMP_ORB_VELOCITY);
+
+  // Pad comparison
+  const simYellowPad = createSimulation(0);
+  simYellowPad.obstacles = [{ id: 'yp', kind: 'jump_pad', x: 120, y: 0, w: 54, h: 18 }];
+  const simPinkPad = createSimulation(0);
+  simPinkPad.obstacles = [{ id: 'pp', kind: 'jump_pad', x: 120, y: 0, w: 54, h: 18, variant: 'pink' }];
+  let maxYellowPadY = 0;
+  let maxPinkPadY = 0;
+  for (let f = 0; f < 75; f++) {
+    stepSimulation(simYellowPad, 1 / 60, NO_INPUT);
+    stepSimulation(simPinkPad, 1 / 60, NO_INPUT);
+    maxYellowPadY = Math.max(maxYellowPadY, simYellowPad.player.y);
+    maxPinkPadY = Math.max(maxPinkPadY, simPinkPad.player.y);
+  }
+  assert.ok(maxPinkPadY > 95 && maxPinkPadY < 135, `Expected pink pad apex ~113px, got ${maxPinkPadY}`);
+  assert.ok(maxYellowPadY > maxPinkPadY + 65, `Yellow pad (${maxYellowPadY}) must launch much higher than pink pad (${maxPinkPadY})`);
+
+  // Orb comparison
+  const simYellowOrb = createSimulation(0);
+  simYellowOrb.obstacles = [{ id: 'yo', kind: 'jump_orb', x: 90, y: 60, w: 46, h: 46 }];
+  simYellowOrb.player.x = 70;
+  simYellowOrb.player.y = 64;
+  simYellowOrb.player.grounded = false;
+  simYellowOrb.player.vy = -120;
+
+  const simPinkOrb = createSimulation(0);
+  simPinkOrb.obstacles = [{ id: 'po', kind: 'jump_orb', x: 90, y: 60, w: 46, h: 46, variant: 'pink' }];
+  simPinkOrb.player.x = 70;
+  simPinkOrb.player.y = 64;
+  simPinkOrb.player.grounded = false;
+  simPinkOrb.player.vy = -120;
+
+  stepSimulation(simYellowOrb, 1 / 60, JUMP_ONCE);
+  stepSimulation(simPinkOrb, 1 / 60, JUMP_ONCE);
+  assert.equal(simYellowOrb.obstacles[0].consumed, true);
+  assert.equal(simPinkOrb.obstacles[0].consumed, true);
+  assert.ok(
+    simYellowOrb.player.vy > simPinkOrb.player.vy + 150,
+    `Yellow orb vy (${simYellowOrb.player.vy}) must exceed pink orb vy (${simPinkOrb.player.vy})`
+  );
+});
+
+test('Đấu Trường AI (level-3) is 100% beatable with zero skills on both Main Route and Upper Secret Coin Route', () => {
+  const level3 = LEVELS[2];
+  assert.equal(level3.id, 'level-3');
+  assert.ok(level3.obstacles.some((o) => o.inverted), 'Level 3 must include inverted ceiling spikes');
+  assert.ok(level3.obstacles.some((o) => o.kind === 'jump_pad' && o.variant === 'pink'), 'Level 3 must include pink jump pads');
+  assert.ok(level3.obstacles.some((o) => o.kind === 'jump_orb' && o.variant === 'pink'), 'Level 3 must include pink jump orbs');
+
+  const replayLevel3 = (script: Array<[number, 'jump' | 'double' | 'duck']>) => {
+    const sim = createSimulation(2);
+    sim.skillsDisabled = true;
+    sim.ammo = 0;
+    sim.energy = 0;
+    const byFrame = new Map<number, 'jump' | 'double' | 'duck'>(script);
+    let activeDuck = 0;
+    let orbsTriggered = 0;
+    let portalsCrossed = 0;
+    let maxSecretY = 0;
+
+    for (let f = 0; f < 3200 && sim.status === 'running'; f++) {
+      const act = byFrame.get(f);
+      if (act === 'duck') activeDuck = 3;
+      let inp: InputCommand = NO_INPUT;
+      if (act === 'jump') {
+        inp = { ...JUMP_ONCE, jumpHeld: true };
+      } else if (act === 'double') {
+        inp = DOUBLE_JUMP_ONCE;
+      } else if (activeDuck > 0) {
+        inp = DUCK_HELD;
+        activeDuck -= 1;
+      }
+      const evs = stepSimulation(sim, 1 / 60, inp);
+      for (const e of evs) {
+        if (e.type === 'orb') orbsTriggered += 1;
+        if (e.type === 'portal') portalsCrossed += 1;
+      }
+      if (sim.player.x >= 149 * 52 && sim.player.x <= 169 * 52) {
+        maxSecretY = Math.max(maxSecretY, sim.player.y);
+      }
+    }
+    return { sim, orbsTriggered, portalsCrossed, maxSecretY };
+  };
+
+  const mainScript: Array<[number, 'jump' | 'double' | 'duck']> = [
+    [135, 'jump'], [186, 'jump'], [231, 'jump'], [267, 'jump'], [327, 'jump'], [336, 'jump'], [402, 'jump'],
+    [534, 'jump'], [612, 'jump'], [678, 'jump'], [804, 'jump'], [843, 'jump'], [906, 'jump'],
+    [1014, 'duck'], [1017, 'duck'], [1020, 'duck'], [1023, 'duck'], [1026, 'duck'], [1029, 'duck'],
+    [1032, 'duck'], [1035, 'duck'], [1038, 'duck'], [1041, 'duck'], [1044, 'duck'], [1047, 'duck'], [1050, 'duck'],
+    [1071, 'jump'], [1125, 'jump'], [1143, 'duck'], [1200, 'jump'], [1251, 'jump'],
+    [1308, 'duck'], [1311, 'duck'], [1314, 'duck'], [1317, 'duck'], [1320, 'duck'], [1323, 'duck'],
+    [1326, 'duck'], [1329, 'duck'], [1332, 'duck'], [1335, 'duck'], [1338, 'duck'], [1341, 'duck'], [1344, 'duck'], [1347, 'duck'],
+    [1368, 'jump'], [1455, 'jump'], [1503, 'jump'], [1542, 'jump'], [1650, 'jump'], [1707, 'jump'],
+    [1809, 'duck'], [1812, 'duck'], [1815, 'duck'], [1818, 'duck'], [1821, 'duck'], [1824, 'duck'],
+    [1827, 'duck'], [1830, 'duck'], [1833, 'duck'], [1836, 'duck'], [1839, 'duck'], [1842, 'duck'],
+    [1854, 'jump'],
+    [1917, 'duck'], [1920, 'duck'], [1923, 'duck'], [1926, 'duck'], [1929, 'duck'], [1932, 'duck'],
+    [1935, 'duck'], [1938, 'duck'], [1941, 'duck'], [1944, 'duck'], [1947, 'duck'],
+    [1968, 'jump'], [2016, 'jump'], [2106, 'jump'], [2142, 'jump'], [2175, 'jump'], [2226, 'jump'],
+    [2331, 'jump'], [2370, 'jump'], [2463, 'jump'], [2520, 'jump'],
+  ];
+
+  const mainResult = replayLevel3(mainScript);
+  assert.equal(mainResult.sim.status, 'victory', `Main route failed at ${mainResult.sim.progress}%: ${mainResult.sim.player.deathReason}`);
+  assert.equal(mainResult.sim.progress, 100);
+  assert.equal(mainResult.portalsCrossed, 3, 'Must pass all 3 speed/biome portals');
+  assert.ok(mainResult.orbsTriggered >= 5, `Expected >=5 orbs triggered, got ${mainResult.orbsTriggered}`);
+
+  const secretScript: Array<[number, 'jump' | 'double' | 'duck']> = [
+    [135, 'jump'], [186, 'jump'], [231, 'jump'], [267, 'jump'], [327, 'jump'], [336, 'jump'], [402, 'jump'],
+    [534, 'jump'], [612, 'jump'], [678, 'jump'], [804, 'jump'], [843, 'jump'], [906, 'jump'],
+    [960, 'jump'], [978, 'duck'], [981, 'jump'], [999, 'duck'], [1005, 'jump'], [1053, 'jump'],
+    [1089, 'jump'], [1095, 'duck'], [1098, 'jump'], [1116, 'jump'], [1131, 'duck'], [1134, 'jump'], [1143, 'jump'],
+    [1251, 'jump'],
+    [1308, 'duck'], [1311, 'duck'], [1314, 'duck'], [1317, 'duck'], [1320, 'duck'], [1323, 'duck'],
+    [1326, 'duck'], [1329, 'duck'], [1332, 'duck'], [1335, 'duck'], [1338, 'duck'], [1341, 'duck'], [1344, 'duck'], [1347, 'duck'],
+    [1368, 'jump'], [1455, 'jump'], [1503, 'jump'], [1542, 'jump'], [1650, 'jump'], [1707, 'jump'],
+    [1809, 'duck'], [1812, 'duck'], [1815, 'duck'], [1818, 'duck'], [1821, 'duck'], [1824, 'duck'],
+    [1827, 'duck'], [1830, 'duck'], [1833, 'duck'], [1836, 'duck'], [1839, 'duck'], [1842, 'duck'],
+    [1854, 'jump'],
+    [1917, 'duck'], [1920, 'duck'], [1923, 'duck'], [1926, 'duck'], [1929, 'duck'], [1932, 'duck'],
+    [1935, 'duck'], [1938, 'duck'], [1941, 'duck'], [1944, 'duck'], [1947, 'duck'],
+    [1968, 'jump'], [2016, 'jump'], [2106, 'jump'], [2142, 'jump'], [2175, 'jump'], [2226, 'jump'],
+    [2331, 'jump'], [2370, 'jump'], [2463, 'jump'], [2520, 'jump'],
+  ];
+
+  const secretResult = replayLevel3(secretScript);
+  assert.equal(secretResult.sim.status, 'victory', `Secret route failed at ${secretResult.sim.progress}%: ${secretResult.sim.player.deathReason}`);
+  assert.ok(secretResult.maxSecretY > 200, `Upper Secret Route must reach high sky bridges (>200px), got ${secretResult.maxSecretY}`);
+  assert.ok(secretResult.sim.coinsCollected > mainResult.sim.coinsCollected, 'Upper Secret Route should yield bonus coins');
 });
 
 
